@@ -33,6 +33,12 @@ services:
     class: Drupal\ilas_site_assistant\Service\LexiconOverrides
     arguments: ['@config.factory', '@cache.default', '@ilas_site_assistant.typo_corrector', '@ilas_site_assistant.top_intents_pack']
 
+  ilas_site_assistant.lexicon_overrides_config_subscriber:
+    class: Drupal\ilas_site_assistant\EventSubscriber\LexiconOverridesConfigSubscriber
+    arguments: ['@config.storage']
+    tags:
+      - { name: event_subscriber }
+
   ilas_site_assistant.keyword_extractor:
     class: Drupal\ilas_site_assistant\Service\KeywordExtractor
     arguments: ['@cache.default', '@ilas_site_assistant.acronym_expander', '@ilas_site_assistant.typo_corrector']
