@@ -34,6 +34,7 @@ admin-toolbar-state:
 custom-scripts:
   js:
     js/scripts.js: {}
+    js/phone-click-tracking.js: {}
   dependencies:
     - core/jquery
     - core/drupal
