@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\ilas_seo\Functional;
 
+use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
 use Drupal\Core\Config\FileStorage;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\media\Entity\Media;
@@ -175,10 +176,9 @@ final class EmptyTopicPageNotFoundTest extends BrowserTestBase {
     unset($data['uuid'], $data['_core']);
     // The file holds the stored form of the entity (list field allowed values
     // differ from their runtime form), so it is loaded as a storage record.
-    $this->container->get('entity_type.manager')
-      ->getStorage($entity_type_id)
-      ->createFromStorageRecord($data)
-      ->save();
+    $storage = $this->container->get('entity_type.manager')->getStorage($entity_type_id);
+    $this->assertInstanceOf(ConfigEntityStorageInterface::class, $storage);
+    $storage->createFromStorageRecord($data)->save();
   }
 
   /**
