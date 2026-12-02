@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Local mirror of GitHub's static-analysis + widget-hardening jobs.
 #
-# Runs the fast, deterministic checks that GitHub CI runs but the strict
-# pre-push hook (scripts/ci/pre-push-strict.sh) and publish-gate-local.sh
-# do not. Catches PHPCS/PHPStan/widget-hardening regressions before push
-# instead of after.
+# Runs phpcs, PHPStan and the node suites on their own, for a quick loop while
+# fixing a finding. Since 2026-12 the strict pre-push hook and
+# publish-gate-local.sh run the same checks themselves (gate_static_analysis
+# and gate_node_suites in scripts/ci/publish-gates.lib.sh), so running this
+# before a push is no longer required.
 #
-# This is intentionally separate from gate:publish-local because:
-#   - publish-gate-local mirrors the deploy-bound test gates (PHPUnit, etc.)
-#   - this script mirrors the GitHub-only static-analysis + JS unit jobs
-#   - the slow a11y suite gets its own command (gate:a11y-local) — running
-#     a fresh DDEV install in every pre-push would make iteration painful
+# The slow a11y suite keeps its own command (gate:a11y-local): a fresh DDEV
+# install in every pre-push would make iteration painful.
 #
 # Total runtime: ~30s-2min depending on cache state.
 #

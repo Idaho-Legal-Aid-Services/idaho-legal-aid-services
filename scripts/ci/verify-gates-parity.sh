@@ -221,6 +221,63 @@ main() {
     done <<< "$file_tokens"
   done
 
+  # --- Check 3: every CI job is classified ---
+  #
+  # Checks 1 and 2 only see gates the lockfile already lists, so a CI job with
+  # no local counterpart was invisible to them: "PHP Static Analysis" was a
+  # required check for months while nothing local ran it. Every job in the
+  # workflow must now appear under ci_jobs.jobs, either covered_by gates that
+  # exist in this lockfile or with a ci_only_reason saying why it has no local
+  # counterpart. A new job therefore fails parity until someone decides.
+
+  if [[ -f "$CONSUMER_WORKFLOW" ]]; then
+    local workflow_jobs lockfile_jobs job
+    # Job names sit at four spaces of indent; step names are deeper.
+    workflow_jobs="$(sed -nE 's/^    name:[[:space:]]*//p' "$CONSUMER_WORKFLOW" | sed -E "s/^['\"]//; s/['\"][[:space:]]*\$//; s/[[:space:]]+\$//")"
+    lockfile_jobs="$(jq -r '.ci_jobs.jobs // [] | .[].name' "$LOCKFILE")"
+
+    while IFS= read -r job; do
+      [[ -z "$job" ]] && continue
+      if ! grep -qxF -- "$job" <<< "$lockfile_jobs"; then
+        err "Gate parity drift detected: CI job '$job' in $CONSUMER_WORKFLOW is not classified under ci_jobs in $LOCKFILE"
+        err "Add it with covered_by (gate ids that run it locally) or ci_only_reason."
+        drift=true
+      fi
+    done <<< "$workflow_jobs"
+
+    while IFS= read -r job; do
+      [[ -z "$job" ]] && continue
+      if ! grep -qxF -- "$job" <<< "$workflow_jobs"; then
+        err "Gate parity drift detected: ci_jobs entry '$job' in $LOCKFILE names no job in $CONSUMER_WORKFLOW"
+        drift=true
+      fi
+    done <<< "$lockfile_jobs"
+
+    local unclassified
+    unclassified="$(jq -r '
+      .ci_jobs.jobs // [] | .[]
+      | select(((.covered_by // []) | length) == 0 and ((.ci_only_reason // "") == ""))
+      | .name' "$LOCKFILE")"
+    while IFS= read -r job; do
+      [[ -z "$job" ]] && continue
+      err "Gate parity drift detected: ci_jobs entry '$job' has neither covered_by nor ci_only_reason"
+      drift=true
+    done <<< "$unclassified"
+
+    local unknown_gate
+    unknown_gate="$(jq -r '
+      ([.gates[].id]) as $ids
+      | .ci_jobs.jobs // [] | .[]
+      | .name as $n | (.covered_by // [])[]
+      | select(. as $g | $ids | index($g) | not)
+      | $n + " -> " + .' "$LOCKFILE")"
+    while IFS= read -r job; do
+      [[ -z "$job" ]] && continue
+      err "Gate parity drift detected: ci_jobs covered_by names a gate that is not in the lockfile: $job"
+      drift=true
+    done <<< "$unknown_gate"
+  fi
+
   if "$drift"; then
     exit 1
   fi

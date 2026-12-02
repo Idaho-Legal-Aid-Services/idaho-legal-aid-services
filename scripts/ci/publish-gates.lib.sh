@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared library defining the test gates that block a publish push.
 #
-# This file is the single source of truth for the four gate commands enforced by
+# This file is the single source of truth for the gate commands enforced by
 # both the strict pre-push hook (scripts/ci/pre-push-strict.sh) and the local
 # preflight (scripts/ci/publish-gate-local.sh). Editing the gate commands here
 # changes both consumers at once — they cannot drift.
@@ -326,6 +326,116 @@ gate_theme_css_drift() {
     exit "$rc"
   fi
   publish_gates_record_phase "theme_css_drift" "0"
+}
+
+# Static-analysis scoping: return 0 (analysis needed) when ANY provided path is
+# a file phpcs or PHPStan reads — PHP in the analysed trees (extension list
+# from phpcs.xml.dist, paths from phpstan.neon.dist), their config and
+# baseline, or a dependency change that alters what PHPStan resolves. Empty
+# input means the change set is unknown, which also needs analysis (fail-safe).
+#
+# This is deliberately NOT publish_gates_files_are_push_safe: that allow-list
+# treats the whole theme as safe, and b5subtheme.theme is analysed PHP.
+# Usage: publish_gates_files_need_static_analysis [file ...]
+publish_gates_files_need_static_analysis() {
+  (( $# > 0 )) || return 0
+  local f
+  for f in "$@"; do
+    case "$f" in
+      phpcs.xml|phpcs.xml.dist|phpstan.neon|phpstan.neon.dist|phpstan-baseline.neon)
+        return 0
+        ;;
+      composer.json|composer.lock|patches/*|web/sites/default/settings.search-guard.php)
+        return 0
+        ;;
+      web/modules/custom/*|web/themes/custom/*)
+        case "$f" in
+          *.php|*.module|*.inc|*.install|*.test|*.profile|*.theme) return 0 ;;
+        esac
+        ;;
+    esac
+  done
+  return 1
+}
+
+# Gate 2c: Static analysis — phpcs then PHPStan. Mirrors GitHub CI's required
+# "PHP Static Analysis" job, which runs exactly these two composer scripts.
+# Until 2026-12 nothing local ran them, so a publish could print
+# PUBLISH-VERDICT PASS and then fail a required check on the PR (#201, #219).
+# Args: the changed files of the push, when known. With none, it always runs.
+gate_static_analysis() {
+  echo ""
+  echo "=== Gate: Static analysis (composer phpcs + composer phpstan) ==="
+  if (( $# > 0 )) && ! publish_gates_files_need_static_analysis "$@"; then
+    echo "SKIPPED (none of the $# changed file(s) is analysed PHP, analysis config, or a dependency change)"
+    publish_gates_record_skip "static_analysis" "no-analysed-files-changed"
+    return 0
+  fi
+  if ! command -v composer >/dev/null 2>&1; then
+    publish_gates_record_phase "static_analysis_phpcs" "1"
+    _publish_gates_print_fail \
+      "Static analysis" \
+      "(composer not found on PATH)" \
+      "Install composer locally, then re-run the gate" \
+      "" \
+      ""
+    exit 1
+  fi
+
+  local step rc
+  for step in phpcs phpstan; do
+    echo "--- composer ${step} ---"
+    # rc must be captured via `|| rc=$?` (see gate_vc_pure).
+    rc=0
+    (cd "$ILAS_PUBLISH_GATES_REPO_ROOT" && composer "$step") || rc=$?
+    if (( rc != 0 )); then
+      publish_gates_record_phase "static_analysis_${step}" "$rc"
+      _publish_gates_print_fail \
+        "Static analysis: ${step} (parity with GitHub CI 'PHP Static Analysis')" \
+        "composer ${step} (custom modules and themes)" \
+        "composer ${step}" \
+        "" \
+        ""
+      exit "$rc"
+    fi
+    publish_gates_record_phase "static_analysis_${step}" "0"
+  done
+}
+
+# Gate 2d: Node suites — the three node test steps of GitHub CI's required
+# "Basic Quality Gate" job that run-quality-gate.sh does not run. A few
+# seconds in total, so it runs on every push, including the gate-safe fast
+# path (the third suite includes the theme's own JS tests).
+gate_node_suites() {
+  echo ""
+  echo "=== Gate: Node suites (widget hardening, generation sources, browser JS tests) ==="
+  local -a labels=(
+    "node_widget_hardening"
+    "node_widget_generation_sources"
+    "node_assistant_js"
+  )
+  local -a cmds=(
+    "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-hardening.mjs"
+    "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-generation-sources.mjs"
+    "npm run --silent test:assistant:js"
+  )
+  local i rc
+  for i in "${!cmds[@]}"; do
+    echo "--- ${cmds[$i]} ---"
+    rc=0
+    (cd "$ILAS_PUBLISH_GATES_REPO_ROOT" && eval "${cmds[$i]}") || rc=$?
+    if (( rc != 0 )); then
+      publish_gates_record_phase "${labels[$i]}" "$rc"
+      _publish_gates_print_fail \
+        "Node suites (parity with GitHub CI 'Basic Quality Gate')" \
+        "${cmds[$i]}" \
+        "${cmds[$i]}" \
+        "" \
+        ""
+      exit "$rc"
+    fi
+    publish_gates_record_phase "${labels[$i]}" "0"
+  done
 }
 
 # Gate 3: Module quality gate. Composite — runs Phase 1 (VC-UNIT),
