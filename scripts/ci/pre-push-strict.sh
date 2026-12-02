@@ -3,8 +3,9 @@
 # After editing this file, reinstall the hook with:
 #   bash scripts/ci/install-pre-push-strict-hook.sh
 #
-# The four blocking test gates (composer dry-run, VC-PURE, module quality,
-# promptfoo) are defined in scripts/ci/publish-gates.lib.sh and shared with
+# The blocking gates (composer dry-run, theme CSS drift, node suites, static
+# analysis, VC-PURE, module quality, promptfoo) are defined in
+# scripts/ci/publish-gates.lib.sh and shared with
 # scripts/ci/publish-gate-local.sh — keep gate command edits in the library
 # so the local preflight cannot drift from this hook.
 #
@@ -270,6 +271,26 @@ if [[ -n "$PUSH_CHANGED_FILES" ]] && (( ${#PUSH_LINES[@]} == 1 )); then
   [[ "$_theme_guard_base" =~ ^0+$ ]] && _theme_guard_base=""
 fi
 _publish_gates_run_with_record gate_theme_css_drift "$_theme_guard_base" "${_theme_guard_head:-HEAD}" </dev/null
+# Node suites: a few seconds, so every push runs them.
+_publish_gates_run_with_record gate_node_suites </dev/null
+# Static analysis (phpcs + PHPStan) is a required GitHub check. It is scoped
+# by file type, not by the gate-safe allow-list below, and runs before the
+# long phpunit gates so a failure surfaces in minutes.
+#   - Deploy-bound origin/master: the hook has already refused to continue
+#     unless github/master matches local master, so this exact commit has
+#     passed the required check on its pull request. Not repeated here; this
+#     push already runs past Pantheon's SSH idle limit.
+#   - Change set known: runs only when it contains analysed files.
+#   - Change set unknown: runs.
+if [[ "$DEPLOY_BOUND_PROMPTFOO" == "true" ]]; then
+  echo ""
+  echo "=== Gate: Static analysis — SKIPPED (deploy-bound push; commit already passed the required GitHub check) ==="
+  publish_gates_record_skip "static_analysis" "deploy-bound-passed-required-github-check"
+elif [[ -n "$PUSH_CHANGED_FILES" ]]; then
+  _publish_gates_run_with_record gate_static_analysis "${_push_changed[@]}" </dev/null
+else
+  _publish_gates_run_with_record gate_static_analysis </dev/null
+fi
 if [[ "$ASSISTANT_GATES_REQUIRED" == "true" ]]; then
   _publish_gates_run_with_record gate_vc_pure </dev/null
   _publish_gates_run_with_record gate_module_quality </dev/null

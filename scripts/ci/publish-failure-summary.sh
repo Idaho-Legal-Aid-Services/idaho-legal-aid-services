@@ -218,6 +218,21 @@ repro_for_phase() {
     theme_css_drift)
       echo "cd web/themes/custom/b5subtheme && npm ci --omit=optional && npm run build   # see BUILD.md"
       ;;
+    static_analysis_phpcs)
+      echo "composer phpcs"
+      ;;
+    static_analysis_phpstan)
+      echo "composer phpstan"
+      ;;
+    node_widget_hardening)
+      echo "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-hardening.mjs"
+      ;;
+    node_widget_generation_sources)
+      echo "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-generation-sources.mjs"
+      ;;
+    node_assistant_js)
+      echo "npm run test:assistant:js"
+      ;;
     vc_unit)
       echo "bash web/modules/custom/ilas_site_assistant/tests/run-quality-gate.sh --profile basic"
       ;;
@@ -260,6 +275,11 @@ phase_label() {
     vc_pure)                     echo "vc_pure (VC-PURE)" ;;
     vc_custom_unit)              echo "vc_custom_unit (VC-PURE, other custom modules)" ;;
     theme_css_drift)             echo "theme_css_drift (theme SCSS changed, CSS not rebuilt)" ;;
+    static_analysis_phpcs)       echo "static_analysis_phpcs (GitHub 'PHP Static Analysis')" ;;
+    static_analysis_phpstan)     echo "static_analysis_phpstan (GitHub 'PHP Static Analysis')" ;;
+    node_widget_hardening)       echo "node_widget_hardening (GitHub 'Basic Quality Gate')" ;;
+    node_widget_generation_sources) echo "node_widget_generation_sources (GitHub 'Basic Quality Gate')" ;;
+    node_assistant_js)           echo "node_assistant_js (GitHub 'Basic Quality Gate')" ;;
     vc_unit)                     echo "vc_unit (Phase 1)" ;;
     vc_drupal_unit)              echo "vc_drupal_unit (Phase 1b)" ;;
     vc_kernel)                   echo "vc_kernel (Phase 1c)" ;;

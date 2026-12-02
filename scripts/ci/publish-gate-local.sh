@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local publish-parity preflight. Runs the same four non-deploy-bound test gates
+# Local publish-parity preflight. Runs the same non-deploy-bound gates
 # as the strict pre-push hook (scripts/ci/pre-push-strict.sh), without doing any
 # git push, GitHub branch creation, or Pantheon deploy.
 #
@@ -8,6 +8,10 @@
 #
 # What this DOES mirror (parity with pre-push):
 #   - Composer install --dry-run
+#   - Theme CSS drift guard
+#   - Node suites (widget hardening, generation sources, browser JS tests)
+#   - Static analysis: composer phpcs + composer phpstan (always, since this
+#     preflight has no push range to scope by)
 #   - VC-PURE: vendor/bin/phpunit -c phpunit.pure.xml
 #   - Module quality gate: run-quality-gate.sh (incl. slow Phase 1d functional)
 #   - Branch-aware promptfoo gate: run-promptfoo-gate.sh --env dev --mode auto
@@ -60,6 +64,8 @@ echo "[note] Branch used for promptfoo policy: ${PROMPTFOO_BRANCH}"
 
 gate_composer_dryrun
 gate_theme_css_drift
+gate_node_suites
+gate_static_analysis
 gate_vc_pure
 gate_module_quality
 gate_promptfoo_branch_aware "$PROMPTFOO_BRANCH"
@@ -71,11 +77,7 @@ echo "[reminder] GitHub CI additionally runs the following — none of which are
 echo "           covered above. Run them locally before pushing if your patch"
 echo "           touches the relevant area:"
 echo ""
-echo "  • Static analysis (PHPCS + PHPStan + widget hardening) — ~30s-2min"
-echo "      $ npm run gate:github-local"
-echo ""
 echo "  • Local DDEV a11y suite (impact-card + axe specs) — ~10 min cold"
 echo "      $ npm run gate:a11y-local"
 echo ""
-echo "[reminder] If your patch touches custom PHP, run gate:github-local."
 echo "[reminder] If your patch touches Twig/JS/SCSS/theme, run gate:a11y-local."

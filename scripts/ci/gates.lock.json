@@ -4,7 +4,11 @@
     {
       "id": "composer_dryrun",
       "library_fn": "gate_composer_dryrun",
-      "required_in": ["pre-push", "publish-gate-local", "ci:quality-gate"],
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
       "critical_config": {
         "command": "composer install --no-interaction --no-progress --prefer-dist --dry-run",
         "advisory": true,
@@ -14,7 +18,11 @@
     {
       "id": "theme_css_drift",
       "library_fn": "gate_theme_css_drift",
-      "required_in": ["pre-push", "publish-gate-local", "ci:quality-gate"],
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
       "critical_config": {
         "script": "scripts/ci/theme-css-drift-guard.sh",
         "bypass_env": "THEME_CSS_GUARD_SKIP=1",
@@ -22,9 +30,47 @@
       }
     },
     {
+      "id": "node_suites",
+      "library_fn": "gate_node_suites",
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
+      "critical_config": {
+        "commands": [
+          "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-hardening.mjs",
+          "node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-generation-sources.mjs",
+          "npm run --silent test:assistant:js"
+        ],
+        "notes": "The three node steps of the required 'Basic Quality Gate' job that run-quality-gate.sh does not run. A few seconds; runs on every push including the gate-safe fast path."
+      }
+    },
+    {
+      "id": "static_analysis",
+      "library_fn": "gate_static_analysis",
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
+      "critical_config": {
+        "commands": [
+          "composer phpcs",
+          "composer phpstan"
+        ],
+        "scope_fn": "publish_gates_files_need_static_analysis",
+        "notes": "Mirrors the required 'PHP Static Analysis' job. Pre-push runs it when the push contains analysed PHP, analysis config or a dependency change, or when the change set is unknown; publish-gate-local always runs it. Skipped on the deploy-bound origin/master push, where the commit has already passed the required check on its pull request. Ran nowhere locally before 2026-12 (PR #201, PR #219)."
+      }
+    },
+    {
       "id": "vc_pure",
       "library_fn": "gate_vc_pure",
-      "required_in": ["pre-push", "publish-gate-local", "ci:quality-gate"],
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
       "critical_config": {
         "phpunit_config": "phpunit.pure.xml",
         "bootstrap": "phpunit.pure.bootstrap.php",
@@ -35,7 +81,11 @@
     {
       "id": "module_quality",
       "library_fn": "gate_module_quality",
-      "required_in": ["pre-push", "publish-gate-local", "ci:quality-gate"],
+      "required_in": [
+        "pre-push",
+        "publish-gate-local",
+        "ci:quality-gate"
+      ],
       "critical_config": {
         "runner": "web/modules/custom/ilas_site_assistant/tests/run-quality-gate.sh",
         "expected_runtime_seconds": 660,
@@ -45,7 +95,10 @@
     {
       "id": "promptfoo_branch_aware",
       "library_fn": "gate_promptfoo_branch_aware",
-      "required_in": ["pre-push", "publish-gate-local"],
+      "required_in": [
+        "pre-push",
+        "publish-gate-local"
+      ],
       "critical_config": {
         "live_provider_opt_in": "ILAS_LIVE_PROVIDER_GATE",
         "advisory": true,
@@ -55,7 +108,9 @@
     {
       "id": "promptfoo_deploy_bound",
       "library_fn": "gate_promptfoo_deploy_bound_required",
-      "required_in": ["pre-push:master-origin-only"],
+      "required_in": [
+        "pre-push:master-origin-only"
+      ],
       "critical_config": {
         "config_file": "promptfooconfig.deploy.yaml",
         "requires_ddev": true,
@@ -63,5 +118,68 @@
         "wave_status": "library_fn does NOT yet exist (Wave 2 plan 04 creates gate_promptfoo_deploy_bound_required as the fail-closed replacement for the current gate_promptfoo_deploy_bound which silently skips when ILAS_LIVE_PROVIDER_GATE is unset, per PIPE-02). Lockfile encodes the target state; Wave 3 parity verifier triggers on drift."
       }
     }
-  ]
+  ],
+  "ci_jobs": {
+    "_notes": "Every job in .github/workflows/quality-gate.yml, by its name. verify-gates-parity.sh fails when a job is missing here, when an entry names no job, or when an entry has neither covered_by (gate ids that run its work locally) nor ci_only_reason. 'required' records the branch-protection required checks on master as read from the GitHub API on 2026-12-02; GitGuardian CI Scan and CodeQL are also required but come from other workflows and hosted services.",
+    "jobs": [
+      {
+        "name": "Detect Assistant Path Changes",
+        "required": false,
+        "ci_only_reason": "Routing only: computes which other jobs run."
+      },
+      {
+        "name": "PHP Static Analysis",
+        "required": true,
+        "covered_by": [
+          "static_analysis"
+        ]
+      },
+      {
+        "name": "Basic Quality Gate",
+        "required": true,
+        "covered_by": [
+          "composer_dryrun",
+          "theme_css_drift",
+          "vc_pure",
+          "node_suites",
+          "module_quality"
+        ]
+      },
+      {
+        "name": "Assistant Mocked Playwright Smoke",
+        "required": false,
+        "ci_only_reason": "Needs a Playwright browser install; runs only when assistant paths change. Local: npm run test:assistant:playwright:mocked-smoke."
+      },
+      {
+        "name": "Accessibility Gate (axe-core)",
+        "required": false,
+        "ci_only_reason": "Runs against the hosted site with a Playwright browser. Local: npm run test:a11y."
+      },
+      {
+        "name": "Accessibility Gate (local DDEV)",
+        "required": true,
+        "ci_only_reason": "About 10 minutes on a fresh DDEV install. Owner decision 2026-12-02: keep CI-only rather than add it to every theme push. Local: npm run gate:a11y-local when Twig, JS or SCSS changes."
+      },
+      {
+        "name": "SEO Functional + Kernel Tests (DDEV)",
+        "required": false,
+        "ci_only_reason": "About 19 minutes. Owner decision 2026-12-02: out of scope for the push gate; run the relevant test by hand with scripts/ci/run-host-phpunit.sh."
+      },
+      {
+        "name": "Assistant PR Quality Gate",
+        "required": false,
+        "ci_only_reason": "Evaluates against hosted dev with live providers; runs only when assistant paths change."
+      },
+      {
+        "name": "Hosted Manual Assistant Gate",
+        "required": false,
+        "ci_only_reason": "Manual workflow_dispatch only."
+      },
+      {
+        "name": "Gate Manifest Parity Check (PIPE-05)",
+        "required": false,
+        "ci_only_reason": "Runs verify-gates-parity.sh itself; publish-gate-local.sh runs the same verifier locally."
+      }
+    ]
+  }
 }

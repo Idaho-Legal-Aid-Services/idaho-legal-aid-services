@@ -131,6 +131,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # gate_static_analysis — PIPE-05: parity annotation for gates.lock.json
       - name: Run PHP_CodeSniffer (Drupal + DrupalPractice)
         run: composer phpcs
 
@@ -197,6 +198,8 @@ jobs:
       - name: Run PHPUnit DrupalUnit tests
         run: vendor/bin/phpunit -c phpunit.xml --testsuite drupal-unit --colors=always
 
+      # gate_node_suites — PIPE-05: parity annotation for gates.lock.json
+      # (this step and the two after it)
       - name: Run UX/a11y widget hardening suite (P3-EXT-01)
         run: node web/modules/custom/ilas_site_assistant/tests/js/run-assistant-widget-hardening.mjs
 
