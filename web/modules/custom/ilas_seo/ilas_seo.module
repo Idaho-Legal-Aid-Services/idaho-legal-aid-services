@@ -12,6 +12,8 @@ use Drupal\ilas_seo\CanonicalHost;
 use Drupal\ilas_seo\ErrorPage;
 use Drupal\ilas_seo\Pagination;
 use Drupal\node\NodeInterface;
+use Drupal\views\ViewExecutable;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Implements hook_page_attachments().
@@ -701,4 +703,27 @@ function _ilas_seo_get_node_image_url(NodeInterface $node): ?string {
   }
 
   return NULL;
+}
+
+/**
+ * Implements hook_views_post_execute().
+ *
+ * Answers with the site's 404 page when a /forms/{topic} or /guides/{topic}
+ * page has nothing to list. Both views take the topic name straight from the
+ * URL with no validation, so before this any string after the slash returned
+ * a 200 page reading "No forms found in this category" with a self-referencing
+ * canonical: an unbounded set of indexable empty pages, and mistyped ad URLs
+ * that looked healthy.
+ *
+ * The route check limits this to the two page displays themselves; the same
+ * views executed anywhere else (embedded, or programmatically) are untouched.
+ * The "all" wildcard (/forms/all) lists every document and is unaffected.
+ */
+function ilas_seo_views_post_execute(ViewExecutable $view): void {
+  $route_name = \Drupal::routeMatch()->getRouteName();
+  if (in_array($route_name, ['view.forms.page_1', 'view.guides.page_1'], TRUE)
+    && $route_name === 'view.' . $view->id() . '.' . $view->current_display
+    && empty($view->result)) {
+    throw new NotFoundHttpException();
+  }
 }
