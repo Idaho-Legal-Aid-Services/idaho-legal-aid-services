@@ -127,15 +127,27 @@ retrieval_eligibility:
     - legal_content
     - legal_topic
   host_uuids:
-    - f7228b9e-56ce-4a87-95ee-64299e028d8e
-    - 71ac0eae-3b82-469c-b303-40ee163cd1f7
-    - 33da7176-16c6-4d43-8bd0-684958b632d0
-    - f2129f0a-2499-45ad-b2f0-0c7bf5b11f4e
-    - 891eb1dd-11e0-48f8-98b4-adda8c7dbb98
-    - ee7ff800-064c-4042-a788-d8786912d116
-    - d006a02c-6c1e-46bc-8486-63796fb3ac7a
-    - 8f34292f-2d61-486f-822e-aa1a6acd34ad
+    - 01e7f234-687e-42d6-9c22-37f24fea519e
+    - 13af70e6-b189-4492-a7af-cd90ec14e9fb
+    - 17501103-f090-4996-b74b-801e47d70921
+    - 2ee6edfb-68ee-49d1-9d5e-ea368d173789
+    - 33f8d4f8-2cbc-4d44-b791-f0d446be1448
     - 52e680f2-f576-455e-86d3-c6b08537bad2
+    - 5cc16eac-c0c8-4777-92fc-29a41d6074ee
+    - 71ac0eae-3b82-469c-b303-40ee163cd1f7
+    - 7d7bf66e-273f-4f9d-8be5-2733f4933a82
+    - 80015776-0f2a-4e6c-97e5-9b91c2d69e09
+    - 891eb1dd-11e0-48f8-98b4-adda8c7dbb98
+    - 8bfaad7b-8685-425b-968c-7dff86a312ee
+    - 8f34292f-2d61-486f-822e-aa1a6acd34ad
+    - d006a02c-6c1e-46bc-8486-63796fb3ac7a
+    - dafba12a-2cfd-421b-8a6c-7c2b051a0c92
+    - dfdafeea-a5d8-48ce-a967-35f923afaf04
+    - e6b991aa-a557-4133-9eaf-e32962c3fa05
+    - e8dad1ce-5550-4c6d-bbf0-9bc0b9f6ae2a
+    - ee7ff800-064c-4042-a788-d8786912d116
+    - f2129f0a-2499-45ad-b2f0-0c7bf5b11f4e
+    - f7228b9e-56ce-4a87-95ee-64299e028d8e
 retrieval_contract:
   policy_version: phard_06_v1
   enforcement_mode: advisory
