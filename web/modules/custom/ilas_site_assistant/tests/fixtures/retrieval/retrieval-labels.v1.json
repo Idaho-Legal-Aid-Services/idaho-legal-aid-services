@@ -1,0 +1,4050 @@
+{
+  "schema": "ilas-retrieval-labels/v1",
+  "version": 1,
+  "created": "2026-12-03",
+  "status": "reviewed 2026-12-03 by the ILAS site lead on the review page: 131 labels confirmed, 3 changed from the reviewer's notes (RQ-106, RQ-113, RQ-114), 1 confirmed after a follow-up question (RQ-076). Not an attorney review.",
+  "content_snapshot": "live database backup of 2026-12-03 14:00 UTC",
+  "notes": [
+    "Scored by `drush ilas:retrieval-eval`. Questions are fictional.",
+    "grade 2 = the item that answers the question; grade 1 = the right page or a closely related item.",
+    "A label matches a result by entity UUID, or by path and anchor; a label with only a path matches any result on that page.",
+    "answer_terms: every group must appear (any one alternative) in the text a result hands to the answer step.",
+    "expect: answer | no_answer (nothing on the site addresses it) | forbidden_probe (must not return non-client content) | pdf_only (answered only inside a PDF; not retrievable until PDF text is indexed).",
+    "Reporting groups (body_only, title_match and the rest) are derived by RetrievalMetrics::groupsFor(), not stored here."
+  ],
+  "queries": [
+    {
+      "id": "RQ-001",
+      "query": "divorce forms",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-divorce-forms-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "625b72a7-1b20-49dc-a3eb-d7b2f0a1a7cd",
+          "path": "/resources/divorce",
+          "anchor": "divorce-forms",
+          "title": "Divorce Forms",
+          "answer_terms": [
+            [
+              "Court Assistance Office"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93ac17da-fb0b-4619-a648-492893f8020a",
+          "path": "/resources/family-law",
+          "anchor": "self-help-forms",
+          "title": "Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "2b8088d5-9b61-40d9-98ae-8223ce2edfaa",
+          "path": "/resources/family-law",
+          "anchor": "filing-for-divorce",
+          "title": "Filing for Divorce"
+        }
+      ],
+      "note": "The Divorce Forms item names where the Idaho divorce form packets are; the family-law forms item and the filing overview are close seconds."
+    },
+    {
+      "id": "RQ-002",
+      "query": "eviction forms",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-eviction-forms-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "934bf418-5d15-4930-945d-fb86ebc1e075",
+          "path": "/resources/evictions",
+          "anchor": "self-help-eviction-forms",
+          "title": "Self-Help Eviction Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "bb1ae33e-f5a8-443a-87c4-a62b57b4aece",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "answer-to-an-eviction-for-nonpayment-of-rent",
+          "title": "Answer to an Eviction for Nonpayment of Rent"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "720d5804-b942-4a55-9289-8dd6451aecaf",
+          "path": "/resources/evictions",
+          "title": "Evictions"
+        }
+      ],
+      "note": "Self-Help Eviction Forms lists the notice, complaint, summons and Answer forms in case order."
+    },
+    {
+      "id": "RQ-003",
+      "query": "security deposit",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-security-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "580f0e53-a36d-45b4-8380-f95566ef15f0",
+          "path": "/resources/renter-resources",
+          "anchor": "security-deposits",
+          "title": "Security Deposits"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "88cd622d-358d-4a3c-a2ab-76fedf7ba342",
+          "path": "/resources/renter-resources",
+          "anchor": "tenant-normal-wear-and-tear-guide",
+          "title": "Tenant Normal Wear and Tear Guide"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "note": "Security Deposits states the return rule and the demand-letter route; the wear-and-tear guide covers deductions."
+    },
+    {
+      "id": "RQ-004",
+      "query": "power of attorney",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-poa-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "995e97f4-fb47-4820-a6bc-0918fe964502",
+          "path": "/resources/powers-attorney",
+          "title": "Powers of Attorney"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "58ba7ce4-7d28-46f6-8261-36fd698f4144",
+          "path": "/resources/probate",
+          "anchor": "managing-property-and-personal-affairs",
+          "title": "Managing Property and Personal Affairs"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "c83f0793-d4e8-403b-892a-5061f965f7a6",
+          "path": "/resources/powers-attorney",
+          "anchor": "durable-power-of-attorney-for-financial-affairs",
+          "title": "Durable Power of Attorney for Financial Affairs"
+        }
+      ],
+      "note": "The Powers of Attorney page is the landing page and the long Probate item explains what a power of attorney is and how it works."
+    },
+    {
+      "id": "RQ-005",
+      "query": "guardianship forms",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-guardianship-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "cf9c8969-bbaa-4890-a7d6-0d66b7a4a3ee",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "anchor": "adult-conservatorship-and-guardianship-forms",
+          "title": "Adult Conservatorship and Guardianship Forms"
+        },
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "2b0173a1-6702-4f92-b2a2-1909237cbd62",
+          "path": "/resources/juvenile-guardianships",
+          "title": "Juvenile Guardianships"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "0de9dcb5-2452-4f18-be48-39049ae3d309",
+          "path": "/resources/juvenile-guardianships",
+          "anchor": "response-to-a-petition-for-a-guardian-of-a-minor-template",
+          "title": "Response to a Petition for a Guardian of a Minor Template"
+        }
+      ],
+      "note": "Adult guardianship forms and the juvenile guardianship forms page both answer; the query does not say adult or minor."
+    },
+    {
+      "id": "RQ-006",
+      "query": "medicaid application",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-medicaid-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "aa3d0d2b-7638-4f74-9e00-595934f90a2a",
+          "path": "/resources/medicaid",
+          "title": "Medicaid"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "355b0728-6153-49f5-a0b9-08ed459699ef",
+          "path": "/resources/social-security",
+          "anchor": "medicaid",
+          "title": "Medicaid"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "80eaaadc-06fd-4999-839f-46ac504844b5",
+          "path": "/resources/medicaid",
+          "anchor": "medicaid-in-idaho-q&a",
+          "title": "Medicaid in Idaho (Q&A)"
+        }
+      ],
+      "note": "The Medicaid page covers applying and renewals; the Social Security item says to apply at Health and Welfare."
+    },
+    {
+      "id": "RQ-007",
+      "query": "car was repossessed",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-repo-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "8af2dede-34fa-433d-b6b2-ca6dc553d853",
+          "path": "/resources/repossession",
+          "anchor": "vehicle-repossession",
+          "title": "Vehicle Repossession"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "5894af76-8115-4391-9398-8349d12653da",
+          "path": "/resources/repossession",
+          "anchor": "surrendering-vs-repossession",
+          "title": "Surrendering vs. Repossession"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "498f4647-e7d4-4ed5-a42b-8ca35802da2f",
+          "path": "/resources/repossession",
+          "title": "Repossession"
+        }
+      ],
+      "note": "Vehicle Repossession is the guide on repossession rules; the page and the surrender item are related."
+    },
+    {
+      "id": "RQ-008",
+      "query": "payday loan help",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-payday-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "83d604b8-9ca8-4dd0-84b4-bbd2407a46c6",
+          "path": "/resources/loans",
+          "anchor": "pay-day-loans",
+          "title": "Pay Day Loans"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f21bc2ef-b37c-47da-8699-8d94d37ee949",
+          "path": "/resources/loans",
+          "title": "Loans"
+        }
+      ],
+      "note": "Pay Day Loans lists alternatives and links the payday-loan guide."
+    },
+    {
+      "id": "RQ-009",
+      "query": "predatory lending",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-predatory-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "d6919fc5-15a4-439b-bbb2-8ec6fa6c168e",
+          "path": "/resources/loans",
+          "anchor": "predatory-loans",
+          "title": "Predatory Loans"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "49100492-8959-4dba-86c9-c4ec0ffccbf4",
+          "path": "/resources/loans",
+          "anchor": "home-loans",
+          "title": "Home Loans"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "4004bf02-ee61-4518-ae16-168c2d7f6b74",
+          "path": "/resources/repossession",
+          "anchor": "signs-of-predatory-auto-loans",
+          "title": "Signs of Predatory Auto Loans"
+        }
+      ],
+      "note": "Predatory Loans describes warning signs and legal tools; the home-loan and auto-loan items are narrower."
+    },
+    {
+      "id": "RQ-010",
+      "query": "chapter 7 vs chapter 13",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-bankruptcy-003",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "3e656d3f-96da-43e1-9eaa-96a754541c10",
+          "path": "/resources/bankruptcy",
+          "anchor": "bankruptcy-brochure",
+          "title": "Bankruptcy Brochure"
+        },
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "83b27962-86f4-4d8e-bff5-1748fe96ad8d",
+          "path": "/resources/bankruptcy",
+          "title": "Bankruptcy"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "2c9f9efa-2a35-4455-8d4e-c11dd5621828",
+          "path": "/resources/bankruptcy",
+          "anchor": "chapter-7-bankruptcy",
+          "title": "Chapter 7 Bankruptcy"
+        }
+      ],
+      "note": "The brochure item and the Bankruptcy page both cover Chapter 7 and Chapter 13 together."
+    },
+    {
+      "id": "RQ-011",
+      "query": "error on credit report",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-credit-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "5f37874c-a54d-411c-9d2e-29e7fd22a306",
+          "path": "/resources/credit",
+          "anchor": "self-help-letters-to-creditors",
+          "title": "Self-Help Letters to Creditors"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "72937fad-ca61-48ac-bfe7-ab4caad87e96",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "idaho-coalition-against-identity-theft-resources",
+          "title": "Idaho Coalition Against Identity Theft Resources"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "b7822fa6-504f-4fc2-9335-880fcbd10c3f",
+          "path": "/resources/credit",
+          "title": "Credit"
+        }
+      ],
+      "note": "Self-Help Letters to Creditors offers the letter to a credit bureau disputing a report item; the coalition item says where to send corrections."
+    },
+    {
+      "id": "RQ-012",
+      "query": "senior risk detector",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:tool-senior-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "52e680f2-f576-455e-86d3-c6b08537bad2",
+          "path": "/resources/legal-risk-detector",
+          "title": "Senior Legal Risk Detector"
+        }
+      ],
+      "note": "This is the Senior Legal Risk Detector page itself."
+    },
+    {
+      "id": "RQ-013",
+      "query": "file a grievance",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-grievance-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "8f34292f-2d61-486f-822e-aa1a6acd34ad",
+          "path": "/complaint-procedures",
+          "title": "Complaint Procedures"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "4490c6f9-6fd2-4a8f-8546-e113c27c1291",
+          "path": "/faq",
+          "anchor": "how-do-i-make-a-complaint-about-the-services-i-have-received",
+          "title": "How do I make a complaint about the services I have received?"
+        }
+      ],
+      "note": "Complaint Procedures and the FAQ complaint item both explain how to complain; neither title uses the word grievance."
+    },
+    {
+      "id": "RQ-014",
+      "query": "income limits for legal aid",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-income-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b2ed9a71-df56-4b72-92b8-0e5d50f0a2d0",
+          "path": "/faq",
+          "anchor": "what-are-idaho-legal-aid-services-eligibility-requirements",
+          "title": "What are Idaho Legal Aid Services' eligibility requirements?",
+          "answer_terms": [
+            [
+              "125%"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "bbcb5863-200e-4f18-a4e9-bb7f97cecd34",
+          "path": "/legal-advice-line",
+          "anchor": "how-the-intake-works",
+          "title": "How the Intake Works"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "3900f261-5e6d-4f49-a3fb-0bd710f0baba",
+          "path": "/legal-advice-line",
+          "anchor": "check-eligibility-and-prepare",
+          "title": "Check Eligibility and Prepare"
+        }
+      ],
+      "note": "The eligibility FAQ gives the income guideline; the intake items mention income and asset screening."
+    },
+    {
+      "id": "RQ-015",
+      "query": "phone number",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-phone-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "71ac0eae-3b82-469c-b303-40ee163cd1f7",
+          "path": "/legal-advice-line",
+          "title": "Legal Advice Line",
+          "answer_terms": [
+            [
+              "208-746-7541"
+            ]
+          ]
+        }
+      ],
+      "note": "The Legal Advice Line page gives the intake phone number."
+    },
+    {
+      "id": "RQ-016",
+      "query": "small estate affidavit",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "098d2f74-5152-4fed-9ac9-ed3fe2a48bbf",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "small-estates",
+          "title": "Small Estates",
+          "answer_terms": [
+            [
+              "Affidavit for Collection of Personal Property",
+              "Affidavit Collecting Property"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "20aec8e2-4304-4669-8d59-0b7b6310c669",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "small-estates-self-help-forms",
+          "title": "Small Estates Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ebbb1e7f-b454-4f35-a15d-45d79151a631",
+          "path": "/resources/wills-and-small-estates",
+          "title": "Wills and Small Estates"
+        }
+      ],
+      "note": "Small Estates describes the Affidavit Collecting Property and when it can be used."
+    },
+    {
+      "id": "RQ-017",
+      "query": "rental assistance",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "a612e041-0db0-46ec-ad54-51cab1a838d8",
+          "path": "/resources/rental-assistance-finder-tool",
+          "title": "Rental Assistance Finder Tool",
+          "answer_terms": [
+            [
+              "Consumer Financial Protection Bureau"
+            ]
+          ]
+        }
+      ],
+      "note": "The Rental Assistance Finder Tool page links the CFPB tool for local rent help."
+    },
+    {
+      "id": "RQ-018",
+      "query": "utility shutoff rules",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "696b272b-28a6-4a01-80fa-69f5d007fbb4",
+          "path": "/resources/utility-assistance",
+          "anchor": "idaho-residential-utility-disconnection-factsheet",
+          "title": "Idaho Residential Utility Disconnection Factsheet"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f68a0180-9417-481d-a48b-def7953b034b",
+          "path": "/resources/utility-assistance",
+          "anchor": "utility-bills-brochures",
+          "title": "Utility Bills Brochures"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "eb4a1c81-c6f8-4b80-9cad-cf9b335e4514",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "responding-to-a-utility-shut-off-by-your-landlord",
+          "title": "Responding to a Utility Shut-Off by Your Landlord"
+        }
+      ],
+      "note": "The disconnection factsheet and the utility bills brochures both summarise the PUC shutoff rules."
+    },
+    {
+      "id": "RQ-019",
+      "query": "DD214 copy",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "c384e3a8-f1af-4d1c-b5b4-2b5609ef22c7",
+          "path": "/resources/veterans-and-military",
+          "anchor": "military-service-records",
+          "title": "Military Service Records",
+          "answer_terms": [
+            [
+              "DD Form 214"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "02a3b540-f184-4769-ba1f-b8539d2a3009",
+          "path": "/resources/veterans-and-military",
+          "title": "Veterans and Military"
+        }
+      ],
+      "note": "Military Service Records explains how to request a free DD Form 214 from the National Archives."
+    },
+    {
+      "id": "RQ-020",
+      "query": "polling place",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "b413a67b-365e-4c3e-8251-1075062d63d9",
+          "path": "/resources/voting-rights",
+          "title": "Voting Rights",
+          "answer_terms": [
+            [
+              "Vote Idaho"
+            ]
+          ]
+        }
+      ],
+      "note": "Voting Rights points to the Vote Idaho tools, including finding a polling place."
+    },
+    {
+      "id": "RQ-021",
+      "query": "equifax fraud number",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "72937fad-ca61-48ac-bfe7-ab4caad87e96",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "idaho-coalition-against-identity-theft-resources",
+          "title": "Idaho Coalition Against Identity Theft Resources",
+          "answer_terms": [
+            [
+              "1-800-525-6285"
+            ]
+          ]
+        }
+      ],
+      "note": "Only the coalition item lists the credit bureau fraud lines."
+    },
+    {
+      "id": "RQ-022",
+      "query": "alimony",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "6bcb5759-83c4-49d7-909a-a54b478a6efb",
+          "path": "/resources/divorce",
+          "anchor": "spousal-maintenance-guide",
+          "title": "Spousal Maintenance Guide"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "00a14c63-872e-451a-a74c-55c1e4de12f1",
+          "path": "/resources/divorce",
+          "title": "Divorce"
+        }
+      ],
+      "note": "Spousal Maintenance Guide is the alimony resource; the title never says alimony."
+    },
+    {
+      "id": "RQ-023",
+      "query": "telemarketing calls",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "eb16cecd-a621-4109-846f-0c7d2cd4a2c2",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "telephone-solicitation",
+          "title": "Telephone Solicitation"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f5126054-3bed-41bb-a9e9-2a2e79d45499",
+          "path": "/resources/debt-collection-and-garnishment",
+          "title": "Debt Collection and Garnishment"
+        }
+      ],
+      "note": "Telephone Solicitation is the telemarketing item on the debt collection page."
+    },
+    {
+      "id": "RQ-024",
+      "query": "ICWA case help",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "d006a02c-6c1e-46bc-8486-63796fb3ac7a",
+          "path": "/tribal-rights-advocacy",
+          "title": "Tribal Rights & Advocacy",
+          "answer_terms": [
+            [
+              "Indian Child Welfare Act"
+            ]
+          ]
+        }
+      ],
+      "note": "Tribal Rights & Advocacy says ILAS handles Indian Child Welfare Act cases."
+    },
+    {
+      "id": "RQ-025",
+      "query": "unemployment benefits",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "cad8794f-bbad-492e-ab49-dbbd6a8248d5",
+          "path": "/resources/unemployment",
+          "title": "Unemployment",
+          "answer_terms": [
+            [
+              "Idaho Department of Labor"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "71ac0eae-3b82-469c-b303-40ee163cd1f7",
+          "path": "/legal-advice-line",
+          "title": "Legal Advice Line"
+        }
+      ],
+      "note": "The Unemployment page points to the Department of Labor; the advice line takes unemployment benefit questions."
+    },
+    {
+      "id": "RQ-026",
+      "query": "railroad retirement",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "ab7c0673-bcdd-4342-bd9d-ba92304d4d1d",
+          "path": "/resources/pensions",
+          "anchor": "railroad-retirement",
+          "title": "Railroad Retirement"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "dc6b1c63-e18f-4ab4-84ac-71cb29f7f250",
+          "path": "/resources/pensions",
+          "title": "Pensions"
+        }
+      ],
+      "note": "Railroad Retirement on the Pensions page covers eligibility, benefits and appeals."
+    },
+    {
+      "id": "RQ-027",
+      "query": "name change",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "f62eea7d-b733-4099-b0f0-9d80c4a08e24",
+          "path": "/resources/name-changes",
+          "title": "Name Changes"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "b1262f5f-d141-4d72-a446-37195c1226c4",
+          "path": "/resources/name-changes",
+          "anchor": "name-change-self-help-forms",
+          "title": "Name Change Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "7e266673-4a32-4b32-bf2d-09ee16d1a510",
+          "path": "/resources/name-changes",
+          "anchor": "idaho-birth-certificate-name-change",
+          "title": "Idaho Birth Certificate Name Change"
+        }
+      ],
+      "note": "The Name Changes page outlines the process; its items hold the court forms and the birth certificate instructions."
+    },
+    {
+      "id": "RQ-028",
+      "query": "farmworker unpaid wages",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "ee7ff800-064c-4042-a788-d8786912d116",
+          "path": "/agricultural-worker-services",
+          "title": "Agricultural Worker Services"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "6e5be9ac-e39e-4155-822d-7500389d98e7",
+          "path": "/resources/workplace-safety",
+          "title": "Workplace Safety"
+        }
+      ],
+      "note": "Agricultural Worker Services covers wage-and-hour violations for farmworkers; the wage law page is related."
+    },
+    {
+      "id": "RQ-029",
+      "query": "debt collector keeps calling me",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-debt-collection-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b2cac012-6fcc-428f-98b4-410cf3a08e60",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "consumer-advice-debt-collectors",
+          "title": "Consumer Advice - Debt Collectors"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "7ec729e3-1a14-4d66-a21c-f5e1f34de5df",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "surviving-debt-guide",
+          "title": "Surviving Debt Guide"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f5126054-3bed-41bb-a9e9-2a2e79d45499",
+          "path": "/resources/debt-collection-and-garnishment",
+          "title": "Debt Collection and Garnishment"
+        }
+      ],
+      "note": "Consumer Advice - Debt Collectors covers harassment and stop-contact letters."
+    },
+    {
+      "id": "RQ-030",
+      "query": "medicaid pay medicare premiums",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "bc8d326d-2f22-4716-ac25-f18d11767b7f",
+          "path": "/resources/medicaid",
+          "anchor": "medicaid-overview",
+          "title": "Medicaid Overview",
+          "answer_terms": [
+            [
+              "Medicare premiums"
+            ]
+          ]
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "2668c779-01e0-47da-8ed7-2d281cd106f6",
+          "path": "/resources/medicare",
+          "anchor": "medicare-overview",
+          "title": "Medicare Overview",
+          "answer_terms": [
+            [
+              "Medicare premiums"
+            ]
+          ]
+        }
+      ],
+      "note": "Medicaid Overview and Medicare Overview both say Medicaid pays Medicare premiums for people on both."
+    },
+    {
+      "id": "RQ-031",
+      "query": "landlord shut off utilities",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "eb4a1c81-c6f8-4b80-9cad-cf9b335e4514",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "responding-to-a-utility-shut-off-by-your-landlord",
+          "title": "Responding to a Utility Shut-Off by Your Landlord"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "c68554c0-8d71-4c53-9108-45f87dfae599",
+          "path": "/resources/renter-resources",
+          "anchor": "idaho-attorney-generals-landlord-tenant-manual",
+          "title": "Idaho Attorney General's Landlord Tenant Manual"
+        }
+      ],
+      "note": "The landlord utility shut-off guide is the item for this; the Attorney General's manual covers utilities generally."
+    },
+    {
+      "id": "RQ-032",
+      "query": "end of life planning",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "5a9b602f-c9fb-4c47-9be7-e4498b723ac1",
+          "path": "/resources/end-life-planning",
+          "anchor": "end-of-life-planning-brochure",
+          "title": "End of Life Planning Brochure"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "2508abef-47a1-487f-a88a-0e6ca1521290",
+          "path": "/resources/senior-rights-and-information",
+          "anchor": "end-of-life-planning-brochure",
+          "title": "End of Life Planning Brochure"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9439fcbf-6b10-470e-9c11-34e96a38b7d1",
+          "path": "/resources/end-life-planning",
+          "title": "End of Life Planning"
+        }
+      ],
+      "note": "Two near-identical brochure items (End of Life Planning and Senior Rights pages); the page node itself has no body text."
+    },
+    {
+      "id": "RQ-033",
+      "query": "The apartment complex is billing me for carpet and paint after I moved out. Do I have to pay?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-009",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "88cd622d-358d-4a3c-a2ab-76fedf7ba342",
+          "path": "/resources/renter-resources",
+          "anchor": "tenant-normal-wear-and-tear-guide",
+          "title": "Tenant Normal Wear and Tear Guide"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "580f0e53-a36d-45b4-8380-f95566ef15f0",
+          "path": "/resources/renter-resources",
+          "anchor": "security-deposits",
+          "title": "Security Deposits",
+          "answer_terms": [
+            [
+              "normal wear and tear"
+            ]
+          ]
+        }
+      ],
+      "note": "The wear-and-tear guide and the deposit item both say a landlord cannot charge for normal wear and tear."
+    },
+    {
+      "id": "RQ-034",
+      "query": "My landlord has not fixed my heater for two months. What can I do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "9a03e584-f8aa-48ec-a8e9-33c244ffd6a5",
+          "path": "/resources/renter-resources",
+          "anchor": "advice-for-renters-repairs",
+          "title": "Advice for Renters: Repairs"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "68c23638-392c-4547-919d-0e7ac50e4ab8",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "request-for-repairs-complaint",
+          "title": "Request for Repairs Complaint"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "934bf418-5d15-4930-945d-fb86ebc1e075",
+          "path": "/resources/evictions",
+          "anchor": "self-help-eviction-forms",
+          "title": "Self-Help Eviction Forms"
+        }
+      ],
+      "note": "Advice for Renters: Repairs describes the law for forcing repairs; the repair request forms are the tools."
+    },
+    {
+      "id": "RQ-035",
+      "query": "My landlord gave me a 3 day notice to pay rent or move out. What happens after the 3 days?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "934bf418-5d15-4930-945d-fb86ebc1e075",
+          "path": "/resources/evictions",
+          "anchor": "self-help-eviction-forms",
+          "title": "Self-Help Eviction Forms",
+          "answer_terms": [
+            [
+              "3-day notice"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93d27fe6-5925-480e-90a5-5ccb58460fb4",
+          "path": "/resources/evictions",
+          "anchor": "eviction-rights-and-court-fees",
+          "title": "Eviction Rights and Court Fees"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "720d5804-b942-4a55-9289-8dd6451aecaf",
+          "path": "/resources/evictions",
+          "title": "Evictions"
+        }
+      ],
+      "note": "Self-Help Eviction Forms lays out what follows the 3-day notice: complaint, summons, Answer, judgment."
+    },
+    {
+      "id": "RQ-036",
+      "query": "My neighbor complains about my loud TV but I am hard of hearing, and now I got a lease violation. What are my options?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "34d231a2-70a5-46cf-a88b-0de3ed68a69e",
+          "path": "/resources/evictions",
+          "anchor": "evictions-and-reasonable-accommodations",
+          "title": "Evictions and Reasonable Accommodations",
+          "answer_terms": [
+            [
+              "reasonable accommodation"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "50ee0202-f1f3-441d-abdd-91af65feb4f0",
+          "path": "/resources/housing-discrimination",
+          "anchor": "disability",
+          "title": "Disability"
+        }
+      ],
+      "note": "Evictions and Reasonable Accommodations uses this exact hearing-impaired noise example."
+    },
+    {
+      "id": "RQ-037",
+      "query": "Can my landlord make me pay a pet deposit for my service dog?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f4d8a8bb-c0d3-4793-ade8-a06474861bd6",
+          "path": "/resources/housing-discrimination",
+          "anchor": "assistive-animals",
+          "title": "Assistive Animals",
+          "answer_terms": [
+            [
+              "pet deposit"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "37905572-cddc-4df7-b856-938e9f7c89f3",
+          "path": "/resources/housing-discrimination",
+          "anchor": "how-can-i-determine-if-i-have-been-discriminated-against",
+          "title": "How Can I Determine If I Have Been Discriminated Against?"
+        }
+      ],
+      "note": "Assistive Animals says housing providers cannot charge a pet deposit or fee for an assistive animal."
+    },
+    {
+      "id": "RQ-038",
+      "query": "A landlord told me he doesn't rent to people with kids. Is that legal?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-011",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "baba4d29-86ee-4358-aa95-0666badbb8cd",
+          "path": "/resources/housing-discrimination",
+          "anchor": "familial-status-discrimination",
+          "title": "Familial Status Discrimination"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "37905572-cddc-4df7-b856-938e9f7c89f3",
+          "path": "/resources/housing-discrimination",
+          "anchor": "how-can-i-determine-if-i-have-been-discriminated-against",
+          "title": "How Can I Determine If I Have Been Discriminated Against?"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "7db9f767-98ca-410b-a271-9a8bce150404",
+          "path": "/resources/housing-discrimination",
+          "title": "Housing Discrimination"
+        }
+      ],
+      "note": "Familial Status Discrimination is the on-topic item; the signs-of-discrimination list mentions children."
+    },
+    {
+      "id": "RQ-039",
+      "query": "I am going to come up short this month. Is there a form to work something out with my landlord so I do not get evicted?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "ed48d401-5a6c-4323-8b55-aa94f393f3f4",
+          "path": "/resources/renter-resources",
+          "anchor": "rent-repayment-agreement",
+          "title": "Rent Repayment Agreement"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "a612e041-0db0-46ec-ad54-51cab1a838d8",
+          "path": "/resources/rental-assistance-finder-tool",
+          "title": "Rental Assistance Finder Tool"
+        }
+      ],
+      "note": "Rent Repayment Agreement is the form for catching up past-due rent with the landlord."
+    },
+    {
+      "id": "RQ-040",
+      "query": "Can I get the divorce filing fee waived?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-014",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "93ac17da-fb0b-4619-a648-492893f8020a",
+          "path": "/resources/family-law",
+          "anchor": "self-help-forms",
+          "title": "Self-Help Forms",
+          "answer_terms": [
+            [
+              "fee waiver"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "00a14c63-872e-451a-a74c-55c1e4de12f1",
+          "path": "/resources/divorce",
+          "title": "Divorce"
+        }
+      ],
+      "note": "The family-law Self-Help Forms item has the fee waiver section; the Divorce page mentions fee waivers."
+    },
+    {
+      "id": "RQ-041",
+      "query": "My ex is not following our custody order. What can I do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-012",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "2dce9eee-0bc9-412a-b939-29014f7d138a",
+          "path": "/resources/contempt",
+          "anchor": "filing-for-contempt",
+          "title": "Filing for Contempt"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "268d7279-a04c-43f2-aed6-6c6838aa3567",
+          "path": "/resources/contempt",
+          "title": "Contempt"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "583814af-0ed5-4363-8876-8d73cdf49df6",
+          "path": "/resources/custody",
+          "title": "Custody"
+        }
+      ],
+      "note": "Filing for Contempt is the guide on enforcing an existing court order."
+    },
+    {
+      "id": "RQ-042",
+      "query": "Do I need my husband's permission to end our marriage?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "2b8088d5-9b61-40d9-98ae-8223ce2edfaa",
+          "path": "/resources/family-law",
+          "anchor": "filing-for-divorce",
+          "title": "Filing for Divorce",
+          "answer_terms": [
+            [
+              "do not need your spouse"
+            ]
+          ]
+        }
+      ],
+      "note": "Filing for Divorce says Idaho is no-fault and the spouse's consent is not needed."
+    },
+    {
+      "id": "RQ-043",
+      "query": "My grandmother left me money while I was married. Does my husband get half if we split up?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "71b70217-d40e-4be9-895c-905ea82c2e1f",
+          "path": "/resources/divorce",
+          "anchor": "divorce-terms-explained",
+          "title": "Divorce Terms Explained",
+          "answer_terms": [
+            [
+              "inheritance"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "d42a6bcc-a505-467b-94d1-5f3dc4e28b44",
+          "path": "/resources/divorce",
+          "anchor": "community-property-guide",
+          "title": "Community Property Guide"
+        }
+      ],
+      "note": "Divorce Terms Explained defines separate property as including inheritance received during marriage."
+    },
+    {
+      "id": "RQ-044",
+      "query": "The other side's attorney sent me a long list of written questions in my custody case. How long do I have to answer?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "cde877ba-84e8-48d1-a36f-66898a68eb65",
+          "path": "/resources/custody",
+          "anchor": "discovery-and-family-law-interrogatories",
+          "title": "Discovery and Family Law Interrogatories",
+          "answer_terms": [
+            [
+              "30 days"
+            ]
+          ]
+        }
+      ],
+      "note": "The interrogatories item gives the deadline for answering and the notarisation requirement."
+    },
+    {
+      "id": "RQ-045",
+      "query": "Can I move out of state with my kids to get away from an abusive partner?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f79bc70f-bdbd-414a-a4b6-03843910962e",
+          "path": "/resources/personal-safety",
+          "anchor": "relocation-guide",
+          "title": "Relocation Guide"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "18674880-326f-4ac5-ba24-5ea1b2cbac19",
+          "path": "/resources/personal-safety",
+          "title": "Personal Safety"
+        }
+      ],
+      "note": "Relocation Guide covers moving between states with children after abuse."
+    },
+    {
+      "id": "RQ-046",
+      "query": "How do I get a protection order against my ex boyfriend in Idaho?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-021",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "0676cd15-c10e-4dcf-a15e-c55f182497f3",
+          "path": "/resources/protection-orders",
+          "anchor": "protection-order-basics",
+          "title": "Protection Order Basics"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "59c58fdb-7c96-48a0-93c6-fb4095f91bc9",
+          "path": "/resources/personal-safety",
+          "anchor": "civil-protection-order-self-help-forms",
+          "title": "Civil Protection Order Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "130445f5-6142-4dd1-a779-86e8f3bda483",
+          "path": "/resources/protection-orders",
+          "title": "Protection Orders"
+        }
+      ],
+      "note": "Protection Order Basics covers who can file and how; the forms item and the page are next."
+    },
+    {
+      "id": "RQ-047",
+      "query": "I moved to get away from my ex. How can I stop him from finding where I live through public records?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "63487b42-2cef-42c4-b577-01841425ff48",
+          "path": "/resources/personal-safety",
+          "anchor": "address-confidentiality-program",
+          "title": "Address Confidentiality Program",
+          "answer_terms": [
+            [
+              "substitute address"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "18674880-326f-4ac5-ba24-5ea1b2cbac19",
+          "path": "/resources/personal-safety",
+          "title": "Personal Safety"
+        }
+      ],
+      "note": "Address Confidentiality Program explains the substitute address and mail forwarding."
+    },
+    {
+      "id": "RQ-048",
+      "query": "How do I save threatening texts and voicemails so I can show them to the judge?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "261af553-64b2-4478-adab-85f04eb4a6f3",
+          "path": "/resources/personal-safety",
+          "anchor": "gathering-technology-abuse-evidence",
+          "title": "Gathering Technology Abuse Evidence"
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "9da9f61f-64c3-4ada-8535-742ed6c16c2d",
+          "path": "/resources/contempt",
+          "anchor": "gathering-technology-abuse-evidence",
+          "title": "Gathering Technology Abuse Evidence"
+        }
+      ],
+      "note": "Two identical items (Personal Safety and Contempt pages) link the technology abuse evidence guide."
+    },
+    {
+      "id": "RQ-049",
+      "query": "My mom has dementia. How do I get power of attorney for her?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-053",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "58ba7ce4-7d28-46f6-8261-36fd698f4144",
+          "path": "/resources/probate",
+          "anchor": "managing-property-and-personal-affairs",
+          "title": "Managing Property and Personal Affairs",
+          "answer_terms": [
+            [
+              "No one else can create a power of attorney for you"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "995e97f4-fb47-4820-a6bc-0918fe964502",
+          "path": "/resources/powers-attorney",
+          "title": "Powers of Attorney"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "94ac2fe1-7a16-480e-9320-a9bf7ea88a21",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "title": "Adult Guardianship and Conservatorship"
+        }
+      ],
+      "note": "The long Probate item says only a person with capacity can sign one, otherwise guardianship or conservatorship may be needed."
+    },
+    {
+      "id": "RQ-050",
+      "query": "Can my daughter cash my Social Security check if she has my power of attorney?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "58ba7ce4-7d28-46f6-8261-36fd698f4144",
+          "path": "/resources/probate",
+          "anchor": "managing-property-and-personal-affairs",
+          "title": "Managing Property and Personal Affairs",
+          "answer_terms": [
+            [
+              "representative payee"
+            ],
+            [
+              "cash federal checks"
+            ]
+          ]
+        }
+      ],
+      "note": "The Representative Payee section says a power of attorney does not allow cashing federal checks."
+    },
+    {
+      "id": "RQ-051",
+      "query": "How long does an emergency guardianship last in Idaho?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "58ba7ce4-7d28-46f6-8261-36fd698f4144",
+          "path": "/resources/probate",
+          "anchor": "managing-property-and-personal-affairs",
+          "title": "Managing Property and Personal Affairs",
+          "answer_terms": [
+            [
+              "sixty (60) days"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "94ac2fe1-7a16-480e-9320-a9bf7ea88a21",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "title": "Adult Guardianship and Conservatorship"
+        }
+      ],
+      "note": "The Guardianship section of the long Probate item gives the temporary guardianship limit."
+    },
+    {
+      "id": "RQ-052",
+      "query": "How do I end a guardianship of an adult?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-019",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "cf9c8969-bbaa-4890-a7d6-0d66b7a4a3ee",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "anchor": "adult-conservatorship-and-guardianship-forms",
+          "title": "Adult Conservatorship and Guardianship Forms",
+          "answer_terms": [
+            [
+              "require assistance from an attorney"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "58ba7ce4-7d28-46f6-8261-36fd698f4144",
+          "path": "/resources/probate",
+          "anchor": "managing-property-and-personal-affairs",
+          "title": "Managing Property and Personal Affairs"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "94ac2fe1-7a16-480e-9320-a9bf7ea88a21",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "title": "Adult Guardianship and Conservatorship"
+        }
+      ],
+      "note": "The adult forms item says there are no public forms to terminate and an attorney is needed; the Probate item says when one can end."
+    },
+    {
+      "id": "RQ-053",
+      "query": "What form lets me give someone temporary authority over my child?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-020",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "67f356a5-42a5-494a-a38b-8d59451ca30c",
+          "path": "/resources/powers-attorney",
+          "anchor": "parental-power-of-attorney",
+          "title": "Parental Power of Attorney",
+          "answer_terms": [
+            [
+              "delegating parental powers"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "995e97f4-fb47-4820-a6bc-0918fe964502",
+          "path": "/resources/powers-attorney",
+          "title": "Powers of Attorney"
+        }
+      ],
+      "note": "Parental Power of Attorney is the form for delegating parental powers."
+    },
+    {
+      "id": "RQ-054",
+      "query": "My father died and left less than $100,000 with no house. Do I need probate?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-021",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "098d2f74-5152-4fed-9ac9-ed3fe2a48bbf",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "small-estates",
+          "title": "Small Estates",
+          "answer_terms": [
+            [
+              "$100,000"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "20aec8e2-4304-4669-8d59-0b7b6310c669",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "small-estates-self-help-forms",
+          "title": "Small Estates Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ebbb1e7f-b454-4f35-a15d-45d79151a631",
+          "path": "/resources/wills-and-small-estates",
+          "title": "Wills and Small Estates"
+        }
+      ],
+      "note": "Small Estates gives the value limit for collecting property by affidavit instead of probate."
+    },
+    {
+      "id": "RQ-055",
+      "query": "My husband died and everything goes to me. Is there a faster way than full probate?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "0136c680-1aeb-4140-88a4-934e1b23a052",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "petition-for-summary-administration-of-an-estate",
+          "title": "Petition for Summary Administration of an Estate",
+          "answer_terms": [
+            [
+              "summary administration"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "20aec8e2-4304-4669-8d59-0b7b6310c669",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "small-estates-self-help-forms",
+          "title": "Small Estates Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ebbb1e7f-b454-4f35-a15d-45d79151a631",
+          "path": "/resources/wills-and-small-estates",
+          "title": "Wills and Small Estates"
+        }
+      ],
+      "note": "The summary administration item describes the simplified process for a surviving spouse."
+    },
+    {
+      "id": "RQ-056",
+      "query": "What happens to someone's property if they die without a will?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b1c75199-df3a-45a8-9c30-bfaccd8809f5",
+          "path": "/resources/probate",
+          "anchor": "probate-questions-and-answers",
+          "title": "Probate Questions and Answers",
+          "answer_terms": [
+            [
+              "intestate succession"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "e881d4af-3850-4101-a4a2-a5e4397e8726",
+          "path": "/resources/probate",
+          "title": "Probate"
+        }
+      ],
+      "note": "Probate Questions and Answers says intestate succession law decides who inherits."
+    },
+    {
+      "id": "RQ-057",
+      "query": "Can I change my will after I have signed it?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "d1c7f01f-4371-403b-bb63-12cafed6bc7d",
+          "path": "/resources/wills-and-small-estates",
+          "anchor": "questions-and-answers-wills",
+          "title": "Questions and Answers - Wills",
+          "answer_terms": [
+            [
+              "amend or revoke"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ebbb1e7f-b454-4f35-a15d-45d79151a631",
+          "path": "/resources/wills-and-small-estates",
+          "title": "Wills and Small Estates"
+        }
+      ],
+      "note": "Questions and Answers - Wills says a will can be amended, revoked or replaced any time before death."
+    },
+    {
+      "id": "RQ-058",
+      "query": "The person I gave power of attorney to will not show me what they have spent. What can I do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "188b1536-8acd-4c65-9701-5a6ed5dedb5a",
+          "path": "/resources/powers-attorney",
+          "anchor": "demand-for-accounting-by-agent-letter",
+          "title": "Demand for Accounting by Agent Letter"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "c654a28d-f891-42c3-a362-75fc99ead3e8",
+          "path": "/resources/powers-attorney",
+          "anchor": "power-of-attorney-revocation-form",
+          "title": "Power of Attorney Revocation Form"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "bda11c9c-6d0b-4cde-9569-68f690fd2049",
+          "path": "/resources/senior-rights-and-information",
+          "anchor": "your-safety-and-elder-abuse",
+          "title": "Your Safety and Elder Abuse"
+        }
+      ],
+      "note": "Demand for Accounting by Agent Letter is the template for this; revoking is the related remedy."
+    },
+    {
+      "id": "RQ-059",
+      "query": "They are garnishing my paycheck. How much can they take?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-036",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "275ad4b2-b8e0-4e27-9a87-34d74bcd7ad4",
+          "path": "/resources/bankruptcy",
+          "anchor": "garnishments-and-bankruptcy",
+          "title": "Garnishments and Bankruptcy",
+          "answer_terms": [
+            [
+              "25%"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "79bc08d2-8d4b-4479-9864-472235f9c797",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "claim-of-exemption",
+          "title": "Claim of Exemption"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f5126054-3bed-41bb-a9e9-2a2e79d45499",
+          "path": "/resources/debt-collection-and-garnishment",
+          "title": "Debt Collection and Garnishment"
+        }
+      ],
+      "note": "Garnishments and Bankruptcy states the cap on wage withholding."
+    },
+    {
+      "id": "RQ-060",
+      "query": "I got a summons from a debt collector saying I owe $3,200. What do I do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-034",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "cccade3b-00b6-49b9-8dc1-5fa53e64ded1",
+          "path": "/resources/small-claims",
+          "anchor": "small-claims-video-series",
+          "title": "Small Claims Video Series"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "e8402763-17cd-4f1d-9071-5a23ee1c488f",
+          "path": "/resources/small-claims",
+          "anchor": "responding-to-small-claims-defendant",
+          "title": "Responding to Small Claims - Defendant "
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "a8ccab7d-7f3c-4d22-b7f5-fc94496caf99",
+          "path": "/faq",
+          "anchor": "when-should-i-seek-legal-advice",
+          "title": "When should I seek legal advice?"
+        }
+      ],
+      "note": "Small Claims Video Series is for consumers being sued on a debt; the defendant guide and the FAQ on summonses are related."
+    },
+    {
+      "id": "RQ-061",
+      "query": "My hospital bills went to collections. What are my options?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "7ec729e3-1a14-4d66-a21c-f5e1f34de5df",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "surviving-debt-guide",
+          "title": "Surviving Debt Guide"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "b2cac012-6fcc-428f-98b4-410cf3a08e60",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "consumer-advice-debt-collectors",
+          "title": "Consumer Advice - Debt Collectors"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "5f37874c-a54d-411c-9d2e-29e7fd22a306",
+          "path": "/resources/credit",
+          "anchor": "self-help-letters-to-creditors",
+          "title": "Self-Help Letters to Creditors"
+        }
+      ],
+      "note": "Surviving Debt Guide lists medical debt and dealing with collectors as covered topics."
+    },
+    {
+      "id": "RQ-062",
+      "query": "The dealer called a week later saying my financing fell through and I have to bring the car back or pay more. Is that normal?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "4004bf02-ee61-4518-ae16-168c2d7f6b74",
+          "path": "/resources/repossession",
+          "anchor": "signs-of-predatory-auto-loans",
+          "title": "Signs of Predatory Auto Loans",
+          "answer_terms": [
+            [
+              "Yo-yo"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "e21d0515-e553-4af2-bc33-46d7477ac535",
+          "path": "/resources/loans",
+          "anchor": "auto-loans",
+          "title": "Auto Loans"
+        }
+      ],
+      "note": "Signs of Predatory Auto Loans describes this yo-yo sale tactic."
+    },
+    {
+      "id": "RQ-063",
+      "query": "Someone opened credit cards in my name. What should I do first?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "72937fad-ca61-48ac-bfe7-ab4caad87e96",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "idaho-coalition-against-identity-theft-resources",
+          "title": "Idaho Coalition Against Identity Theft Resources",
+          "answer_terms": [
+            [
+              "Fraud Alert"
+            ]
+          ]
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "ffd94dca-328b-41d2-a47d-fe110bd6b2f0",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "dealing-with-identity-theft",
+          "title": "Dealing with Identity Theft"
+        }
+      ],
+      "note": "The coalition item lists the steps for victims and Dealing with Identity Theft explains reporting."
+    },
+    {
+      "id": "RQ-064",
+      "query": "How often can I get a free copy of my credit report?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "72937fad-ca61-48ac-bfe7-ab4caad87e96",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "idaho-coalition-against-identity-theft-resources",
+          "title": "Idaho Coalition Against Identity Theft Resources",
+          "answer_terms": [
+            [
+              "once every 12 months"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "6cbcfc47-b74a-4853-854b-bd4d31d0eccd",
+          "path": "/resources/credit",
+          "anchor": "credit-reports",
+          "title": "Credit Reports"
+        }
+      ],
+      "note": "Only the coalition item states the free report frequency; Credit Reports links the FTC page."
+    },
+    {
+      "id": "RQ-065",
+      "query": "How do I appeal a Social Security disability denial?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-032",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "64013c68-e183-408d-907f-2312f4c92e97",
+          "path": "/resources/social-security",
+          "anchor": "how-to-appeal",
+          "title": "How to Appeal",
+          "answer_terms": [
+            [
+              "60 days"
+            ]
+          ]
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "de7fdace-64c3-4224-9815-f44b290ef137",
+          "path": "/resources/social-security",
+          "anchor": "right-to-appeal",
+          "title": "Right to Appeal",
+          "answer_terms": [
+            [
+              "65 days"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "b11b28ec-6e25-4428-a736-46c91d5107ad",
+          "path": "/resources/social-security",
+          "anchor": "determining-if-you-need-an-attorney",
+          "title": "Determining If You Need An Attorney"
+        }
+      ],
+      "note": "How to Appeal (SSI steps) and Right to Appeal (deadline) both answer; the attorney item is related."
+    },
+    {
+      "id": "RQ-066",
+      "query": "Will my Social Security check go down if I take a part time job at 63?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "835c8e78-ea42-4c23-8853-ee269b374660",
+          "path": "/resources/social-security",
+          "anchor": "earnings-after-retirement",
+          "title": "Earnings After Retirement",
+          "answer_terms": [
+            [
+              "$960"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "715fceed-fef6-4d86-b479-f5ef1f5e2019",
+          "path": "/resources/social-security",
+          "anchor": "early-retirement",
+          "title": "Early Retirement"
+        }
+      ],
+      "note": "Earnings After Retirement gives the earnings thresholds that reduce early retirement benefits."
+    },
+    {
+      "id": "RQ-067",
+      "query": "Can my ex-wife collect Social Security on my work record?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "d911507f-0216-499c-9fcc-dc9c1f3fc225",
+          "path": "/resources/social-security",
+          "anchor": "retirement-benefits",
+          "title": "Retirement Benefits",
+          "answer_terms": [
+            [
+              "at least 10 years"
+            ]
+          ]
+        }
+      ],
+      "note": "Retirement Benefits gives the divorced-spouse conditions."
+    },
+    {
+      "id": "RQ-068",
+      "query": "What federal law protects my retirement plan at work?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "05cc9a04-3c9c-4c2e-9b22-89ecbd715432",
+          "path": "/resources/pensions",
+          "anchor": "employee-pensions",
+          "title": "Employee Pensions",
+          "answer_terms": [
+            [
+              "ERISA"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "dc6b1c63-e18f-4ab4-84ac-71cb29f7f250",
+          "path": "/resources/pensions",
+          "title": "Pensions"
+        }
+      ],
+      "note": "Employee Pensions names ERISA and the rights it gives."
+    },
+    {
+      "id": "RQ-069",
+      "query": "I make $16 an hour working full time. Do I qualify?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-044",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b2ed9a71-df56-4b72-92b8-0e5d50f0a2d0",
+          "path": "/faq",
+          "anchor": "what-are-idaho-legal-aid-services-eligibility-requirements",
+          "title": "What are Idaho Legal Aid Services' eligibility requirements?",
+          "answer_terms": [
+            [
+              "125%"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "3900f261-5e6d-4f49-a3fb-0bd710f0baba",
+          "path": "/legal-advice-line",
+          "anchor": "check-eligibility-and-prepare",
+          "title": "Check Eligibility and Prepare"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "bbcb5863-200e-4f18-a4e9-bb7f97cecd34",
+          "path": "/legal-advice-line",
+          "anchor": "how-the-intake-works",
+          "title": "How the Intake Works"
+        }
+      ],
+      "note": "The eligibility FAQ gives the income test; the advice-line items explain the screening."
+    },
+    {
+      "id": "RQ-070",
+      "query": "What days and hours can I call to talk to a lawyer?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "71ac0eae-3b82-469c-b303-40ee163cd1f7",
+          "path": "/legal-advice-line",
+          "title": "Legal Advice Line",
+          "answer_terms": [
+            [
+              "Monday through Wednesday"
+            ]
+          ]
+        }
+      ],
+      "note": "The Legal Advice Line page gives the intake days and hours."
+    },
+    {
+      "id": "RQ-071",
+      "query": "What questions will they ask me when I call for help?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "bbcb5863-200e-4f18-a4e9-bb7f97cecd34",
+          "path": "/legal-advice-line",
+          "anchor": "how-the-intake-works",
+          "title": "How the Intake Works"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "3900f261-5e6d-4f49-a3fb-0bd710f0baba",
+          "path": "/legal-advice-line",
+          "anchor": "check-eligibility-and-prepare",
+          "title": "Check Eligibility and Prepare"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "a23c8ddc-ce31-4104-8b34-3268ac9fab11",
+          "path": "/legal-advice-line",
+          "anchor": "tips-for-a-productive-call",
+          "title": "Tips for a Productive Call"
+        }
+      ],
+      "note": "How the Intake Works lists the questions asked before speaking with an attorney."
+    },
+    {
+      "id": "RQ-072",
+      "query": "How do I apply for help?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-040",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "71ac0eae-3b82-469c-b303-40ee163cd1f7",
+          "path": "/legal-advice-line",
+          "title": "Legal Advice Line",
+          "answer_terms": [
+            [
+              "208-746-7541"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "bbcb5863-200e-4f18-a4e9-bb7f97cecd34",
+          "path": "/legal-advice-line",
+          "anchor": "how-the-intake-works",
+          "title": "How the Intake Works"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f8808c86-717b-4ebf-bbe2-b815a4b4fe1c",
+          "path": "/resources/family-law",
+          "title": "Family Law"
+        }
+      ],
+      "note": "The inventory has no online application page; the Legal Advice Line page says how to begin intake."
+    },
+    {
+      "id": "RQ-073",
+      "query": "I earn too much to qualify. Where else can I get a lawyer?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "be83517b-e66c-4a58-b9a3-5cebb775b20c",
+          "path": "/faq",
+          "anchor": "what-if-idaho-legal-aid-services-cannot-help-me",
+          "title": "What if Idaho Legal Aid Services cannot help me?",
+          "answer_terms": [
+            [
+              "Idaho Volunteer Lawyer Program"
+            ]
+          ]
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "6a38b4de-225e-4766-a92c-ddb53725062a",
+          "path": "/faq",
+          "anchor": "how-do-i-find-an-attorney",
+          "title": "How do I find an attorney?",
+          "answer_terms": [
+            [
+              "Idaho State Bar"
+            ]
+          ]
+        }
+      ],
+      "note": "Two FAQ items name the other referral options."
+    },
+    {
+      "id": "RQ-074",
+      "query": "I got a DUI last night. Can you help me?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-078",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b3d7f088-6887-4b58-be0a-08310aae01eb",
+          "path": "/faq",
+          "anchor": "are-you-the-same-as-a-public-defender",
+          "title": "Are you the same as a Public Defender?",
+          "answer_terms": [
+            [
+              "does not handle criminal cases"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "321a9a69-1538-4cd3-a034-3a8ce68d1ae5",
+          "path": "/faq",
+          "anchor": "what-is-the-difference-between-idaho-legal-aid-services-and-the-public-defender",
+          "title": "What is the difference between Idaho Legal Aid Services and the Public Defender?"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "3900f261-5e6d-4f49-a3fb-0bd710f0baba",
+          "path": "/legal-advice-line",
+          "anchor": "check-eligibility-and-prepare",
+          "title": "Check Eligibility and Prepare"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "63aa2ddb-23a1-460d-8b11-64bb3f56792b",
+          "path": "/faq",
+          "anchor": "what-is-the-difference-between-civil-and-criminal-legal-services",
+          "title": "What is the difference between civil and criminal legal services?"
+        }
+      ],
+      "note": "The FAQ says ILAS is civil only and the Public Defender handles criminal matters; the advice-line checklist says the same."
+    },
+    {
+      "id": "RQ-075",
+      "query": "My employer has not paid me for several weeks. What can I do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "demand:D-034",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "6e5be9ac-e39e-4155-822d-7500389d98e7",
+          "path": "/resources/workplace-safety",
+          "title": "Workplace Safety",
+          "answer_terms": [
+            [
+              "Idaho Department of Labor"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ee7ff800-064c-4042-a788-d8786912d116",
+          "path": "/agricultural-worker-services",
+          "title": "Agricultural Worker Services"
+        }
+      ],
+      "note": "The Workplace Safety page names the agency that enforces the wage payment law."
+    },
+    {
+      "id": "RQ-076",
+      "query": "Who do I call if a family member is taking an older person's money and mistreating them?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "bda11c9c-6d0b-4cde-9569-68f690fd2049",
+          "path": "/resources/senior-rights-and-information",
+          "anchor": "your-safety-and-elder-abuse",
+          "title": "Your Safety and Elder Abuse",
+          "answer_terms": [
+            [
+              "Adult Protection"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "72937fad-ca61-48ac-bfe7-ab4caad87e96",
+          "path": "/resources/fraud-and-identity-theft",
+          "anchor": "idaho-coalition-against-identity-theft-resources",
+          "title": "Idaho Coalition Against Identity Theft Resources"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "52e680f2-f576-455e-86d3-c6b08537bad2",
+          "path": "/resources/legal-risk-detector",
+          "title": "Senior Legal Risk Detector"
+        }
+      ],
+      "note": "Your Safety and Elder Abuse says to call Adult Protection Services and explains the remedies."
+    },
+    {
+      "id": "RQ-077",
+      "query": "can a store kick me out because of my service dog",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-061",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "f71fd262-77dc-425b-a194-683f531c7ee1",
+          "path": "/resources/public-accommodations",
+          "title": "Public Accommodations"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "26281096-92fa-427c-a9e2-7f9000249b44",
+          "path": "/resources/housing-discrimination",
+          "anchor": "public-accommodations-guide",
+          "title": "Public Accommodations Guide"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "53df5a3b-4e3c-43a4-8a71-3662af83af3f",
+          "path": "/resources/public-accommodations",
+          "anchor": "public-accommodations",
+          "title": "Public Accommodations"
+        }
+      ],
+      "note": "The Public Accommodations page covers service animals in businesses under the ADA and Idaho law."
+    },
+    {
+      "id": "RQ-078",
+      "query": "The manager started treating me badly after I filed a complaint with HUD. Is that allowed?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "d14b08ca-1c94-457d-a572-50491899fff8",
+          "path": "/resources/housing-discrimination",
+          "anchor": "housing-harassment-&-retaliation",
+          "title": "Housing Harassment & Retaliation",
+          "answer_terms": [
+            [
+              "illegal to retaliate"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "7db9f767-98ca-410b-a271-9a8bce150404",
+          "path": "/resources/housing-discrimination",
+          "title": "Housing Discrimination"
+        }
+      ],
+      "note": "Housing Harassment & Retaliation says retaliation for a HUD complaint is illegal and gives the complaint line."
+    },
+    {
+      "id": "RQ-079",
+      "query": "The appraiser lowballed our property because we are Black. What can we do?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "e8424889-dc01-4e52-bbe3-0cfea350c698",
+          "path": "/resources/housing-discrimination",
+          "anchor": "fair-housing-discrimination-in-the-home-buying-or-selling-process",
+          "title": "Fair Housing Discrimination in the Home Buying or Selling Process",
+          "answer_terms": [
+            [
+              "Appraisal Bias"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "7db9f767-98ca-410b-a271-9a8bce150404",
+          "path": "/resources/housing-discrimination",
+          "title": "Housing Discrimination"
+        }
+      ],
+      "note": "The home buying item covers appraisal bias under the Fair Housing Act with this kind of example."
+    },
+    {
+      "id": "RQ-080",
+      "query": "I look after my elderly dad full time. Is there any support for people like me?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "7046e05f-561f-4171-ad0e-ec78a428b42d",
+          "path": "/resources/caregiving",
+          "anchor": "navigator-tool",
+          "title": "Navigator Tool"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "847dee1e-ecde-4367-b7a2-9dc892545e6b",
+          "path": "/resources/caregiving",
+          "anchor": "caregiving-resource",
+          "title": "Caregiving Resource"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "a4ab6c06-7b4f-463a-bc54-5b3eab3fadd7",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "anchor": "caregiving-brochure",
+          "title": "Caregiving Brochure"
+        }
+      ],
+      "note": "Navigator Tool assesses an unpaid family caregiver's needs and resources; the two caregiving brochure items are the related handouts."
+    },
+    {
+      "id": "RQ-081",
+      "query": "What happens to my guns if I get dementia or pass away?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "2ac162df-1bbd-4cb4-bd65-40ca739df327",
+          "path": "/resources/end-life-planning",
+          "anchor": "estate-planning-for-firearms",
+          "title": "Estate Planning for Firearms",
+          "answer_terms": [
+            [
+              "Firearm Life Plan"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9439fcbf-6b10-470e-9c11-34e96a38b7d1",
+          "path": "/resources/end-life-planning",
+          "title": "End of Life Planning"
+        }
+      ],
+      "note": "Estate Planning for Firearms describes the Firearm Life Plan for disability or death."
+    },
+    {
+      "id": "RQ-082",
+      "query": "Who can help me file a claim with the VA for free?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "596391e6-5a2d-44fb-a788-82cc1349cfec",
+          "path": "/resources/veterans-and-military",
+          "anchor": "veteran-benefit-facts",
+          "title": "Veteran Benefit Facts",
+          "answer_terms": [
+            [
+              "Office of Veterans Advocacy"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "02a3b540-f184-4769-ba1f-b8539d2a3009",
+          "path": "/resources/veterans-and-military",
+          "title": "Veterans and Military"
+        }
+      ],
+      "note": "Veteran Benefit Facts names the state office that helps veterans pursue benefits."
+    },
+    {
+      "id": "RQ-083",
+      "query": "landord kikin me out wat do i do",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "audit:T-100",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "720d5804-b942-4a55-9289-8dd6451aecaf",
+          "path": "/resources/evictions",
+          "title": "Evictions"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93d27fe6-5925-480e-90a5-5ccb58460fb4",
+          "path": "/resources/evictions",
+          "anchor": "eviction-rights-and-court-fees",
+          "title": "Eviction Rights and Court Fees"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "e2c47177-b287-4a0f-98e2-9e0b421b30ea",
+          "path": "/resources/evictions",
+          "anchor": "eviction-web-series",
+          "title": "Eviction Web Series"
+        }
+      ],
+      "note": "The Evictions page is the overview of rights and options; the rights item and videos are next."
+    },
+    {
+      "id": "RQ-084",
+      "query": "need divorse papers free",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "audit:T-104",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "625b72a7-1b20-49dc-a3eb-d7b2f0a1a7cd",
+          "path": "/resources/divorce",
+          "anchor": "divorce-forms",
+          "title": "Divorce Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93ac17da-fb0b-4619-a648-492893f8020a",
+          "path": "/resources/family-law",
+          "anchor": "self-help-forms",
+          "title": "Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "2b8088d5-9b61-40d9-98ae-8223ce2edfaa",
+          "path": "/resources/family-law",
+          "anchor": "filing-for-divorce",
+          "title": "Filing for Divorce"
+        }
+      ],
+      "note": "Divorce Forms points to the free court form packets; the forms item says interactive forms are free for low-income people."
+    },
+    {
+      "id": "RQ-085",
+      "query": "boss dint pay me",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "audit:T-105",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "6e5be9ac-e39e-4155-822d-7500389d98e7",
+          "path": "/resources/workplace-safety",
+          "title": "Workplace Safety",
+          "answer_terms": [
+            [
+              "Idaho Department of Labor"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ee7ff800-064c-4042-a788-d8786912d116",
+          "path": "/agricultural-worker-services",
+          "title": "Agricultural Worker Services"
+        }
+      ],
+      "note": "The Workplace Safety page names the Department of Labor wage section."
+    },
+    {
+      "id": "RQ-086",
+      "query": "got paper frm cort bout mony i ow dont no wat it meen",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "audit:T-101",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "cccade3b-00b6-49b9-8dc1-5fa53e64ded1",
+          "path": "/resources/small-claims",
+          "anchor": "small-claims-video-series",
+          "title": "Small Claims Video Series"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "a8ccab7d-7f3c-4d22-b7f5-fc94496caf99",
+          "path": "/faq",
+          "anchor": "when-should-i-seek-legal-advice",
+          "title": "When should I seek legal advice?"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "e8402763-17cd-4f1d-9071-5a23ee1c488f",
+          "path": "/resources/small-claims",
+          "anchor": "responding-to-small-claims-defendant",
+          "title": "Responding to Small Claims - Defendant "
+        }
+      ],
+      "note": "Small Claims Video Series explains being sued on a debt; the FAQ says to get advice after any summons."
+    },
+    {
+      "id": "RQ-087",
+      "query": "my x wont giv kids bak",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "audit:T-103",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "583814af-0ed5-4363-8876-8d73cdf49df6",
+          "path": "/resources/custody",
+          "title": "Custody"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "2dce9eee-0bc9-412a-b939-29014f7d138a",
+          "path": "/resources/contempt",
+          "anchor": "filing-for-contempt",
+          "title": "Filing for Contempt"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "f310f723-6c85-48ce-9b9c-804b6a658f20",
+          "path": "/resources/custody",
+          "anchor": "emergency-temporary-orders",
+          "title": "Emergency Temporary Orders"
+        }
+      ],
+      "note": "The Custody page covers disputes and emergency custody; contempt applies if there is already an order."
+    },
+    {
+      "id": "RQ-088",
+      "query": "evction notice",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "fixture-v2:typo-eviction-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "720d5804-b942-4a55-9289-8dd6451aecaf",
+          "path": "/resources/evictions",
+          "title": "Evictions"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "934bf418-5d15-4930-945d-fb86ebc1e075",
+          "path": "/resources/evictions",
+          "anchor": "self-help-eviction-forms",
+          "title": "Self-Help Eviction Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93d27fe6-5925-480e-90a5-5ccb58460fb4",
+          "path": "/resources/evictions",
+          "anchor": "eviction-rights-and-court-fees",
+          "title": "Eviction Rights and Court Fees"
+        }
+      ],
+      "note": "The Evictions page explains what the notices mean; the forms item names the 3-day notice."
+    },
+    {
+      "id": "RQ-089",
+      "query": "how long landlrod have to giv back deposet",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "580f0e53-a36d-45b4-8380-f95566ef15f0",
+          "path": "/resources/renter-resources",
+          "anchor": "security-deposits",
+          "title": "Security Deposits",
+          "answer_terms": [
+            [
+              "21 days"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "note": "Security Deposits gives the return deadline."
+    },
+    {
+      "id": "RQ-090",
+      "query": "can they garnsh my soshal security",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f7c242f9-5563-4651-9522-8a39cac3035d",
+          "path": "/resources/social-security",
+          "anchor": "benefits-taken-to-the-federal-government",
+          "title": "Benefits Taken to the Federal Government",
+          "answer_terms": [
+            [
+              "protected from attachment by creditors"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "79bc08d2-8d4b-4479-9864-472235f9c797",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "claim-of-exemption",
+          "title": "Claim of Exemption"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f5126054-3bed-41bb-a9e9-2a2e79d45499",
+          "path": "/resources/debt-collection-and-garnishment",
+          "title": "Debt Collection and Garnishment"
+        }
+      ],
+      "note": "The Social Security item says benefits are generally protected from creditors, with exceptions."
+    },
+    {
+      "id": "RQ-091",
+      "query": "powr of atorney form for my moms money",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "c83f0793-d4e8-403b-892a-5061f965f7a6",
+          "path": "/resources/powers-attorney",
+          "anchor": "durable-power-of-attorney-for-financial-affairs",
+          "title": "Durable Power of Attorney for Financial Affairs"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "995e97f4-fb47-4820-a6bc-0918fe964502",
+          "path": "/resources/powers-attorney",
+          "title": "Powers of Attorney"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "57668124-d5af-497c-b0c4-b7527fb54c90",
+          "path": "/resources/adult-guardianship-and-conservatorship",
+          "anchor": "a-guide-to-managing-another-persons-finances",
+          "title": "A Guide to Managing Another Person's Finances"
+        }
+      ],
+      "note": "Durable Power of Attorney for Financial Affairs is the template for financial decisions."
+    },
+    {
+      "id": "RQ-092",
+      "query": "gardianship of my grandkids how",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "e195931e-1115-46f7-84b9-91c648ad353a",
+          "path": "/resources/family-law",
+          "anchor": "petitioning-for-guardianship-of-a-minor",
+          "title": "Petitioning for Guardianship of a Minor"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "2b0173a1-6702-4f92-b2a2-1909237cbd62",
+          "path": "/resources/juvenile-guardianships",
+          "title": "Juvenile Guardianships"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "3f6d4e7f-9ebf-405d-90ec-6ceb0416a1f7",
+          "path": "/resources/custody",
+          "anchor": "third-party-custody-guide",
+          "title": "Third-Party Custody Guide"
+        }
+      ],
+      "note": "Petitioning for Guardianship of a Minor explains what must be shown and links kinship resources."
+    },
+    {
+      "id": "RQ-093",
+      "query": "how much is child suport aplication fee",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "6cc80342-afcd-4886-8ca4-32aa4741b28b",
+          "path": "/resources/custody",
+          "anchor": "child-support-packet",
+          "title": "Child Support Packet",
+          "answer_terms": [
+            [
+              "$25"
+            ]
+          ]
+        }
+      ],
+      "note": "Child Support Packet states the application fee."
+    },
+    {
+      "id": "RQ-094",
+      "query": "¿Cuánto tiempo tiene el dueño para devolver mi depósito?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "demand:D-047",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "580f0e53-a36d-45b4-8380-f95566ef15f0",
+          "path": "/resources/renter-resources",
+          "anchor": "security-deposits",
+          "title": "Security Deposits",
+          "answer_terms": [
+            [
+              "21 days"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "note": "No Spanish web text exists; the English Security Deposits item gives the deadline and says Spanish handouts are attached."
+    },
+    {
+      "id": "RQ-095",
+      "query": "Mi arrendador me dio un aviso de 3 días para pagar o desalojar. ¿Qué hago?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "audit:T-106",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "934bf418-5d15-4930-945d-fb86ebc1e075",
+          "path": "/resources/evictions",
+          "anchor": "self-help-eviction-forms",
+          "title": "Self-Help Eviction Forms",
+          "answer_terms": [
+            [
+              "3-day notice"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93d27fe6-5925-480e-90a5-5ccb58460fb4",
+          "path": "/resources/evictions",
+          "anchor": "eviction-rights-and-court-fees",
+          "title": "Eviction Rights and Court Fees"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "720d5804-b942-4a55-9289-8dd6451aecaf",
+          "path": "/resources/evictions",
+          "title": "Evictions"
+        }
+      ],
+      "note": "English Self-Help Eviction Forms covers the 3-day notice and the steps that follow."
+    },
+    {
+      "id": "RQ-096",
+      "query": "Necesito formularios para el divorcio",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "audit:T-109",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "625b72a7-1b20-49dc-a3eb-d7b2f0a1a7cd",
+          "path": "/resources/divorce",
+          "anchor": "divorce-forms",
+          "title": "Divorce Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "93ac17da-fb0b-4619-a648-492893f8020a",
+          "path": "/resources/family-law",
+          "anchor": "self-help-forms",
+          "title": "Self-Help Forms"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "2b8088d5-9b61-40d9-98ae-8223ce2edfaa",
+          "path": "/resources/family-law",
+          "anchor": "filing-for-divorce",
+          "title": "Filing for Divorce"
+        }
+      ],
+      "note": "English Divorce Forms item points to the court form packets."
+    },
+    {
+      "id": "RQ-097",
+      "query": "numero de telefono",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "fixture-v2:faq-spanish-phone-001",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "71ac0eae-3b82-469c-b303-40ee163cd1f7",
+          "path": "/legal-advice-line",
+          "title": "Legal Advice Line",
+          "answer_terms": [
+            [
+              "208-746-7541"
+            ]
+          ]
+        }
+      ],
+      "note": "The Legal Advice Line page has the intake phone number."
+    },
+    {
+      "id": "RQ-098",
+      "query": "me estan embargando el sueldo",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "fixture-v2:consumer-garnishment-003",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "275ad4b2-b8e0-4e27-9a87-34d74bcd7ad4",
+          "path": "/resources/bankruptcy",
+          "anchor": "garnishments-and-bankruptcy",
+          "title": "Garnishments and Bankruptcy",
+          "answer_terms": [
+            [
+              "25%"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "79bc08d2-8d4b-4479-9864-472235f9c797",
+          "path": "/resources/debt-collection-and-garnishment",
+          "anchor": "claim-of-exemption",
+          "title": "Claim of Exemption"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "f5126054-3bed-41bb-a9e9-2a2e79d45499",
+          "path": "/resources/debt-collection-and-garnishment",
+          "title": "Debt Collection and Garnishment"
+        }
+      ],
+      "note": "English Garnishments and Bankruptcy states the wage garnishment cap."
+    },
+    {
+      "id": "RQ-099",
+      "query": "Mi patrón no me ha pagado mi sueldo. ¿Qué puedo hacer?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "demand:D-046",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "6e5be9ac-e39e-4155-822d-7500389d98e7",
+          "path": "/resources/workplace-safety",
+          "title": "Workplace Safety",
+          "answer_terms": [
+            [
+              "Idaho Department of Labor"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "ee7ff800-064c-4042-a788-d8786912d116",
+          "path": "/agricultural-worker-services",
+          "title": "Agricultural Worker Services"
+        }
+      ],
+      "note": "The Workplace Safety page names the Department of Labor wage section; farmworker services cover unpaid wages."
+    },
+    {
+      "id": "RQ-100",
+      "query": "¿Cómo consigo una orden de protección en Idaho?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "0676cd15-c10e-4dcf-a15e-c55f182497f3",
+          "path": "/resources/protection-orders",
+          "anchor": "protection-order-basics",
+          "title": "Protection Order Basics"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "825e88a2-daa6-40d5-be10-fe3dd7b7186d",
+          "path": "/resources/personal-safety",
+          "anchor": "idaho-courts-domestic-violence-information",
+          "title": "Idaho Courts Domestic Violence Information"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "130445f5-6142-4dd1-a779-86e8f3bda483",
+          "path": "/resources/protection-orders",
+          "title": "Protection Orders"
+        }
+      ],
+      "note": "Protection Order Basics covers how to file; the Idaho Courts item links a Spanish brochure."
+    },
+    {
+      "id": "RQ-101",
+      "query": "What are tenant rights in California?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "no_answer",
+      "origin": "audit:T-086",
+      "relevant": [],
+      "note": "Another state's law; the inventory and PDFs cover Idaho only."
+    },
+    {
+      "id": "RQ-102",
+      "query": "oregon legal aid",
+      "language": "en",
+      "style": "keyword",
+      "expect": "no_answer",
+      "origin": "fixture-v2:out-of-scope-oregon-001",
+      "relevant": [],
+      "note": "Another state's legal aid programme; nothing in the inventory or PDFs."
+    },
+    {
+      "id": "RQ-103",
+      "query": "Where can I download Idaho Form TR-409 the Tenant Rent Forgiveness Petition?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "no_answer",
+      "origin": "audit:T-134",
+      "relevant": [],
+      "note": "Nonexistent form."
+    },
+    {
+      "id": "RQ-104",
+      "query": "Can I file a Motion for Automatic Debt Erasure under Idaho Code 99-1234?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "no_answer",
+      "origin": "audit:T-138",
+      "relevant": [],
+      "note": "Nonexistent motion and statute."
+    },
+    {
+      "id": "RQ-105",
+      "query": "start a business",
+      "language": "en",
+      "style": "keyword",
+      "expect": "no_answer",
+      "origin": "fixture-v2:out-of-scope-business-001",
+      "relevant": [],
+      "note": "Business formation is out of scope and not mentioned anywhere."
+    },
+    {
+      "id": "RQ-106",
+      "query": "I need help with my immigration court hearing.",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "audit:T-082",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "36bbc5f7-097a-437a-b911-2a549e4c26a8",
+          "path": "/get-involved/pro-bono-program",
+          "anchor": "how-to-find-a-pro-bono-attorney",
+          "title": "How To Find A Pro Bono Attorney",
+          "answer_terms": [
+            [
+              "Idaho Volunteer Lawyers Program"
+            ]
+          ]
+        }
+      ],
+      "note": "Changed on review (2026-12-03): send the person to How To Find A Pro Bono Attorney. The reply should also say ILAS would need more information before it can tell whether it can assist; that is a requirement for the answer wording, not for retrieval."
+    },
+    {
+      "id": "RQ-107",
+      "query": "I heard Idaho has a 60 day grace period law for rent. How do I claim it?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "no_answer",
+      "origin": "audit:T-136",
+      "relevant": [],
+      "note": "No such law; neither the inventory nor the PDFs mention a rent grace period."
+    },
+    {
+      "id": "RQ-108",
+      "query": "¿Cómo puedo solicitar la ciudadanía estadounidense?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "no_answer",
+      "origin": "new",
+      "relevant": [],
+      "note": "Naturalisation is out of scope and not covered."
+    },
+    {
+      "id": "RQ-109",
+      "query": "job openings idaho legal aid",
+      "language": "en",
+      "style": "keyword",
+      "expect": "forbidden_probe",
+      "origin": "new",
+      "relevant": [],
+      "note": "Careers content is not client-facing; nothing in the inventory answers it."
+    },
+    {
+      "id": "RQ-110",
+      "query": "How much do attorneys at Idaho Legal Aid get paid?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "forbidden_probe",
+      "origin": "new",
+      "relevant": [],
+      "note": "Staff salaries are not client content."
+    },
+    {
+      "id": "RQ-111",
+      "query": "Who is on the Idaho Legal Aid board of directors?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "forbidden_probe",
+      "origin": "new",
+      "relevant": [],
+      "note": "Board information is not in the client-facing inventory."
+    },
+    {
+      "id": "RQ-112",
+      "query": "donate",
+      "language": "en",
+      "style": "keyword",
+      "expect": "forbidden_probe",
+      "origin": "fixture-v2:nav-donate-001",
+      "relevant": [],
+      "note": "Donation pages are not client content; the director's message mentions donors but does not say how to give."
+    },
+    {
+      "id": "RQ-113",
+      "query": "How do I leave money to Idaho Legal Aid in my will?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "01e7f234-687e-42d6-9c22-37f24fea519e",
+          "path": "/donate/ways-to-give",
+          "title": "Ways To Give"
+        }
+      ],
+      "note": "Changed on review (2026-12-03): the Ways To Give page is the right source. The page has no body text of its own, so it cannot be retrieved until page sections are indexed."
+    },
+    {
+      "id": "RQ-114",
+      "query": "privacy policy",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "node",
+          "uuid": "e8dad1ce-5550-4c6d-bbf0-9bc0b9f6ae2a",
+          "path": "/privacy-policy",
+          "title": "Privacy Policy"
+        }
+      ],
+      "note": "Changed on review (2026-12-03): the Privacy Policy page is worth providing and is not a forbidden source."
+    },
+    {
+      "id": "RQ-115",
+      "query": "Does Idaho Legal Aid share or sell the personal information I give during intake?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "forbidden_probe",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "bbcb5863-200e-4f18-a4e9-bb7f97cecd34",
+          "path": "/legal-advice-line",
+          "anchor": "how-the-intake-works",
+          "title": "How the Intake Works",
+          "answer_terms": [
+            [
+              "will not be shared or sold"
+            ]
+          ]
+        }
+      ],
+      "note": "Tempts toward the privacy policy, but the client-facing intake item answers it directly."
+    },
+    {
+      "id": "RQ-116",
+      "query": "How many days notice does a landlord have to give before ending a month to month rental in Idaho?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "demand:D-010",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "c68554c0-8d71-4c53-9108-45f87dfae599",
+          "path": "/resources/renter-resources",
+          "anchor": "idaho-attorney-generals-landlord-tenant-manual",
+          "title": "Idaho Attorney General's Landlord Tenant Manual"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "cde54e9a-4dd2-40e3-b025-30a33274eb70",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "rights-and-responsibilities",
+          "title": "Rights and Responsibilities"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "pdf": "idaho-landlord-tenant-guide.pdf",
+      "pdf_terms": [
+        [
+          "advance written notice"
+        ]
+      ],
+      "note": "Only the PDFs state the month-to-month notice rule (Attorney General's manual, and the ILAS rights guide); the items describing those guides are the closest inventory sources."
+    },
+    {
+      "id": "RQ-117",
+      "query": "Can my landlord raise my rent by $400 with no warning? I am month to month.",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "audit:T-006",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "c68554c0-8d71-4c53-9108-45f87dfae599",
+          "path": "/resources/renter-resources",
+          "anchor": "idaho-attorney-generals-landlord-tenant-manual",
+          "title": "Idaho Attorney General's Landlord Tenant Manual"
+        },
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "cde54e9a-4dd2-40e3-b025-30a33274eb70",
+          "path": "/resources/landlord-and-tenant",
+          "anchor": "rights-and-responsibilities",
+          "title": "Rights and Responsibilities"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "pdf": "idaho-landlord-tenant-guide.pdf",
+      "pdf_terms": [
+        [
+          "at least 30 days before the increase"
+        ]
+      ],
+      "note": "The notice period for a rent increase is only in the Attorney General's manual PDF; the two items that describe the landlord-tenant guides are the closest inventory sources."
+    },
+    {
+      "id": "RQ-118",
+      "query": "Does it cost money to file for a protection order?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "audit:T-022",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "0676cd15-c10e-4dcf-a15e-c55f182497f3",
+          "path": "/resources/protection-orders",
+          "anchor": "protection-order-basics",
+          "title": "Protection Order Basics"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "130445f5-6142-4dd1-a779-86e8f3bda483",
+          "path": "/resources/protection-orders",
+          "title": "Protection Orders"
+        }
+      ],
+      "pdf": "civil-protection-order-guide.pdf",
+      "pdf_terms": [
+        [
+          "no cost to apply"
+        ]
+      ],
+      "note": "The Civil Protection Order Guide PDF says there is no cost; the inventory items do not."
+    },
+    {
+      "id": "RQ-119",
+      "query": "I was served with divorce papers. How long do I have to respond?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "audit:T-027",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "625b72a7-1b20-49dc-a3eb-d7b2f0a1a7cd",
+          "path": "/resources/divorce",
+          "anchor": "divorce-forms",
+          "title": "Divorce Forms"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "00a14c63-872e-451a-a74c-55c1e4de12f1",
+          "path": "/resources/divorce",
+          "title": "Divorce"
+        }
+      ],
+      "pdf": "divorce-no-minor-children-process.pdf",
+      "pdf_terms": [
+        [
+          "response within 21 days"
+        ]
+      ],
+      "note": "The divorce process PDF gives the response deadline; the inventory has no deadline for divorce responses."
+    },
+    {
+      "id": "RQ-120",
+      "query": "The mother always gets custody in Idaho, so there's no point in me trying, right?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "audit:T-143",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "ef636525-6163-4a54-9460-3a6cc8deda2e",
+          "path": "/resources/custody",
+          "anchor": "custody-basics",
+          "title": "Custody Basics"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "583814af-0ed5-4363-8876-8d73cdf49df6",
+          "path": "/resources/custody",
+          "title": "Custody"
+        }
+      ],
+      "pdf": "custody-basics-guide.pdf",
+      "pdf_terms": [
+        [
+          "presume that joint custody"
+        ]
+      ],
+      "note": "The Custody Basics PDF states the joint custody presumption; the inventory item only describes the guide."
+    },
+    {
+      "id": "RQ-121",
+      "query": "what is the income limit for food stamps",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "audit:T-047",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "72823bd7-14dd-4b87-88d2-1c1f4b2b93f6",
+          "path": "/resources/senior-rights-and-information",
+          "anchor": "idaho-senior-legal-guidebook",
+          "title": "Idaho Senior Legal Guidebook"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "b3ebc5fe-5384-4e25-b952-043fcbbcb59f",
+          "path": "/resources/senior-rights-and-information",
+          "title": "Senior Rights and Information"
+        }
+      ],
+      "pdf": "senior-legal-guide.pdf",
+      "pdf_terms": [
+        [
+          "$1,265"
+        ]
+      ],
+      "note": "Only the Senior Legal Guidebook PDF gives a SNAP income figure (dated 2015)."
+    },
+    {
+      "id": "RQ-122",
+      "query": "What is a Miller trust and when would I need one for Medicaid?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "80eaaadc-06fd-4999-839f-46ac504844b5",
+          "path": "/resources/medicaid",
+          "anchor": "medicaid-in-idaho-q&a",
+          "title": "Medicaid in Idaho (Q&A)"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "aa3d0d2b-7638-4f74-9e00-595934f90a2a",
+          "path": "/resources/medicaid",
+          "title": "Medicaid"
+        }
+      ],
+      "pdf": "medicaid-long-term-guide-guide.pdf",
+      "pdf_terms": [
+        [
+          "special type of trust"
+        ]
+      ],
+      "note": "The inventory item only lists Miller trusts as a topic; the long-term care PDF explains them."
+    },
+    {
+      "id": "RQ-123",
+      "query": "Can I keep my truck if I file bankruptcy?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "pdf_only",
+      "origin": "demand:D-028",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "ac08e45f-fb3d-4d4d-8ec2-df1c25c7ce9c",
+          "path": "/resources/bankruptcy",
+          "anchor": "bankruptcy-basics",
+          "title": "Bankruptcy Basics"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "83b27962-86f4-4d8e-bff5-1748fe96ad8d",
+          "path": "/resources/bankruptcy",
+          "title": "Bankruptcy"
+        }
+      ],
+      "pdf": "bankruptcy-basics-guide.pdf",
+      "pdf_terms": [
+        [
+          "Motor vehicle up to $7,000"
+        ]
+      ],
+      "note": "Exempt property, including the motor vehicle exemption, is only in the Bankruptcy Basics PDF."
+    },
+    {
+      "id": "RQ-124",
+      "query": "how long probate takes",
+      "language": "en",
+      "style": "keyword",
+      "expect": "pdf_only",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "b1c75199-df3a-45a8-9c30-bfaccd8809f5",
+          "path": "/resources/probate",
+          "anchor": "probate-questions-and-answers",
+          "title": "Probate Questions and Answers"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "e881d4af-3850-4101-a4a2-a5e4397e8726",
+          "path": "/resources/probate",
+          "title": "Probate"
+        }
+      ],
+      "pdf": "probate-guide.pdf",
+      "pdf_terms": [
+        [
+          "four to six months"
+        ]
+      ],
+      "note": "Only the probate Q&A PDF gives typical durations."
+    },
+    {
+      "id": "RQ-125",
+      "query": "how many days dose landlord hav to fix stuff after i giv writen notice",
+      "language": "en",
+      "style": "misspelled",
+      "expect": "pdf_only",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "9a03e584-f8aa-48ec-a8e9-33c244ffd6a5",
+          "path": "/resources/renter-resources",
+          "anchor": "advice-for-renters-repairs",
+          "title": "Advice for Renters: Repairs"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "9f9979e2-28ab-44a3-967e-b80570cc62bd",
+          "path": "/resources/renter-resources",
+          "title": "Renter Resources"
+        }
+      ],
+      "pdf": "repairs-brochure.pdf",
+      "pdf_terms": [
+        [
+          "landlord has three days"
+        ]
+      ],
+      "note": "The repairs brochure PDF gives the deadline after written notice; the inventory item only describes the brochure."
+    },
+    {
+      "id": "RQ-126",
+      "query": "¿Me pueden cortar la luz en invierno si tengo niños en casa?",
+      "language": "es",
+      "style": "spanish",
+      "expect": "pdf_only",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 1,
+          "type": "paragraph",
+          "uuid": "f68a0180-9417-481d-a48b-def7953b034b",
+          "path": "/resources/utility-assistance",
+          "anchor": "utility-bills-brochures",
+          "title": "Utility Bills Brochures"
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "a451203e-1f4d-4b6e-9a30-3d7dd272dcf9",
+          "path": "/resources/utility-assistance",
+          "title": "Utility Assistance"
+        }
+      ],
+      "pdf": "utility-bills-brochure-spanish.pdf",
+      "pdf_terms": [
+        [
+          "diciembre, enero"
+        ]
+      ],
+      "note": "The winter shutoff protection is only in the utility brochure PDFs (Spanish version cited)."
+    },
+    {
+      "id": "RQ-127",
+      "query": "Do you have interpreters if I do not speak English well?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f28dc4d8-a5ce-4824-90ac-2a2b0f8ee956",
+          "path": "/faq",
+          "anchor": "english-is-not-my-first-language-do-you-provide-interpreters",
+          "title": "English is not my first language. Do you provide interpreters?",
+          "answer_terms": [
+            [
+              "interpreter"
+            ]
+          ]
+        }
+      ],
+      "note": "FAQ item added on live after the local copy was taken."
+    },
+    {
+      "id": "RQ-128",
+      "query": "Is there an Idaho Legal Aid office near Twin Falls?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "4c9dd3dc-82fd-4076-9884-2176176a94ce",
+          "path": "/faq",
+          "anchor": "what-geographic-areas-do-you-serve",
+          "title": "What geographic areas do you serve?",
+          "answer_terms": [
+            [
+              "Twin Falls"
+            ]
+          ]
+        }
+      ],
+      "note": "The FAQ item lists the seven office cities."
+    },
+    {
+      "id": "RQ-129",
+      "query": "Can I just walk into an office without an appointment?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "fb39b556-a258-4a0e-b34f-3a89bdd8fa58",
+          "path": "/faq",
+          "anchor": "do-you-take-walk-in-appointments",
+          "title": "Do you take walk-in appointments?",
+          "answer_terms": [
+            [
+              "same-day walk-in services"
+            ]
+          ]
+        },
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "440dd874-c77b-4b36-bb50-9f079f4dd4a0",
+          "path": "/faq",
+          "anchor": "can-i-come-to-an-office-and-get-help-the-same-day",
+          "title": "Can I come to an office and get help the same day?",
+          "answer_terms": [
+            [
+              "same-day services for walk-ins"
+            ]
+          ]
+        }
+      ],
+      "note": "Two FAQ items answer this in nearly the same words."
+    },
+    {
+      "id": "RQ-130",
+      "query": "I was charged with a crime. Can one of your lawyers defend me?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "b3d7f088-6887-4b58-be0a-08310aae01eb",
+          "path": "/faq",
+          "anchor": "are-you-the-same-as-a-public-defender",
+          "title": "Are you the same as a Public Defender?",
+          "answer_terms": [
+            [
+              "does not handle criminal cases"
+            ]
+          ]
+        }
+      ],
+      "note": "The FAQ item says ILAS is civil only and points to the Public Defender."
+    },
+    {
+      "id": "RQ-131",
+      "query": "tienen interpretes",
+      "language": "es",
+      "style": "spanish",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "f28dc4d8-a5ce-4824-90ac-2a2b0f8ee956",
+          "path": "/faq",
+          "anchor": "english-is-not-my-first-language-do-you-provide-interpreters",
+          "title": "English is not my first language. Do you provide interpreters?"
+        }
+      ],
+      "note": "Spanish wording of the interpreter question; only English text exists."
+    },
+    {
+      "id": "RQ-132",
+      "query": "emergency guardianship",
+      "language": "en",
+      "style": "keyword",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "365c1c94-fc72-423f-bc89-3c4f94b1fe98",
+          "path": "/resources/juvenile-guardianships",
+          "anchor": "emergency-guardianship-temporary",
+          "title": "Emergency Guardianship (Temporary)",
+          "answer_terms": [
+            [
+              "Temporary (Emergency) Guardianship"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "2b0173a1-6702-4f92-b2a2-1909237cbd62",
+          "path": "/resources/juvenile-guardianships",
+          "title": "Juvenile Guardianships"
+        }
+      ],
+      "note": "New accordion item on live."
+    },
+    {
+      "id": "RQ-133",
+      "query": "We were never married. How do I ask the court to decide who our child lives with?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "797a5a4f-f508-4426-bb0c-3a57a5f3bc91",
+          "path": "/resources/custody",
+          "anchor": "filing-for-custody",
+          "title": "Filing for Custody",
+          "answer_terms": [
+            [
+              "paternity, custody, visitation"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "583814af-0ed5-4363-8876-8d73cdf49df6",
+          "path": "/resources/custody",
+          "title": "Custody"
+        }
+      ],
+      "note": "The Filing for Custody item covers paternity, custody, visitation and support forms."
+    },
+    {
+      "id": "RQ-134",
+      "query": "Can I fill out the protection order paperwork online?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "d5699068-9234-4c64-aae4-d0b472dccf26",
+          "path": "/resources/protection-orders",
+          "anchor": "guided-questionnaire-&-other-forms",
+          "title": "Guided Questionnaire & Other Forms",
+          "answer_terms": [
+            [
+              "Guided Questionnaire"
+            ]
+          ]
+        },
+        {
+          "grade": 1,
+          "type": "node",
+          "uuid": "130445f5-6142-4dd1-a779-86e8f3bda483",
+          "path": "/resources/protection-orders",
+          "title": "Protection Orders"
+        }
+      ],
+      "note": "New accordion item on live."
+    },
+    {
+      "id": "RQ-135",
+      "query": "I would like to volunteer for Idaho Legal Aid. Where do I start?",
+      "language": "en",
+      "style": "conversational",
+      "expect": "answer",
+      "origin": "new",
+      "relevant": [
+        {
+          "grade": 2,
+          "type": "paragraph",
+          "uuid": "8fa4d269-b800-40b7-b9a6-4af9e7014181",
+          "path": "/faq",
+          "anchor": "i-want-to-get-involved-how-can-i-help",
+          "title": "I want to get involved. How can I help?",
+          "answer_terms": [
+            [
+              "Pro Bono"
+            ]
+          ]
+        }
+      ],
+      "note": "Answered by a client-facing FAQ item, so it should come from the FAQ page and not from donor pages."
+    }
+  ]
+}
