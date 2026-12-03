@@ -349,6 +349,22 @@ ilas_site_assistant.settings:
         resource_vector_index_id:
           type: string
           label: 'Resource vector Search API index ID'
+    retrieval_eligibility:
+      type: mapping
+      label: 'Which pages may be assistant sources'
+      mapping:
+        host_bundles:
+          type: sequence
+          label: 'Node types whose published pages are assistant sources'
+          sequence:
+            type: string
+            label: 'Node type'
+        host_uuids:
+          type: sequence
+          label: 'UUIDs of individual pages of other node types that are assistant sources'
+          sequence:
+            type: string
+            label: 'Node UUID'
     retrieval_contract:
       type: mapping
       label: 'Drupal-primary retrieval contract settings (PHARD-06)'
