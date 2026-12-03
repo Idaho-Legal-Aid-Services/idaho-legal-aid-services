@@ -122,6 +122,9 @@
 
   var KNOWN_ERROR_TYPES = ['offline', 'timeout'];
 
+  // Failure classes caused by the visitor's browser settings, not the site.
+  var CLIENT_CONDITION_ERROR_CLASSES = ['cookies_blocked'];
+
   /**
    * Derives a bounded failure class from the widget error payload.
    *
@@ -147,6 +150,16 @@
     }
 
     return 'network';
+  }
+
+  /**
+   * Sentry level for an assistant failure class.
+   *
+   * Conditions of the visitor's own browser are counted as warnings so they
+   * stay measurable without opening error-level issues.
+   */
+  function assistantErrorLevel(errorClass) {
+    return CLIENT_CONDITION_ERROR_CLASSES.indexOf(errorClass) !== -1 ? 'warning' : 'error';
   }
 
   function sharedTags() {
@@ -428,7 +441,7 @@
 
         var eventId = null;
         if (typeof window.Sentry.captureMessage === 'function') {
-          eventId = window.Sentry.captureMessage(title, 'error');
+          eventId = window.Sentry.captureMessage(title, assistantErrorLevel(errorClass));
         }
 
         if (payload.promptForFeedback && eventId && typeof window.Sentry.showReportDialog === 'function') {

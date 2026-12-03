@@ -2121,8 +2121,15 @@
     buildRecoveryMessageContent: function (errorCode, lastMessageText) {
       var recoveryText;
       var showRetry = false;
+      var showRefresh = true;
+      var showContactLinks = false;
 
       switch (String(errorCode || '')) {
+        case 'cookies_blocked':
+          recoveryText = Drupal.t('It looks like your browser is blocking cookies for this site, and the chat needs them to work. Allow cookies for this site and try again, or reach us another way.');
+          showRefresh = false;
+          showContactLinks = true;
+          break;
         case 'csrf_missing':
         case 'csrf_invalid':
           recoveryText = Drupal.t('Security session could not be verified. Choose Try again to resend, or Refresh page to restart your secure session.');
@@ -2152,14 +2159,31 @@
         actions.appendChild(retryButton);
       }
 
-      var refreshButton = this.createElement('button', 'recovery-btn--refresh');
-      refreshButton.type = 'button';
-      refreshButton.setAttribute('aria-label', Drupal.t('Refresh this page to start a new session'));
-      refreshButton.appendChild(this.createIconElement('sync-alt'));
-      refreshButton.appendChild(document.createTextNode(' ' + Drupal.t('Refresh page')));
-      actions.appendChild(refreshButton);
+      if (showRefresh) {
+        var refreshButton = this.createElement('button', 'recovery-btn--refresh');
+        refreshButton.type = 'button';
+        refreshButton.setAttribute('aria-label', Drupal.t('Refresh this page to start a new session'));
+        refreshButton.appendChild(this.createIconElement('sync-alt'));
+        refreshButton.appendChild(document.createTextNode(' ' + Drupal.t('Refresh page')));
+        actions.appendChild(refreshButton);
+      }
 
-      container.appendChild(actions);
+      if (actions.childNodes.length > 0) {
+        container.appendChild(actions);
+      }
+
+      if (showContactLinks) {
+        var canonicalUrls = (this.config && this.config.canonicalUrls) || {};
+        var contactActions = [];
+        if (canonicalUrls.hotline) {
+          contactActions.push({ type: 'hotline', url: canonicalUrls.hotline, label: Drupal.t('Call the hotline') });
+        }
+        if (canonicalUrls.apply) {
+          contactActions.push({ type: 'apply', url: canonicalUrls.apply, label: Drupal.t('Apply for help') });
+        }
+        container.appendChild(this.renderEscalation(contactActions));
+      }
+
       return container;
     },
 
@@ -2431,9 +2455,29 @@
               });
             }
 
+            // The retry ran straight after a successful bootstrap, which sets
+            // the session cookie. "Token present, no session" at this point
+            // means the browser did not send that cookie back, so refreshing
+            // the page cannot help.
+            if (_isRetry && self.isCookielessDenial(error)) {
+              error.errorCode = 'cookies_blocked';
+            }
+
             throw error;
           });
       });
+    },
+
+    /**
+     * Whether a 403 says the request carried a token but no session cookie.
+     *
+     * @param {Error} error - The error from callApi.
+     * @return {boolean} True for csrf_expired and its legacy alias.
+     */
+    isCookielessDenial: function (error) {
+      return !!error
+        && error.status === 403
+        && (error.errorCode === 'csrf_expired' || error.errorCode === 'session_expired');
     },
 
     /**
@@ -2541,9 +2585,10 @@
     /**
      * Show an actionable recovery message for 403 errors.
      *
-     * Renders error text and recovery buttons (retry / refresh) based on the
-     * error code. Uses role="alert" for screen-reader announcement and focuses
-     * the first button for keyboard users.
+     * Renders error text and recovery controls based on the error code: retry
+     * and/or refresh buttons, or for cookies_blocked the hotline and apply
+     * links only. Uses role="alert" for screen-reader announcement and focuses
+     * the first control of this message for keyboard users.
      *
      * @param {Error} error - The error from callApi (must have .status === 403).
      * @param {string} lastMessageText - The user's message to replay on retry.
@@ -2554,28 +2599,27 @@
         this.clearState();
       }
 
-      this.addMessage('assistant', {
+      var messageEl = this.addMessage('assistant', {
         kind: 'recovery',
         errorCode: errorCode,
         lastMessageText: lastMessageText || '',
       });
+      if (!messageEl) {
+        return;
+      }
 
-      // Focus the first recovery button for keyboard / screen-reader users.
-      var self = this;
+      // Focus the first control of the message just added. Earlier recovery
+      // messages stay in the chat, so the lookup is scoped to this one.
+      var controlSelector = '.recovery-btn--retry, .recovery-btn--refresh, .recovery-message .escalation-btn';
       requestAnimationFrame(function () {
-        var chat = self.isPageMode
-          ? document.getElementById('assistant-chat')
-          : self.widget.querySelector('.assistant-chat');
-        if (chat) {
-          var firstBtn = chat.querySelector('.recovery-btn--retry, .recovery-btn--refresh');
-          if (firstBtn) {
-            firstBtn.focus();
-          } else {
-            setTimeout(function () {
-              var retryBtn = chat.querySelector('.recovery-btn--retry, .recovery-btn--refresh');
-              if (retryBtn) retryBtn.focus();
-            }, 150);
-          }
+        var firstBtn = messageEl.querySelector(controlSelector);
+        if (firstBtn) {
+          firstBtn.focus();
+        } else {
+          setTimeout(function () {
+            var retryBtn = messageEl.querySelector(controlSelector);
+            if (retryBtn) retryBtn.focus();
+          }, 150);
         }
       });
     },

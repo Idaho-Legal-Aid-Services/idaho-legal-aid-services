@@ -251,4 +251,31 @@ describe('observability.js assistant error capture', () => {
     assert.equal(recorded.replayOptions, null);
     assert.equal(recorded.integration, null);
   });
+  test('cookies_blocked is captured as a warning under its own fingerprint', async () => {
+    const { window, recorded, captureArgs } = await bootstrap();
+    emitError(window, {
+      surface: 'assistant-widget',
+      pageMode: false,
+      feature: 'quick_action',
+      errorCode: 'cookies_blocked',
+      status: 403,
+      promptForFeedback: false,
+    });
+
+    assertPlainEqual(captureArgs(), ['AILA browser error: quick_action (cookies_blocked)', 'warning']);
+    assertPlainEqual(recorded.fingerprint, ['aila-browser-error', 'quick_action', 'cookies_blocked']);
+    assert.equal(recorded.scopeTags.error_code, 'cookies_blocked');
+  });
+
+  test('server-side denial classes stay at error level', async () => {
+    const { window, captureArgs } = await bootstrap();
+    emitError(window, {
+      surface: 'assistant-widget',
+      feature: 'message_send',
+      errorCode: 'csrf_invalid',
+      status: 403,
+    });
+
+    assertPlainEqual(captureArgs(), ['AILA browser error: message_send (csrf_invalid)', 'error']);
+  });
 });
