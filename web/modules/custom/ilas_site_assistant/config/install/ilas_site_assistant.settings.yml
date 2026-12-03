@@ -157,6 +157,16 @@ retrieval:
   faq_vector_index_id: 'faq_accordion_vector'
   resource_vector_index_id: 'assistant_resources_vector'
 
+# Pages the assistant may use as sources. Published pages of the listed node
+# types qualify; pages of any other type must be listed by UUID. Translation
+# copies, detached paragraphs and job postings never qualify.
+retrieval_eligibility:
+  host_bundles:
+    - resource
+    - legal_content
+    - legal_topic
+  host_uuids: {  }
+
 vector_search:
   enabled: false
   fallback_threshold: 2        # Min lexical results before vector fires

@@ -97,7 +97,7 @@ processor_settings:
   entity_status: {  }
   language_with_fallback: {  }
 tracker_settings:
-  default:
+  ai_search_tracker:
     indexing_order: fifo
 options:
   cron_limit: 5

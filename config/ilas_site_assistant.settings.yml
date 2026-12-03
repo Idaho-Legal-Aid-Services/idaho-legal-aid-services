@@ -121,6 +121,21 @@ retrieval:
   resource_fallback_index_id: content
   faq_vector_index_id: faq_accordion_vector
   resource_vector_index_id: assistant_resources_vector
+retrieval_eligibility:
+  host_bundles:
+    - resource
+    - legal_content
+    - legal_topic
+  host_uuids:
+    - f7228b9e-56ce-4a87-95ee-64299e028d8e
+    - 71ac0eae-3b82-469c-b303-40ee163cd1f7
+    - 33da7176-16c6-4d43-8bd0-684958b632d0
+    - f2129f0a-2499-45ad-b2f0-0c7bf5b11f4e
+    - 891eb1dd-11e0-48f8-98b4-adda8c7dbb98
+    - ee7ff800-064c-4042-a788-d8786912d116
+    - d006a02c-6c1e-46bc-8486-63796fb3ac7a
+    - 8f34292f-2d61-486f-822e-aa1a6acd34ad
+    - 52e680f2-f576-455e-86d3-c6b08537bad2
 retrieval_contract:
   policy_version: phard_06_v1
   enforcement_mode: advisory

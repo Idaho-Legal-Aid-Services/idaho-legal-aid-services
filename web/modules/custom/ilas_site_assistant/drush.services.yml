@@ -58,3 +58,8 @@ services:
     arguments: ['@ilas_site_assistant.analytics_logger']
     tags:
       - { name: drush.command }
+  ilas_site_assistant.retrieval_eval_commands:
+    class: \Drupal\ilas_site_assistant\Commands\RetrievalEvalCommands
+    arguments: ['@ilas_site_assistant.retrieval_probe', '@extension.list.module']
+    tags:
+      - { name: drush.command }

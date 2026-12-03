@@ -207,4 +207,28 @@ class VectorSearchConfigSchemaTest extends TestCase {
     }
   }
 
+  /**
+   * Tests that vector indexes use the tracker that resets chunk progress.
+   *
+   * With the "default" tracker a re-indexed item keeps its completed
+   * processed_chunks value, and the AI Search backend then deletes the item's
+   * vectors without embedding it again. The behaviour itself is covered by
+   * VectorIndexTrackerChunkResetKernelTest.
+   */
+  public function testVectorIndexesUseChunkAwareTrackerInActiveSync(): void {
+    $pairs = [
+      'faq_accordion_vector' => 'config/search_api.index.faq_accordion_vector.yml',
+      'assistant_resources_vector' => 'config/search_api.index.assistant_resources_vector.yml',
+    ];
+
+    foreach ($pairs as $index_id => $relative_path) {
+      $config = self::indexConfig($relative_path);
+      $this->assertSame(
+        ['ai_search_tracker'],
+        array_keys($config['tracker_settings'] ?? []),
+        sprintf('Vector index "%s" must use the ai_search_tracker tracker.', $index_id),
+      );
+    }
+  }
+
 }
