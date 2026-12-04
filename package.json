@@ -30,6 +30,7 @@
     "test:a11y:install": "playwright install chromium",
     "test:a11y:report": "playwright show-report output/playwright-a11y/report",
     "test:phpunit:host": "bash scripts/ci/run-host-phpunit.sh",
+    "test:fast": "bash scripts/ci/test-fast.sh",
     "gate:publish-local": "bash scripts/ci/publish-gate-local.sh",
     "gate:verify-parity": "bash scripts/ci/verify-gates-parity.sh",
     "gate:github-local": "bash scripts/ci/gate-github-local.sh",

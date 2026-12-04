@@ -82,6 +82,7 @@ final class RecoveryUxContractTest extends TestCase {
     $this->assertStringContainsString("case 'csrf_invalid':", $source);
     $this->assertStringContainsString("case 'csrf_expired':", $source);
     $this->assertStringContainsString("case 'session_expired':", $source);
+    $this->assertStringContainsString("case 'cookies_blocked':", $source);
   }
 
 }

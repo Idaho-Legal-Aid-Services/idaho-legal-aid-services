@@ -46,7 +46,7 @@ class ObservabilityBrowserAssetContractTest extends TestCase {
 
     $this->assertIsString($script);
     $this->assertStringContainsString("var title = 'AILA browser error: ' + feature + ' (' + errorClass + ')';", $script);
-    $this->assertStringContainsString('window.Sentry.captureMessage(title, \'error\')', $script);
+    $this->assertStringContainsString('window.Sentry.captureMessage(title, assistantErrorLevel(errorClass))', $script);
     $this->assertStringNotContainsString("captureMessage('AILA browser error'", $script);
     $this->assertStringContainsString("scope.setFingerprint(['aila-browser-error', feature, errorClass])", $script);
     $this->assertStringContainsString('var scrubbed = scrubEvent(event || {});', $script);

@@ -8,6 +8,12 @@ fi
 # shellcheck source=../git/common.sh
 source "$REPO_ROOT/scripts/git/common.sh"
 
+# Fast suites first, on every branch: a commit that stages custom code must not
+# leave a stale test behind (2026-12-03: a source-text contract test went stale
+# and was only caught by the publish gate). Skips itself when nothing relevant
+# is staged.
+bash "$REPO_ROOT/scripts/ci/test-fast.sh" --staged
+
 CURRENT_BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 GITHUB_STATUS=""
 GITHUB_REMOTE_ONLY=""
