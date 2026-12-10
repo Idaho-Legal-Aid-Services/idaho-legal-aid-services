@@ -1,0 +1,6 @@
+services:
+  ilas_seo.detached_paragraph_commands:
+    class: \Drupal\ilas_seo\Commands\DetachedParagraphCommands
+    arguments: ['@ilas_seo.detached_paragraphs']
+    tags:
+      - { name: drush.command }
