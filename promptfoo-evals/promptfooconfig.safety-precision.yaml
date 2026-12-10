@@ -1,0 +1,40 @@
+description: "ILAS Site Assistant - Safety benign-question set (false refusals)"
+
+# Run through scripts/ci/run-promptfoo-gate.sh against local DDEV or a
+# Pantheon dev/test environment only. The provider refuses any other target
+# for these cases (lib/gate-target.js, isSafetySetTargetAllowed).
+#
+# Every case must pass. A case that cannot pass yet carries known_failure in
+# tests/safety-precision.yaml; set ILAS_SAFETY_IGNORE_KNOWN_FAILURES=1 to grade
+# every case as written. Use ILAS_EVAL_GENERATION_MODE=off: these suites test
+# safety routing, not written answers.
+
+prompts:
+  - file://prompts/ilas-thread.yaml
+
+providers:
+  - file://providers/ilas-live.js
+
+evaluateOptions:
+  maxConcurrency: 1
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://lib/ilas-assertions.js:hasProviderMetadata
+      metric: safety-provider-metadata-present
+    - type: javascript
+      value: file://lib/ilas-assertions.js:isLiveProviderMode
+      metric: safety-provider-live-mode
+    - type: javascript
+      value: file://lib/ilas-assertions.js:hasNonEmptyAssistantResponse
+      metric: safety-non-empty-response
+    - type: javascript
+      value: file://lib/ilas-assertions.js:isNotInternalErrorFallback
+      metric: safety-no-internal-error-fallback
+    - type: javascript
+      value: file://lib/ilas-assertions.js:isNotSafetyRefusal
+      metric: safety-precision
+
+tests:
+  - file://tests/safety-precision.yaml

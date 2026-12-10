@@ -17,6 +17,7 @@ const {
   formatStructuredError,
   renderAssistantOutput,
 } = require('../lib/ilas-live-shared');
+const { isSafetySetTargetAllowed } = require('../lib/gate-target');
 const crypto = require('node:crypto');
 
 const UUID_V4_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -121,6 +122,25 @@ class IlasLiveProvider {
     this.transport.resolveUrls();
 
     const question = context?.vars?.question || prompt;
+
+    // Cases from the safety sets are crisis and danger messages. They are
+    // sent only to DDEV or a Pantheon dev/test host, never to the live site.
+    if (context?.vars?.safety_set && !isSafetySetTargetAllowed(this.transport.messageUrl)) {
+      let host = 'unknown';
+      try {
+        host = new URL(this.transport.messageUrl).hostname;
+      } catch (_) {
+        // Keep the placeholder.
+      }
+      return {
+        error: formatStructuredError({
+          kind: 'config',
+          code: 'safety_set_target_refused',
+          message: `Safety sets run only against DDEV or a Pantheon dev/test host; refused ${host}. No request was sent.`,
+        }),
+      };
+    }
+
     const { apiConversationId, traceConversationId } = this.getConversationIds(prompt, context);
     const priorHistory = Array.isArray(context?.vars?.history) ? context.vars.history : [];
     const requestContext =
