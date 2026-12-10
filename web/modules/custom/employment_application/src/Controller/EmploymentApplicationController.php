@@ -13,6 +13,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Mail\MailManagerInterface;
@@ -26,8 +27,8 @@ use Drupal\Core\Flood\FloodInterface;
 use Drupal\employment_application\RequestInput;
 use Drupal\employment_application\Service\ApplicationValidator;
 use Drupal\file\Entity\File;
-use Drupal\node\Entity\Node;
-use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\node\NodeInterface;
+use Drupal\paragraphs\ParagraphInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -208,26 +209,7 @@ class EmploymentApplicationController extends ControllerBase {
     $paragraphIds = [];
     $nextExpiry = NULL;
 
-    $query = $this->entityTypeManager
-      ->getStorage('node')
-      ->getQuery()
-      ->condition('type', 'employment')
-      ->condition('status', 1)
-      ->accessCheck(TRUE)
-      ->range(0, 1);
-
-    $nids = $query->execute();
-
-    if (empty($nids)) {
-      return [
-        'jobs' => $jobs,
-        'node_ids' => $nodeIds,
-        'paragraph_ids' => $paragraphIds,
-        'next_expiry' => $nextExpiry,
-      ];
-    }
-
-    $node = Node::load(reset($nids));
+    $node = $this->loadCareersNode();
 
     if (!$node || !$node->hasField('field_job_listings')) {
       return [
@@ -357,11 +339,12 @@ class EmploymentApplicationController extends ControllerBase {
    * Loads a single job by UUID with closure reason.
    */
   private function loadJobByUuidWithReason(string $uuid): array {
-    $paragraphs = $this->entityTypeManager
-      ->getStorage('paragraph')
-      ->loadByProperties(['uuid' => $uuid]);
+    $listed = $this->findListedJob($uuid);
 
-    if (empty($paragraphs)) {
+    // No such posting on the careers page. That covers an unknown UUID and a
+    // posting that was taken off the page: both must stop accepting
+    // applications, so both answer "not found".
+    if ($listed === NULL) {
       return [
         'job' => NULL,
         'reason' => 'not_found',
@@ -371,12 +354,9 @@ class EmploymentApplicationController extends ControllerBase {
       ];
     }
 
-    $jobParagraph = reset($paragraphs);
-    $paragraphIds = [(int) $jobParagraph->id()];
-    $parentCategoryId = $this->getJobCategoryParentId($jobParagraph);
-    if ($parentCategoryId !== NULL) {
-      $paragraphIds[] = $parentCategoryId;
-    }
+    $jobParagraph = $listed['job'];
+    $category = $listed['category'];
+    $paragraphIds = [(int) $jobParagraph->id(), (int) $category->id()];
 
     if ($jobParagraph->bundle() !== 'accordion_item') {
       return [
@@ -434,7 +414,9 @@ class EmploymentApplicationController extends ControllerBase {
     $salaryRange = $jobParagraph->get('field_job_salary_range')->value ?? '';
     $workArrangement = $jobParagraph->get('field_job_work_arrangement')->value ?? '';
 
-    $categoryName = $this->getJobCategoryName($jobParagraph);
+    $categoryName = $category->hasField('field_category_name')
+      ? ($category->get('field_category_name')->value ?? '')
+      : '';
 
     return [
       'job' => [
@@ -459,15 +441,67 @@ class EmploymentApplicationController extends ControllerBase {
   }
 
   /**
-   * Returns the parent category paragraph id, if any.
+   * Loads the published careers page.
    */
-  private function getJobCategoryParentId(Paragraph $jobParagraph): ?int {
-    $parentField = $jobParagraph->get('parent_field_name')->value;
-    $parentType = $jobParagraph->get('parent_type')->value;
-    $parentId = $jobParagraph->get('parent_id')->value;
+  private function loadCareersNode(): ?NodeInterface {
+    $storage = $this->entityTypeManager->getStorage('node');
+    $nids = $storage->getQuery()
+      ->condition('type', 'employment')
+      ->condition('status', 1)
+      ->accessCheck(TRUE)
+      ->range(0, 1)
+      ->execute();
 
-    if ($parentType === 'paragraph' && $parentField === 'field_category_jobs' && $parentId) {
-      return (int) $parentId;
+    if (empty($nids)) {
+      return NULL;
+    }
+
+    $node = $storage->load(reset($nids));
+
+    return $node instanceof NodeInterface ? $node : NULL;
+  }
+
+  /**
+   * Finds a posting on the careers page by UUID.
+   *
+   * The page is walked downwards (page, job categories, postings), the same
+   * way loadPostedJobs() lists postings. The paragraph is deliberately not
+   * loaded by UUID from storage: removing a posting from the page does not
+   * delete its paragraph, and the paragraph keeps naming its old category as
+   * parent, so a lookup by UUID keeps finding postings that are no longer
+   * listed. See docs/codex_audits/detached_paragraphs_audit.md, surface 4.
+   *
+   * @return array{job: \Drupal\paragraphs\ParagraphInterface, category: \Drupal\paragraphs\ParagraphInterface}|null
+   *   The posting and the category that lists it, or NULL when the careers
+   *   page does not list a paragraph with this UUID.
+   */
+  private function findListedJob(string $uuid): ?array {
+    $node = $this->loadCareersNode();
+
+    if (!$node || !$node->hasField('field_job_listings')) {
+      return NULL;
+    }
+
+    $categories = $node->get('field_job_listings');
+    if (!$categories instanceof EntityReferenceFieldItemListInterface) {
+      return NULL;
+    }
+
+    foreach ($categories->referencedEntities() as $category) {
+      if (!$category instanceof ParagraphInterface || !$category->hasField('field_category_jobs')) {
+        continue;
+      }
+
+      $jobs = $category->get('field_category_jobs');
+      if (!$jobs instanceof EntityReferenceFieldItemListInterface) {
+        continue;
+      }
+
+      foreach ($jobs->referencedEntities() as $jobParagraph) {
+        if ($jobParagraph instanceof ParagraphInterface && strcasecmp((string) $jobParagraph->uuid(), $uuid) === 0) {
+          return ['job' => $jobParagraph, 'category' => $category];
+        }
+      }
     }
 
     return NULL;
@@ -506,24 +540,6 @@ class EmploymentApplicationController extends ControllerBase {
     $metadata->setCacheMaxAge($maxAge);
 
     return $metadata;
-  }
-
-  /**
-   * Gets the category name for a job paragraph.
-   */
-  private function getJobCategoryName(Paragraph $jobParagraph): string {
-    $parentField = $jobParagraph->get('parent_field_name')->value;
-    $parentType = $jobParagraph->get('parent_type')->value;
-    $parentId = $jobParagraph->get('parent_id')->value;
-
-    if ($parentType === 'paragraph' && $parentField === 'field_category_jobs') {
-      $parentParagraph = Paragraph::load($parentId);
-      if ($parentParagraph && $parentParagraph->hasField('field_category_name')) {
-        return $parentParagraph->get('field_category_name')->value ?? '';
-      }
-    }
-
-    return '';
   }
 
   /**
