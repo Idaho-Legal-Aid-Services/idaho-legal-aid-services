@@ -19,12 +19,6 @@ parameters:
 			path: web/modules/custom/employment_application/src/Controller/EmploymentApplicationController.php
 
 		-
-			message: '#^Call to an undefined method Drupal\\Core\\Entity\\EntityInterface\:\:get\(\)\.$#'
-			identifier: method.notFound
-			count: 9
-			path: web/modules/custom/employment_application/src/Controller/EmploymentApplicationController.php
-
-		-
 			message: '''
 				#^Fetching deprecated class constant EXISTS_RENAME of interface Drupal\\Core\\File\\FileSystemInterface\:
 				in drupal\:10\.3\.0 and is removed from drupal\:12\.0\.0\. Use
@@ -813,18 +807,6 @@ parameters:
 			identifier: arguments.count
 			count: 2
 			path: web/modules/custom/ilas_site_assistant_governance/ilas_site_assistant_governance.install
-
-		-
-			message: '#^Call to an undefined method Drupal\\Core\\Entity\\EntityInterface\:\:setNewRevision\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: web/modules/custom/ilas_site_assistant_governance/ilas_site_assistant_governance.post_update.php
-
-		-
-			message: '#^Call to an undefined method Drupal\\Core\\Entity\\EntityInterface\:\:setRevisionLogMessage\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: web/modules/custom/ilas_site_assistant_governance/ilas_site_assistant_governance.post_update.php
 
 		-
 			message: '#^Cannot call method execute\(\) on string\.$#'

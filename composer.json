@@ -54,6 +54,8 @@
         "drupal/google_translator": "^2.3",
         "drupal/hreflang": "^1.16",
         "drupal/imce": "^3.1",
+        "drupal/jquery_ui": "^1.8",
+        "drupal/jquery_ui_resizable": "^2.1",
         "drupal/layout_paragraphs": "^2.1",
         "drupal/mailsystem": "^4.5",
         "drupal/metatag_ai": "^2.0",

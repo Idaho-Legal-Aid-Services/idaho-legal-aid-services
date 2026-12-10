@@ -30,7 +30,7 @@ readonly PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly DOWNLOADS_DIR="$PROJECT_ROOT/.ddev/.downloads"
 readonly FILES_DIR="$PROJECT_ROOT/web/sites/default/files"
 readonly STAGING_DIR="$DOWNLOADS_DIR/files_staging"
-readonly VERSION="1.0.0"
+readonly VERSION="1.0.1"
 
 # Defaults (overridable via pull-live.conf or flags)
 SITE="idaho-legal-aid-services"
@@ -91,6 +91,17 @@ Examples:
   ddev pull-live --force --no-files            # Via DDEV wrapper
 USAGE
   exit 0
+}
+
+# Prints the state DDEV reports for this project ("running", "stopped", ...), or
+# nothing when DDEV cannot describe it. Read from DDEV's JSON output, not from
+# the `ddev status` table: that table is written for people and its wording
+# changes between releases (1.24 shows "OK" where earlier versions showed
+# "running", which made this script refuse to run against a running project).
+ddev_project_status() {
+  ddev describe -j 2>/dev/null \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["raw"]["status"])' 2>/dev/null \
+    || true
 }
 
 elapsed() {
@@ -190,8 +201,15 @@ preflight_checks() {
     exit 1
   fi
 
-  if ! ddev status 2>/dev/null | grep -q "running"; then
-    err "DDEV project is not running."
+  if ! command -v python3 &>/dev/null; then
+    err "python3 not found on PATH (needed to read DDEV's status)"
+    exit 1
+  fi
+
+  local ddev_state
+  ddev_state=$(ddev_project_status)
+  if [[ "$ddev_state" != "running" ]]; then
+    err "DDEV project is not running (DDEV reports: ${ddev_state:-no status})."
     echo "  Run: ddev start"
     exit 1
   fi

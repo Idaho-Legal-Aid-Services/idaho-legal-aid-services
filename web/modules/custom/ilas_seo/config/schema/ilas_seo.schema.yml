@@ -1,0 +1,17 @@
+ilas_seo.settings:
+  type: config_object
+  label: 'ILAS SEO settings'
+  mapping:
+    detached_paragraphs:
+      type: mapping
+      label: 'Paragraphs removed from their page but never deleted'
+      mapping:
+        sweep_enabled:
+          type: boolean
+          label: 'Delete them on a schedule (weekly, from cron)'
+        grace_days:
+          type: integer
+          label: 'Days a paragraph must have been seen detached before the schedule deletes it'
+        max_per_run:
+          type: integer
+          label: 'Most paragraphs the schedule deletes in one run'

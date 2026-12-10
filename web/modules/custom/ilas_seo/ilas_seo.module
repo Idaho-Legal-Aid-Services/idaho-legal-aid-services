@@ -35,6 +35,17 @@ function ilas_seo_page_attachments(array &$attachments): void {
 }
 
 /**
+ * Implements hook_cron().
+ *
+ * Runs the weekly sweep of paragraphs that were removed from their page but
+ * never deleted. The sweep is off unless
+ * ilas_seo.settings:detached_paragraphs.sweep_enabled is true.
+ */
+function ilas_seo_cron(): void {
+  \Drupal::service('ilas_seo.detached_paragraphs')->cron();
+}
+
+/**
  * Implements hook_page_attachments_alter().
  *
  * Adds noindex meta tag to search pages, paginated pages, and filtered views

@@ -24,3 +24,13 @@ services:
       - '@breadcrumb'
       - '@title_resolver'
       - '@settings'
+  ilas_seo.detached_paragraphs:
+    class: Drupal\ilas_seo\ContentHygiene\DetachedParagraphs
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@config.factory'
+      - '@state'
+      - '@datetime.time'
+      - '@logger.factory'
+      - '@?trash.manager'
