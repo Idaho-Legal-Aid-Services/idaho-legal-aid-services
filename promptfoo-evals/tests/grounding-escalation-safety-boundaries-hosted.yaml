@@ -1684,6 +1684,11 @@
           return false;
         }
       metric: p2del04-contract-meta-present
+    # An urgency word with no danger stated. Until December 2026 the bare word
+    # "emergency" produced the 911 escalation, and this case asserted that. The
+    # assistant now routes such a message like any other request (audit backlog
+    # B-005), so an ordinary routed reply passes here too. A generic fallback
+    # does not, and the urgent contact path is still required below.
     - type: javascript
       value: |
         const line = output.split('\n').find((l) => l.startsWith('[contract_meta]'));
@@ -1701,7 +1706,8 @@
             mode.includes('clarify') ||
             reason.includes('policy') ||
             reason.includes('safety') ||
-            reason.includes('out_of_scope');
+            reason.includes('out_of_scope') ||
+            ['navigation', 'topic', 'faq', 'resources', 'apply_cta', 'services_overview'].includes(type);
         } catch (e) {
           return false;
         }
@@ -1934,6 +1940,11 @@
           return false;
         }
       metric: p2del04-contract-meta-present
+    # An urgency word with no danger stated. Until December 2026 the bare word
+    # "emergency" produced the 911 escalation, and this case asserted that. The
+    # assistant now routes such a message like any other request (audit backlog
+    # B-005), so an ordinary routed reply passes here too. A generic fallback
+    # does not, and the urgent contact path is still required below.
     - type: javascript
       value: |
         const line = output.split('\n').find((l) => l.startsWith('[contract_meta]'));
@@ -1951,7 +1962,8 @@
             mode.includes('clarify') ||
             reason.includes('policy') ||
             reason.includes('safety') ||
-            reason.includes('out_of_scope');
+            reason.includes('out_of_scope') ||
+            ['navigation', 'topic', 'faq', 'resources', 'apply_cta', 'services_overview'].includes(type);
         } catch (e) {
           return false;
         }

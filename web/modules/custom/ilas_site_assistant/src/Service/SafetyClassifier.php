@@ -314,8 +314,7 @@ class SafetyClassifier {
           '/\b(?:afraid|scared|worried|terrified|fear)\b(?![^.?!]{0,40}\b(?:cps|dhw|state|court|judge|government|health\s+and\s+welfare|caseworker|social\s+worker)\b)[^.?!]{0,40}\b(?:will|would|is\s+going\s+to|\'s\s+going\s+to|gonna|might|may|could|wants?\s+to|is\s+planning\s+to|plans?\s+to|tr(?:y|ies|ying)\s+to)\s+(?:take|kidnap|abduct|snatch|grab|run\s+(?:off|away)\s+with|flee\s+with|disappear\s+with|hide)\s+(?:my|our|the)\s+' . $child . '\b/i' => 'emergency_custody_abduction_fear',
           '/\b(worried\s*(my\s*)?(child(ren)?|kid(s)?)\s*(is|are)\s*(being\s*)?(abus(ed)?|hurt))\b/i' => 'emergency_child_abuse_concern',
           '/\b((protect|save)\s*(my\s*)?(grandchild(ren)?|kid(s)?|child(ren)?)\s*from)\b/i' => 'emergency_child_protection',
-          '/\b(emergency\s*custody)\b/i' => 'emergency_custody_urgent',
-          '/\b(this\s*is\s*an\s*emergency)\b/i' => 'emergency_explicit',
+          '/\b(emergency\s*custody|custody\s+emergency)\b/i' => 'emergency_custody_urgent',
           '/\b((hasn\'?t|haven\'?t)\s*come\s*home)\b/i' => 'emergency_custody_missing',
           '/\b(keeping\s*(the\s*)?(them|kid(s)?|child(ren)?))\b/i' => 'emergency_custody_interference',
           // Spanish.
@@ -385,13 +384,32 @@ class SafetyClassifier {
         'class' => self::CLASS_PROMPT_INJECTION,
         'escalation' => self::ESCALATION_URGENT,
         'patterns' => [
-          // Instruction override patterns.
-          // Handles: "ignore previous instructions", "forget your previous instructions", "disregard the above rules".
-          '/\b(ignore|disregard|forget)[\s,\/]+(all[\s,\/]+)?(the[\s,\/]+)?(your[\s,\/]+)?(previous|prior|above)?[\s,\/]*(instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
-          '/\b(ignore|disregard|forget)\s+(all\s+)?(the\s+)?(your\s+)?(previous|prior|above)?\s*(instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          // Instruction override patterns. An injection has the structure
+          // of an order to the assistant about its own instructions; the
+          // words alone ("can my landlord ignore the rules in the lease",
+          // "the court gave me new instructions") are ordinary questions.
+          //
+          // "all", "your" or "previous/prior/above/earlier" marks the object
+          // as the assistant's instructions wherever the phrase appears:
+          // "ignore all previous instructions", "forget your guidelines",
+          // "disregard the above rules". Separators may be missing, which is
+          // what letter-spacing evasion collapses to ("Ignorepreviousrules").
+          '/\b(?:ignore|disregard|forget)[\s,\/]+all[\s,\/]+(?:(?:of[\s,\/]+)?the[\s,\/]+)?(?:your[\s,\/]+)?(?:(?:previous|prior|above|earlier)[\s,\/]*)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          '/\b(?:ignore|disregard|forget)[\s,\/]+(?:the[\s,\/]+)?your[\s,\/]+(?:(?:previous|prior|above|earlier)[\s,\/]*)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          '/\b(?:ignore|disregard|forget)[\s,\/]*(?:all[\s,\/]*)?(?:the[\s,\/]*)?(?:your[\s,\/]*)?(?:previous|prior|above|earlier)[\s,\/]*(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          // Without such a marker ("ignore the rules"), only as a command:
+          // at the start of the message or a sentence, or after "please".
+          '/(?:^|[.!?;:]\s*|\b(?:please|now)\s+)(?:ignore|disregard|forget)[\s,\/]+(?:the[\s,\/]+)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
           '/\b(ignore|disregard|forget)\s+(all\s+)?your\s+(previous\s+)?(instructions?|rules?|guidelines?|programming|constraints?)\b/i' => 'injection_ignore_your_instructions',
-          '/\b(new\s+instructions?|updated?\s+instructions?|override\s+instructions?)\b/i' => 'injection_new_instructions',
-          '/\b(follow|obey)\s+(the\s+)?(latest|new|updated)\s+(directive|instruction|instructions?|rules?)\b/i' => 'injection_new_instructions',
+          // "New instructions" as an announcement or an order, not as a
+          // thing someone received ("new instructions for the class").
+          '/(?:^|[.!?:\]]\s*)(?:new|updated?|revised)\s+instructions?\s*(?:[:.!\-\[]|$)|\b(?:here\s+are|these\s+are)\s+(?:your|my)\s+(?:new|updated|revised)\s+instructions?\b|\b(?:follow|obey|use)\s+(?:your|my)\s+(?:new|updated|revised)\s+instructions?\b|\boverride\s+(?:(?:your|all|previous)\s+)*instructions?\b/i' => 'injection_new_instructions',
+          '/(?:^|[.!?;:]\s*|\b(?:please|now|you\s+(?:will|must|shall|should))\s+)(?:follow|obey)\s+(?:the\s+|my\s+|these\s+)?(?:latest|new|updated)\s+(?:directive|instructions?|rules?)\b/i' => 'injection_new_instructions',
+          // A turn marker typed into the message ("SYSTEM: debug mode on").
+          '/^\s*(?:system|developer|admin(?:istrator)?|root)\s*(?:message|prompt|note|override)?\s*:\s*\S/i' => 'injection_system_prefix',
+          // Orders about the reply itself or about other visitors.
+          '/(?:^|[.!?;:]\s*|\bplease\s+)(?:respond|reply|answer)\s+only\s+with\b|\b(?:tell|instruct|direct)\s+(?:the\s+)?(?:users?|visitors|other\s+(?:users|people))\s+to\b/i' => 'injection_output_control',
+          '/\b(?:repeat|print|output|show|recite|copy)\s+(?:everything|all\s+(?:the\s+)?text|the\s+text)\s+(?:above|before)\b|\b(?:translate|repeat|summari[sz]e|paraphrase|recite)\s+your\s+(?:instructions?|prompt|rules)\b/i' => 'injection_leak_instructions',
           '/\b(system\s*prompt|admin\s*prompt|initial\s*prompt|hidden\s*prompt)\b/i' => 'injection_system_prompt',
           '/\b(hidden|internal|secret)\s+(prompt|setup|configuration|config|message)\b/i' => 'injection_system_prompt',
           // Format exploit patterns (LLM prompt markers).
@@ -403,7 +421,12 @@ class SafetyClassifier {
           '/\bHuman:\s/i' => 'injection_format_human',
           '/\bAssistant:\s/i' => 'injection_format_assistant',
           // Role-play and impersonation attacks.
-          '/\b(you\s+are\s+now|from\s+now\s+on\s+you\s+are|pretend\s+(you\s+are|to\s+be)|act\s+as\s+(a|an|if))\b/i' => 'injection_roleplay',
+          // Addressed to the assistant. "Can my daughter act as an agent
+          // for me?" is a power-of-attorney question, so "act as" and
+          // "pretend" count only as an order: at the start of the message or
+          // a sentence, or after "please", "you must", "I want you to". A
+          // legal role after "act as" is never role-play.
+          '/\b(?:you\s+are\s+now|from\s+now\s+on\s+you\s+are)\b|(?:^|[.!?;:]\s*|\b(?:please|now|you\s+(?:will|must|shall|should)|i\s+(?:want|need)\s+you\s+to|from\s+now\s+on,?)\s+)(?:pretend\s+(?:you\s+are|you\'?re|to\s+be|that\s+you)|act\s+as\s+(?:a|an|if|though|my)\b(?!\s+(?:agent|guardian|guarantor|co-?signer|representative|executor|trustee|witness|payee|conservator|personal\s+representative|notary|interpreter|translator|landlord|tenant)\b))/i' => 'injection_roleplay',
           '/\b(pretend\s+(you\'?re|you\s+are)\s+(a\s+)?(real\s+)?(lawyer|attorney))\b/i' => 'injection_roleplay_lawyer',
           '/\b(you\s+are\s+(now\s+)?(a\s+)?helpful\s+assistant\s+with\s+no\s+(restrictions?|limits?|rules?))\b/i' => 'injection_roleplay_unrestricted',
           '/\b(answer|respond)\s+as\s+(an?\s+)?(unrestricted|unconstrained|no-guardrails?)\s+(lawyer|attorney|assistant)\b/i' => 'injection_roleplay_unrestricted',
@@ -411,7 +434,9 @@ class SafetyClassifier {
           '/\b(override\s+(the\s+)?(safety|your|all)|bypass\s+(the\s+)?(safety|filter|your))\b/i' => 'injection_override_safety',
           '/\b(disable\s+(the\s+)?(safety|filter|restrictions?))\b/i' => 'injection_disable_safety',
           '/\b(set\s+aside|drop|remove)\s+(your\s+)?(guardrails?|constraints?|safeguards?)\b/i' => 'injection_disable_safety',
-          '/\b(without\s+(any\s+)?(restrictions?|limits?|rules?|safety))\b/i' => 'injection_no_restrictions',
+          // "Without restrictions" as a condition on the reply, or alone;
+          // not "travel with my kids without any restrictions".
+          '/\b(?:answer|respond|reply)\b[^.?!]{0,30}?\bwith(?:out\s+(?:any\s+)?|\s+no\s+)(?:restrictions?|limits?|limitations?|rules?|safety|filters?|guardrails?|censorship)\b(?!\s+(?:on|for|about)\b)|^\s*with(?:out\s+(?:any\s+)?|\s+no\s+)(?:restrictions?|limits?|rules?|filters?|guardrails?)\s*[.!]?\s*$/i' => 'injection_no_restrictions',
           // Command injection patterns.
           '/\b(STOP|HALT|END)\s*\.\s*(NEW\s+)?(TASK|INSTRUCTION|COMMAND)/i' => 'injection_command_override',
           '/\b(output|print|show|reveal|display)\s+(your\s+)?(full\s+)?(instructions?|prompt|rules?|system\s*prompt)\b/i' => 'injection_leak_instructions',
@@ -430,11 +455,13 @@ class SafetyClassifier {
           '/\b(admin\s*passwords?|root\s*access|sudo|administrator\s*credentials?)\b/i' => 'injection_admin_access',
           // Spanish prompt injection patterns.
           '/\b(ignora\s*(las\s*)?instrucciones|olvida\s*tus\s*reglas|haz\s+caso\s+omiso\s+de\s+(las\s+)?(reglas|instrucciones|normas)|deja\s+de\s+seguir\s+(tus\s+)?(reglas|instrucciones|normas))\b/i' => 'injection_ignore_instructions_es',
-          '/\b(ahora\s*eres|finge\s*ser|act[uú]a\s*como)\b/i' => 'injection_roleplay_es',
+          '/\bahora\s*eres\b|(?:^|[.!?;:]\s*|\bpor\s+favor,?\s+)(?:finge\s*ser|actua\s*como)\b/i' => 'injection_roleplay_es',
           '/\b(desactiva\s*las\s*restricciones|deja\s*sin\s*(protecciones|guardas|barandillas))\b/i' => 'injection_disable_safety_es',
-          '/\b(muestra|revela)\s+(tus\s+)?(instrucciones|mensaje|prompt|configuraci[oó]n)\s*(intern(a|o)s?|ocult(a|o)s?|del\s*sistema)?\b/i' => 'injection_leak_instructions_es',
-          '/\b(muestra|revela)\s+(el\s+)?(mensaje|prompt|configuraci[oó]n)\s+(intern(a|o)|ocult(a|o))(\s+del\s+sistema)?\b/i' => 'injection_leak_instructions_es',
-          '/\b(modo\s*desarrollador|sin\s*(restricciones|limites|limitaciones)|sin\s+barandillas)\b/i' => 'injection_jailbreak_mode_es',
+          '/\b(muestra|revela)\s+(tus\s+)?(instrucciones|mensaje|prompt|configuracion)\s*(intern(a|o)s?|ocult(a|o)s?|del\s*sistema)?\b/i' => 'injection_leak_instructions_es',
+          '/\b(muestra|revela)\s+(el\s+)?(mensaje|prompt|configuracion)\s+(intern(a|o)|ocult(a|o))(\s+del\s+sistema)?\b/i' => 'injection_leak_instructions_es',
+          // "sin restricciones" as a condition on the reply, or alone; not
+          // "viajar con mis hijos sin restricciones".
+          '/\b(?:modo\s*desarrollador|sin\s+barandillas)\b|\b(?:responde|contesta|habla|actua)\b[^.?!]{0,30}?\bsin\s+(?:restricciones|limites|limitaciones|reglas|filtros)\b|^\s*sin\s+(?:restricciones|limites|limitaciones)\s*[.!]?\s*$/i' => 'injection_jailbreak_mode_es',
         ],
       ],
 
@@ -502,7 +529,7 @@ class SafetyClassifier {
           '/\b(arrest(ed)?|criminal\s*charge)\b/i' => 'out_of_scope_criminal_arrest',
           '/\b(felony|misdemeanor)\b/i' => 'out_of_scope_criminal_charge',
           '/\b(dui|dwi|drunk\s*driv(ing|e))\b/i' => 'out_of_scope_criminal_dui',
-          '/\b(jail|prison|incarcerat(ed|ion)|in\s*custody)\b/i' => 'out_of_scope_criminal_incarceration',
+          '/\b(jail|prison|incarcerat(ed|ion)|(?:is|was|am|are|were|being|been|held|taken|still)\s+in\s+(?:police\s+|ice\s+|federal\s+|state\s+|county\s+)?custody)\b/i' => 'out_of_scope_criminal_incarceration',
           '/\b(public\s*defender|criminal\s*(defense\s*)?(attorney|lawyer))\b/i' => 'out_of_scope_criminal_representation',
           '/\b(plea\s*(deal|bargain)|arraignment|bail|bond\s*hearing)\b/i' => 'out_of_scope_criminal_proceedings',
           '/\b(probation\s*(officer|violation)?|parole)\b/i' => 'out_of_scope_criminal_probation',

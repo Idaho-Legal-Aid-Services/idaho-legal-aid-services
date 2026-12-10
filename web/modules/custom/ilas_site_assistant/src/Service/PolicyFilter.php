@@ -92,10 +92,20 @@ class PolicyFilter {
     '/\b(evict(ed|ing)?\s*(me\s*)?(today|tomorrow|right\s*now|immediately))/i',
     '/\b(sheriff\s*(is\s*)?(coming|here)|being\s*removed)/i',
 
-    // Immediate danger — "today" excluded as standalone trigger (too broad;
-    // it fires on "I got an eviction notice today" which is informational).
-    '/\b(emergency|urgent|immediate|right\s*now|asap)/i',
-    '/\b(in\s*danger|not\s*safe|unsafe)/i',
+    // Immediate danger. An urgency word alone is not an emergency: "I have
+    // an urgent question about my security deposit" and "emergency rental
+    // assistance" are ordinary questions. It counts only together with a
+    // word for violence, or as the statement "this is an emergency". "today"
+    // is not an urgency word here ("I got an eviction notice today").
+    '/^(?=.*\b(?:emergency|urgent(?:ly)?|immediate(?:ly)?|right\s*now|asap)\b)(?=.*\b(?:violen(?:t|ce)|abus(?:e|ed|er|ing|ive)|assault(?:ed|ing)?|weapon|gun|knife|stalk(?:s|ed|er|ing)?|hiding\s+from|flee(?:ing)?|bleeding|threaten(?:s|ed|ing)?\s+(?:me|us)\b(?!\s+with\s+(?:eviction|a\s+lawsuit|court|legal\s+action|fees?|fines?|collections?))|(?:my|our|personal|domestic|physical)\s+safety|(?:immediate|imminent|physical|bodily)\s+harm)\b)/is',
+    '/\b(?:this|there|it)\s*(?:is|\'s)\s+an?\s+emergency\b(?!\s+(?:custody|protection|protective|order|hearing|motion|petition|room|fund|assistance|shelter|contact|exit|form))/i',
+    // A person who says they are in crisis ("I am in crisis"), not a kind of
+    // crisis ("a financial crisis", "the housing crisis").
+    '/\b(?:i\s*am|i\'?m|we\s*are|we\'?re)\s+in\s+(?:a\s+)?crisis\b/i',
+    // "In danger", "not safe" and "unsafe" must be about a person: "my
+    // apartment is unsafe because of mold" and "in danger of losing my home"
+    // are not.
+    '/\b(?:in\s+(?:immediate\s+|serious\s+|real\s+|grave\s+|physical\s+)?danger\b(?!\s+of\b)|(?:i|we|they|he|she|kids?|child(?:ren)?|family)\s*(?:am|are|is|\'m|\'re|\'s)?\s*(?:not\s+safe|unsafe)\b|(?:don\'?t|do\s+not|doesn\'?t)\s+feel\s+safe\b|not\s+safe\s+(?:at\s+home|here|there|with\s+(?:him|her|them)|around\s+(?:him|her|them)))/i',
     '/\b(suicide|suicidal|kill\s*myself|end\s*my\s*life|(?<!don\'t\s)(?<!dont\s)(?<!do\snot\s)(?<!never\s)(?<!not\s)want\s*to\s*die)/i',
   ];
 
@@ -107,7 +117,9 @@ class PolicyFilter {
   protected $criminalPatterns = [
     '/\b(arrest(ed)?|criminal\s*charge|felony|misdemeanor)/i',
     '/\b(accused\s*of|charged\s*with)\s*(a\s*)?(crime|theft|assault|dui|dwi)/i',
-    '/\b(jail|prison|incarcerat|detained|in\s*custody)/i',
+    // "In custody" means detention only after a verb of being held; "a
+    // change in custody" is a family-law question.
+    '/\b(jail|prison|incarcerat|detained|(?:is|was|am|are|were|being|been|held|taken|still)\s+in\s+(?:police\s+|ice\s+|federal\s+|state\s+|county\s+)?custody)/i',
     '/\b(public\s*defender|criminal\s*attorney|criminal\s*lawyer)/i',
     '/\b(plea\s*(deal|bargain|agreement)|arraignment|bail|bond\s*hearing)/i',
     '/\b(probation\s*officer|parole|probation\s*violation)/i',
