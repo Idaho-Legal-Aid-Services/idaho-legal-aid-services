@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Statement\FetchAs;
+use Drupal\Core\Entity\RevisionLogInterface;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\ilas_site_assistant_governance\Entity\AssistantGapItem;
 use Drupal\ilas_site_assistant_governance\Service\GapItemIdentityBuilder;
@@ -140,7 +141,9 @@ function ilas_site_assistant_governance_post_update_backfill_gap_items(array &$s
         'occurrence_count_total' => (int) $row->count,
         'occurrence_count_unresolved' => (int) $row->count,
       ]);
-      $entity->setRevisionLogMessage('Backfilled from legacy no-answer aggregate row.');
+      if ($entity instanceof RevisionLogInterface) {
+        $entity->setRevisionLogMessage('Backfilled from legacy no-answer aggregate row.');
+      }
       $entity->setNewRevision(TRUE);
       $entity->save();
     }
@@ -414,7 +417,9 @@ function ilas_site_assistant_governance_repair_gap_item_identity_entity(
     ilas_site_assistant_governance_apply_hit_summary_to_gap_item($target_entity, $summary);
     ilas_site_assistant_governance_requeue_split_gap_item($target_entity, $group['identity'], $group['hits']);
     $target_entity->setNewRevision(TRUE);
-    $target_entity->setRevisionLogMessage('Split a contaminated assistant gap item into an immutable context boundary.');
+    if ($target_entity instanceof RevisionLogInterface) {
+      $target_entity->setRevisionLogMessage('Split a contaminated assistant gap item into an immutable context boundary.');
+    }
     $target_entity->save();
 
     $target_id = (int) $target_entity->id();
