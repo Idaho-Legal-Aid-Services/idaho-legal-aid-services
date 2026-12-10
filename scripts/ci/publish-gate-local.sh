@@ -14,6 +14,9 @@
 #     preflight has no push range to scope by)
 #   - VC-PURE: vendor/bin/phpunit -c phpunit.pure.xml
 #   - Module quality gate: run-quality-gate.sh (incl. slow Phase 1d functional)
+#   - Safety sets: the crisis recall set and the benign-question set, end to
+#     end through promptfoo against local DDEV. Needs DDEV running; fails if
+#     it is not (it never falls back to another environment).
 #   - Branch-aware promptfoo gate: run-promptfoo-gate.sh --env dev --mode auto
 #     SKIPPED by default — live provider call (real Cohere). Opt in with
 #     ILAS_LIVE_PROVIDER_GATE=1 or run `npm run assistant:providers:health`.
@@ -68,6 +71,7 @@ gate_node_suites
 gate_static_analysis
 gate_vc_pure
 gate_module_quality
+gate_promptfoo_safety
 gate_promptfoo_branch_aware "$PROMPTFOO_BRANCH"
 
 echo ""
