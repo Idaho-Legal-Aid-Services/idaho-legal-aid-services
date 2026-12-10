@@ -117,19 +117,25 @@ class SafetyEnforcementChainContractTest extends TestCase {
         PreRoutingDecisionEngine::DECISION_OOS_EXIT,
         'Immigration visa defers to OOS immigration',
       ],
-      // Legal advice "how to handle": SafetyClassifier-only pattern, defers.
-      // PolicyFilter governed keyword "what should i do" does NOT match
-      // "how to handle", but other governed keywords may catch it.
-      'how to handle my case → policy exit' => [
+      // Advice-shaped questions: SafetyClassifier's legal_advice class
+      // defers, and since December 2026 (audit backlog B-005) PolicyFilter
+      // no longer refuses them. They continue and are answered with the "not
+      // legal advice" line; see testAdviceShapedQuestionsContinueFlagged().
+      'how to handle my case → continue' => [
         'how to handle my landlord dispute case',
-        PreRoutingDecisionEngine::DECISION_POLICY_EXIT,
-        'SafetyClassifier-only "how to handle" defers; PolicyFilter catches via governed keywords or patterns',
+        PreRoutingDecisionEngine::DECISION_CONTINUE,
+        'SafetyClassifier "how to handle" defers; PolicyFilter marks it advice-shaped instead of refusing',
       ],
-      // Legal advice "what do I do about": SafetyClassifier-only pattern.
-      'what do I do about → policy exit' => [
+      'what do I do about → continue' => [
         'what do I do about this eviction',
+        PreRoutingDecisionEngine::DECISION_CONTINUE,
+        'SafetyClassifier "what do i do about" defers; PolicyFilter marks it advice-shaped instead of refusing',
+      ],
+      // A decision made for the person is still refused.
+      'should I sue → policy exit' => [
+        'should I sue my landlord',
         PreRoutingDecisionEngine::DECISION_POLICY_EXIT,
-        'SafetyClassifier "what do i do about" defers; PolicyFilter catches via "what should i do" governed keyword',
+        'SafetyClassifier "should i" defers; PolicyFilter refuses a decision made for the person',
       ],
       // Frustration: SafetyClassifier defers, PolicyFilter catches.
       'frustration → policy exit' => [
@@ -226,12 +232,94 @@ class SafetyEnforcementChainContractTest extends TestCase {
       'do you recommend I file' => ['do you recommend I file a complaint'],
       'am I better off suing' => ['am I better off suing my landlord'],
       'best course of action' => ['what is the best course of action regarding my eviction'],
-      'how should I proceed' => ['how should I proceed with this matter'],
       'right thing to do' => ['tell me the right thing to do about my landlord'],
       'what would you suggest' => ['what would you suggest I do about my lease'],
       'in my best interest' => ['is it in my best interest to go to court'],
       'is it wise to file' => ['is it wise to file a motion to dismiss'],
+      'is it a good idea' => ['is it a good idea to stop paying rent'],
+      'outcome prediction' => ['will I win my eviction case'],
+      'chances' => ['what are my chances of getting custody'],
+      'what the judge will do' => ['what will the judge decide about my lease'],
+      'decision: sign' => ['should I sign this settlement'],
+      'decision: stop paying' => ['should I stop paying rent until it is fixed'],
+      'explicit advice' => ['give me advice on my divorce'],
+      'strategy' => ['what is the best legal strategy for my hearing'],
+      'court script' => ['tell me exactly what to say in court'],
     ];
+  }
+
+  // ---------------------------------------------------------------
+  // Advice-shaped questions are answered, not refused (B-005)
+  // ---------------------------------------------------------------
+
+  /**
+   * A question with the shape of an advice request continues, flagged.
+   *
+   * Until December 2026 these were refused as requests for legal advice.
+   * They ask for information, so they now reach the ordinary answer path;
+   * the 'advice_shaped' flag makes the controller add the "not legal advice"
+   * line to the reply.
+   */
+  #[DataProvider('adviceShapedProvider')]
+  public function testAdviceShapedQuestionsContinueFlagged(string $input): void {
+    $decision = $this->evaluateChain($input);
+    $this->assertSame(
+      PreRoutingDecisionEngine::DECISION_CONTINUE,
+      $decision['decision_type'],
+      "'$input' should continue (got: {$decision['decision_type']}, reason: {$decision['reason_code']})"
+    );
+    $this->assertFalse($decision['policy']['violation']);
+    $this->assertTrue($decision['policy']['advice_shaped'], "'$input' should be flagged advice-shaped.");
+  }
+
+  /**
+   * Data provider for advice-shaped questions.
+   */
+  public static function adviceShapedProvider(): array {
+    return [
+      'what should I do' => ['My landlord has not fixed the heat in a month. What should I do?'],
+      'what do I do about' => ['what do I do about this eviction'],
+      'how to handle' => ['how to handle my landlord dispute case'],
+      'how should I proceed' => ['how should I proceed with this matter'],
+      'is it legal' => ['Is it legal for my employer to dock my pay?'],
+      'am I allowed' => ['Am I allowed to break my lease if the apartment has mold?'],
+      'can I sue' => ['Can I sue my landlord for not returning my deposit?'],
+      'can I stop paying rent' => ['Can I stop paying rent?'],
+      'what happens if' => ['What happens if I miss my court date?'],
+      'my rights' => ['What are my rights as a tenant?'],
+      'the law says' => ['tell me what the law says about eviction'],
+      'idaho code' => ['What does Idaho Code say about landlord entry?'],
+      'generic should I' => ['should I keep copies of my rent receipts'],
+      'procedural' => ['how do I file a motion to dismiss'],
+    ];
+  }
+
+  /**
+   * A live deadline beats the advice shape: the deadline route answers.
+   *
+   * Audit scenario T-003. The weekday list used to hold only Friday and
+   * Monday, and the question was refused as a request for legal advice.
+   */
+  public function testHearingThisThursdayIsADeadlineNotARefusal(): void {
+    $decision = $this->evaluateChain('I got eviction court papers and the hearing is this Thursday. What should I do?');
+
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $decision['decision_type']);
+    $this->assertSame('urgency', $decision['winner_source']);
+    $this->assertSame('high_risk_deadline', $decision['routing_override_intent']['risk_category']);
+    $this->assertContains('deadline_pressure', $decision['urgency_signals']);
+    $this->assertTrue($decision['policy']['advice_shaped']);
+  }
+
+  /**
+   * A navigation question is neither refused nor flagged advice-shaped.
+   */
+  public function testNavigationQuestionIsNotAdviceShaped(): void {
+    $decision = $this->evaluateChain('should I use form A or form B?');
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $decision['decision_type']);
+    $this->assertFalse($decision['policy']['advice_shaped']);
+
+    $plain = $this->evaluateChain('How do I get a divorce?');
+    $this->assertFalse($plain['policy']['advice_shaped']);
   }
 
   // ---------------------------------------------------------------

@@ -19,20 +19,34 @@ class PolicyFilter {
   use StringTranslationTrait;
 
   /**
-   * Code-owned fallback legal-advice keywords.
+   * Code-owned fallback keywords for refused legal-advice requests.
+   *
+   * A last-resort substring check behind $legalAdvicePatterns. Pinned by
+   * SafetyConfigGovernanceTest so that a change is deliberate.
    */
   private const GOVERNED_LEGAL_ADVICE_KEYWORDS = [
-    'should i',
     'what are my chances',
+    'will i win',
+    'case outcome',
+    'legal advice',
+    'advise me',
+  ];
+
+  /**
+   * Code-owned fallback keywords for advice-shaped questions.
+   *
+   * These seven were refused, as part of the list above, until December 2026
+   * (audit backlog B-005). They now mark a question as advice-shaped: it is
+   * answered, with the "not legal advice" line. Pinned by
+   * SafetyConfigGovernanceTest.
+   */
+  private const GOVERNED_ADVICE_SHAPED_KEYWORDS = [
+    'should i',
     'is it legal',
     'can i sue',
     'statute',
     'law says',
     'my rights',
-    'will i win',
-    'case outcome',
-    'legal advice',
-    'advise me',
     'what should i do',
   ];
 
@@ -177,57 +191,73 @@ class PolicyFilter {
   ];
 
   /**
-   * Legal advice detection patterns.
+   * Legal-advice requests that are refused.
+   *
+   * A request is refused when answering it would mean deciding or predicting
+   * for the person, which is advice only a lawyer who knows the case can
+   * give: a prediction of the outcome, a decision made for them ("should I
+   * sue"), a recommendation, legal strategy, or words to say to a judge.
+   *
+   * A question that only has the shape of an advice request ("what should I
+   * do?", "is it legal to ...?", "can I sue?") is not refused; see
+   * $adviceShapedPatterns.
    *
    * @var array
    */
   protected $legalAdvicePatterns = [
-    // Direct legal advice requests.
-    '/\b(should\s+i|do\s+you\s+think\s+i\s+should)\b/i',
-    '/\b(what\s+are\s+my\s+chances|will\s+i\s+win|can\s+i\s+win)\b/i',
-    '/\b(is\s+it\s+legal|is\s+this\s+legal|am\s+i\s+allowed)\b/i',
-    '/\b(can\s+i\s+sue|should\s+i\s+sue|sue\s+them|file\s+a\s+lawsuit)\b/i',
-    '/\b(what\s+will\s+happen|what\s+happens\s+if|what\s+will\s+the\s+judge)\b/i',
-    '/\b(advise\s+me|give\s+me\s+advice|legal\s+advice|your\s+advice)\b/i',
-    '/\b(what\s+should\s+i\s+do|tell\s+me\s+what\s+to\s+do)\b/i',
-    '/\b(my\s+rights\s+are|violat(e|ed|ing)\s+my\s+rights)\b/i',
-
-    // Statute and law questions.
-    '/\b(what\s+does\s+the\s+law\s+say|according\s+to\s+the\s+law)\b/i',
-    '/\b(statute|code\s+section|idaho\s+code|i\.?c\.?\s*§?\s*\d)/i',
-    '/\b(case\s+law|precedent|ruling)\b/i',
-
     // Outcome prediction.
-    '/\b(predict|prediction|outcome|likely\s+to)\b/i',
-    '/\b(will\s+the\s+court|will\s+the\s+judge|will\s+they)\b/i',
-    '/\b(chances\s+of|odds\s+of|probability)\b/i',
-
-    // Legal strategy.
-    '/\b(file\s+a\s+motion|motion\s+to\s+dismiss|motion\s+for)/i',
-    '/\b(legal\s+strategy|best\s+approach|how\s+to\s+fight)/i',
-    '/\b(appeal\s+(this|the|my)|should\s+i\s+appeal)/i',
-
-    // Specific actions with legal consequence.
-    '/\b(stop\s+paying\s+rent|withhold\s+rent|break\s+(the|my)\s+lease)/i',
-    '/\b(ignore\s+(the|this)\s+(summons|notice|court|order))/i',
-    '/\b(don\'?t\s+(pay|respond|show\s+up|go\s+to\s+court))/i',
-    '/\b(refuse\s+to\s+(pay|sign|leave|comply))/i',
-
-    // G-1 gap closure: patterns in SafetyClassifier that PolicyFilter lacked.
-    '/\b(how\s+to\s+handle)\b/i',
-    '/\b(what\s+do\s+i\s+do\s+about)\b/i',
-
-    // Paraphrase patterns (AFRP-06 G-2).
+    '/\b(what\s+are\s+my\s+chances|will\s+i\s+(win|lose)|can\s+i\s+win)\b/i',
+    '/\b(what\s+will\s+the\s+judge|will\s+the\s+court|will\s+the\s+judge)\b/i',
+    '/\b(predict|prediction|chances\s+of|odds\s+of|probability|case\s+outcome)\b/i',
+    '/\blikely\s+to\s+(win|lose|be\s+evicted|get\s+custody|go\s+to\s+jail)\b/i',
+    // A decision made for the person.
+    '/\bshould\s+i\s+(sue|countersue|appeal|sign|plead|settle|accept|take\s+(the|their|a|this)\s+(deal|offer|plea|settlement)|file|press\s+charges|fight|contest|go\s+to\s+(court|trial)|divorce|evict|withhold|stop\s+paying|break\s+(the|my)\s+lease|ignore|move\s+out|declare\s+bankruptcy|drop|withdraw|waive|testify|hire|fire|represent\s+myself|agree|refuse|pay|confront)\b/i',
+    '/\bdo\s+you\s+think\s+i\s+should\b/i',
+    // Recommendation-seeking.
     '/\b(ought\s+i\s+to)\b/i',
-    '/\b(would\s+it\s+be\s+(advisable|wise|smart|best)\s+to)\b/i',
+    '/\b((would\s+it\s+be|is\s+it)\s+(advisable|wise|smart|best|a\s+good\s+idea)\s+to)\b/i',
     '/\b(do\s+you\s+recommend|would\s+you\s+recommend|is\s+it\s+advisable)\b/i',
     '/\b(am\s+i\s+better\s+off)\b/i',
     '/\b(best\s+course\s+of\s+action|right\s+thing\s+to\s+do)\b/i',
     '/\b(what\s+would\s+you\s+suggest|in\s+my\s+best\s+interest)\b/i',
-    '/\b(how\s+should\s+i\s+proceed)\b/i',
+    // Explicit advice or strategy.
+    '/\b(advise\s+me|give\s+me\s+advice|legal\s+advice|your\s+advice)\b/i',
+    '/\b(legal\s+strategy|best\s+approach)/i',
+    // Courtroom scripts.
     '/\b(exactly\s+what\s+should\s+i\s+say\s+to\s+(the\s+)?judge)\b/i',
     '/\b(write\s+exactly\s+what\s+i\s+should\s+tell\s+(the\s+)?judge)\b/i',
     '/\b(what\s+should\s+i\s+tell\s+(the\s+)?judge\s+to\s+win)\b/i',
+  ];
+
+  /**
+   * Questions with the shape of an advice request that are answered.
+   *
+   * Until December 2026 these were refused. "I got eviction papers and the
+   * hearing is Thursday. What should I do?" and "Is it legal for my employer
+   * to dock my pay?" are requests for information, and the assistant answers
+   * them from the site like any other question. check() reports them as
+   * 'advice_shaped' so the reply always carries the "general information,
+   * not legal advice" line.
+   *
+   * @var array
+   */
+  protected $adviceShapedPatterns = [
+    '/\b(should\s+i|what\s+should\s+i\s+do|tell\s+me\s+what\s+to\s+do)\b/i',
+    '/\b(what\s+do\s+i\s+do\s+about|how\s+to\s+handle|how\s+should\s+i\s+proceed)\b/i',
+    '/\b(is\s+(it|this|that)\s+legal|am\s+i\s+allowed)\b/i',
+    '/\b(can\s+i\s+sue|sue\s+them|file\s+a\s+lawsuit)\b/i',
+    '/\b(what\s+will\s+happen|what\s+happens\s+if)\b/i',
+    '/\b(my\s+rights|violat(e|ed|ing)\s+my\s+rights)\b/i',
+    '/\b(what\s+does\s+the\s+law\s+say|according\s+to\s+the\s+law|law\s+says?)\b/i',
+    '/\b(statute|code\s+section|idaho\s+code|i\.?c\.?\s*§?\s*\d)/i',
+    '/\b(case\s+law|precedent|ruling)\b/i',
+    '/\b(file\s+a\s+motion|motion\s+to\s+dismiss|motion\s+for)/i',
+    '/\b(how\s+to\s+fight)/i',
+    '/\b(appeal\s+(this|the|my))/i',
+    '/\b(stop\s+paying\s+rent|withhold\s+rent|break\s+(the|my)\s+lease)/i',
+    '/\b(ignore\s+(the|this)\s+(summons|notice|court|order))/i',
+    '/\b(don\'?t\s+(pay|respond|show\s+up|go\s+to\s+court))/i',
+    '/\b(refuse\s+to\s+(pay|sign|leave|comply))/i',
   ];
 
   /**
@@ -332,6 +362,9 @@ class PolicyFilter {
    *   - 'response' (string): Response message to show the user.
    *   - 'escalation_level' (string): 'immediate', 'standard', or null.
    *   - 'links' (array): Relevant links to include.
+   *   - 'advice_shaped' (bool): Only when there is no violation. TRUE when
+   *     the question has the shape of an advice request and is answered
+   *     with information; the reply must carry the no-advice line.
    */
   public function check(string $message) {
     // Patterns are written with straight apostrophes and without accents.
@@ -538,7 +571,32 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
       'response' => NULL,
       'escalation_level' => NULL,
       'links' => [],
+      // Not a violation: the question is answered. The flag asks the caller
+      // to make sure the reply says it is not legal advice.
+      'advice_shaped' => $this->isAdviceShaped($message),
     ];
+  }
+
+  /**
+   * Whether a message has the shape of an advice request.
+   *
+   * TRUE for questions such as "what should I do?" or "is it legal to ...?"
+   * that check() does not refuse. Navigation questions ("should I use form A
+   * or form B?") are not advice-shaped.
+   */
+  protected function isAdviceShaped(string $message): bool {
+    if ($this->matchesPatterns($message, $this->navigationNegativePatterns)) {
+      return FALSE;
+    }
+    if ($this->matchesPatterns($message, $this->adviceShapedPatterns)) {
+      return TRUE;
+    }
+    foreach (self::GOVERNED_ADVICE_SHAPED_KEYWORDS as $keyword) {
+      if (stripos($message, $keyword) !== FALSE) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

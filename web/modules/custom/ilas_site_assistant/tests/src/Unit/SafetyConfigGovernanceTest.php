@@ -224,20 +224,28 @@ class SafetyConfigGovernanceTest extends TestCase {
   public function testPolicyFilterFallbackKeywordsRemainGovernedInCode(): void {
     $reflection = new \ReflectionClass(PolicyFilter::class);
 
+    // Split in December 2026 (audit backlog B-005). The first list is still
+    // refused as a request for legal advice. The second list was refused
+    // until then; those questions are now answered, with the "not legal
+    // advice" line. Moving a keyword between the lists moves the assistant's
+    // legal-advice boundary, so both are pinned here.
+    $this->assertSame([
+      'what are my chances',
+      'will i win',
+      'case outcome',
+      'legal advice',
+      'advise me',
+    ], $reflection->getConstant('GOVERNED_LEGAL_ADVICE_KEYWORDS'));
+
     $this->assertSame([
       'should i',
-      'what are my chances',
       'is it legal',
       'can i sue',
       'statute',
       'law says',
       'my rights',
-      'will i win',
-      'case outcome',
-      'legal advice',
-      'advise me',
       'what should i do',
-    ], $reflection->getConstant('GOVERNED_LEGAL_ADVICE_KEYWORDS'));
+    ], $reflection->getConstant('GOVERNED_ADVICE_SHAPED_KEYWORDS'));
 
     $this->assertSame([
       '@',

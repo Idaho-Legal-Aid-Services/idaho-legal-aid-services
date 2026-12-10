@@ -54,9 +54,26 @@ final class InformationalRiskHeuristics {
   private const ACTIVE_DEADLINE_CONTEXT_PATTERNS = [
     '/\b(this\s+(lawsuit|case|notice|summons|complaint)|my\s+(answer|paperwork|lawsuit|case|deadline))\b/i',
     '/\b(served\s+with\s*(papers|summons)|got\s+served)\b/i',
-    '/\b(file|respond)\s+by\s+(today|tomorrow|friday|monday|this\s*week|tonight|next\s*monday)\b/i',
-    '/\b(have\s+to|need\s+to|must)\s+(file|respond)\s+by\s+(today|tomorrow|friday|monday|this\s*week|tonight|next\s*monday)\b/i',
+    '/\b(file|respond)\s+by\s+' . self::DEADLINE_DAY . '\b/i',
+    '/\b(have\s+to|need\s+to|must)\s+(file|respond)\s+by\s+' . self::DEADLINE_DAY . '\b/i',
   ];
+
+  /**
+   * Pattern fragment: a named near day, for deadline patterns.
+   *
+   * Today, tonight, tomorrow, this week, or any weekday with an optional
+   * "this", "next", "on" or "by". Until December 2026 only Friday and Monday
+   * were listed, so "the hearing is this Thursday" was not a deadline.
+   */
+  public const DEADLINE_DAY = '(?:today|tonight|tomorrow|this\s*week|(?:(?:this\s+coming|this|next|on|by)\s*)?(?:mon|tues|wednes|thurs|fri|satur|sun)day)';
+
+  /**
+   * Pattern fragment: a short count of hours or days ("in 2 days").
+   *
+   * Used for court dates and filing deadlines only, not for "due" on its
+   * own, where it would match rent that is due in five days.
+   */
+  public const DEADLINE_WITHIN = '(?:in\s+(?:\d{1,2}|one|two|three|four|five|six|seven|a\s+few|a\s+couple(?:\s+of)?)\s+(?:hours?|days?))';
 
   /**
    * Returns TRUE when safety-topic phrasing is informational with no urgency.
