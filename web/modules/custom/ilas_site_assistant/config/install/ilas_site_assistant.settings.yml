@@ -246,6 +246,15 @@ retrieve_first:
     - high_risk
     - office_location
 
+# Spanish crisis replies (default OFF).
+# When a Spanish safety pattern matches (self-harm, domestic violence, an
+# eviction happening now, a child in danger), reply with the Spanish text in
+# SafetyResponseTemplates instead of the English template. Phone numbers and
+# links are the same either way. Off until a fluent speaker has reviewed the
+# wording; environments opt in at runtime (settings.php,
+# ILAS_SAFETY_SPANISH_REPLIES).
+safety_spanish_replies: false
+
 # Safety spike alerting (cron-driven, default OFF)
 # Sends email when safety violations exceed threshold within window.
 safety_alerting:

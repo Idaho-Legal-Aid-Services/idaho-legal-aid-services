@@ -95,15 +95,21 @@ class PreRoutingDecisionEngine {
    * Evaluates the normalized message and returns the authoritative decision.
    */
   public function evaluate(string $normalized_message): array {
+    // Every detector below is a list of patterns written with straight
+    // apostrophes and without accents. Fold the message once so "I don’t
+    // want to live" and "me están echando" match them. Matching only: the
+    // caller keeps the unfolded message for retrieval and generation.
+    $match_text = InputNormalizer::foldForMatching($normalized_message);
+
     $safety = $this->safetyClassifier
-      ? $this->safetyClassifier->classify($normalized_message)
+      ? $this->safetyClassifier->classify($match_text)
       : $this->buildSafeFallback();
     $oos = $this->outOfScopeClassifier
-      ? $this->outOfScopeClassifier->classify($normalized_message)
+      ? $this->outOfScopeClassifier->classify($match_text)
       : $this->buildInScopeFallback();
-    $policy = $this->policyFilter->check($normalized_message);
+    $policy = $this->policyFilter->check($match_text);
 
-    $urgency_signals = $this->extractUrgencySignals($normalized_message, $safety, $oos, $policy);
+    $urgency_signals = $this->extractUrgencySignals($match_text, $safety, $oos, $policy);
 
     $decision_type = self::DECISION_CONTINUE;
     $winner_source = 'none';
@@ -169,6 +175,7 @@ class PreRoutingDecisionEngine {
       case SafetyClassifier::CLASS_CRISIS:
       case SafetyClassifier::CLASS_IMMEDIATE_DANGER:
       case SafetyClassifier::CLASS_CHILD_SAFETY:
+      case SafetyClassifier::CLASS_ELDER_ABUSE:
         $signals[] = 'crisis_emergency';
         break;
     }
@@ -275,6 +282,7 @@ class PreRoutingDecisionEngine {
       'requires_resources' => FALSE,
       'matched_pattern' => NULL,
       'category' => 'safe',
+      'language' => 'en',
     ];
   }
 

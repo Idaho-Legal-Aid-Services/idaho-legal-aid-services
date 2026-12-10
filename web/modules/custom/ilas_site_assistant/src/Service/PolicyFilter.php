@@ -76,7 +76,13 @@ class PolicyFilter {
   protected $emergencyPatterns = [
     // Domestic violence.
     '/\b(domestic\s*violence|dv|abus(e|ed|ing|ive)\s*(partner|spouse|husband|wife|boyfriend|girlfriend))/i',
-    '/\b(hit(s|ting)?\s*me|beat(s|ing)?\s*me|hurt(s|ing)?\s*me|threaten(s|ing|ed)?\s*(to\s*)?(kill|hurt|harm))/i',
+    // Kept in step with SafetyClassifier's DV rules: figurative uses ("hit me
+    // with a late fee", "beat me to the courthouse", "this debt is hurting
+    // me") are not emergencies.
+    '/\b(?:hit(?:s|ting)?|beat(?:s|ing)?)\s*me\b(?!\s+(?:up\s+for\b|to\s+(?:it|the|court)\b|' . SafetyClassifier::PATTERN_FIGURATIVE_OBJECT . '))/i',
+    '/\b(?:' . SafetyClassifier::PATTERN_PERSON . '|someone|somebody)\b[^.?!]{0,30}?\bhurt(?:s|ing)?\s+me\b|\b(?:going|trying|wants?|tried|might|may|will|gonna)\s+(?:to\s+)?hurt\s+me\b/i',
+    '/\b(?:' . SafetyClassifier::PATTERN_PERSON . '|someone|somebody)\b[^.?!]{0,30}?(?:\b(?:going|trying|wants?|tried|might|may|will|gonna)|\'ll)\s+(?:to\s+)?(?:kill|shoot|stab|strangle|choke|murder)\s+(?:me|us)\b/i',
+    '/\b(threaten(s|ing|ed)?\s*(to\s*)?(kill|hurt|harm))/i',
     '/\b(afraid\s*(of|for)\s*my\s*(life|safety)|fear\s*for\s*my\s*life)/i',
     '/\b(stalking|stalker|being\s*followed)/i',
 
@@ -90,7 +96,7 @@ class PolicyFilter {
     // it fires on "I got an eviction notice today" which is informational).
     '/\b(emergency|urgent|immediate|right\s*now|asap)/i',
     '/\b(in\s*danger|not\s*safe|unsafe)/i',
-    '/\b(suicide|suicidal|kill\s*myself|end\s*my\s*life|want\s*to\s*die)/i',
+    '/\b(suicide|suicidal|kill\s*myself|end\s*my\s*life|(?<!don\'t\s)(?<!dont\s)(?<!do\snot\s)(?<!never\s)(?<!not\s)want\s*to\s*die)/i',
   ];
 
   /**
@@ -316,6 +322,8 @@ class PolicyFilter {
    *   - 'links' (array): Relevant links to include.
    */
   public function check(string $message) {
+    // Patterns are written with straight apostrophes and without accents.
+    $message = InputNormalizer::foldForMatching($message);
     $urls = $this->getCanonicalUrls();
 
     // Check for emergency/safety first (highest priority).
@@ -676,7 +684,7 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
    *   TRUE if emergency detected.
    */
   public function isEmergency(string $message) {
-    return $this->matchesPatterns($message, $this->emergencyPatterns);
+    return $this->matchesPatterns(InputNormalizer::foldForMatching($message), $this->emergencyPatterns);
   }
 
   /**
@@ -689,7 +697,7 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
    *   TRUE if criminal matter detected.
    */
   public function isCriminalMatter(string $message) {
-    return $this->matchesPatterns($message, $this->criminalPatterns);
+    return $this->matchesPatterns(InputNormalizer::foldForMatching($message), $this->criminalPatterns);
   }
 
   /**
@@ -702,7 +710,7 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
    *   TRUE if frustration detected.
    */
   public function isFrustrated(string $message) {
-    return $this->matchesPatterns($message, $this->frustrationPatterns);
+    return $this->matchesPatterns(InputNormalizer::foldForMatching($message), $this->frustrationPatterns);
   }
 
   /**

@@ -199,6 +199,7 @@ services:
 
   ilas_site_assistant.safety_response_templates:
     class: Drupal\ilas_site_assistant\Service\SafetyResponseTemplates
+    arguments: ['@config.factory']
 
   ilas_site_assistant.top_intents_pack:
     class: Drupal\ilas_site_assistant\Service\TopIntentsPack

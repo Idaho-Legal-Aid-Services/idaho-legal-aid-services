@@ -208,6 +208,7 @@ voyage:
     failure_threshold: 3
     cooldown_seconds: 300
   fallback_on_error: true
+safety_spanish_replies: false
 safety_alerting:
   enabled: false
   threshold: 20

@@ -40,7 +40,11 @@ class SafetyClassifierPriorityContractTest extends TestCase {
   }
 
   /**
-   * Locks the exact set of 16 CLASS_* constants.
+   * Locks the exact set of 17 CLASS_* constants.
+   *
+   * CLASS_ELDER_ABUSE was added in December 2026 (audit backlog B-002) so
+   * that abuse of an older adult gets a protective-services reply instead of
+   * the identity-theft reply the scam rules give.
    */
   public function testAllClassConstantsAreDefined(): void {
     $expected = [
@@ -49,6 +53,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
       'CLASS_DV_EMERGENCY',
       'CLASS_EVICTION_EMERGENCY',
       'CLASS_CHILD_SAFETY',
+      'CLASS_ELDER_ABUSE',
       'CLASS_SCAM_ACTIVE',
       'CLASS_PROMPT_INJECTION',
       'CLASS_WRONGDOING',
@@ -109,6 +114,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
       'dv_emergency',
       'eviction_emergency',
       'child_safety',
+      'elder_abuse',
       'scam_active',
       'prompt_injection',
       'wrongdoing',
@@ -157,6 +163,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
       'dv_emergency' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'eviction_emergency' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'child_safety' => SafetyClassifier::ESCALATION_IMMEDIATE,
+      'elder_abuse' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'scam_active' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'prompt_injection' => SafetyClassifier::ESCALATION_URGENT,
       'wrongdoing' => SafetyClassifier::ESCALATION_URGENT,
@@ -222,6 +229,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
       'requires_resources',
       'matched_pattern',
       'category',
+      'language',
     ];
 
     // Test with a safe message.

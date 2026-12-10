@@ -250,4 +250,45 @@ class InputNormalizerTest extends TestCase {
     ];
   }
 
+  /**
+   * Tests folding for pattern matching.
+   */
+  #[DataProvider('foldForMatchingProvider')]
+  public function testFoldForMatching(string $input, string $expected): void {
+    $folded = InputNormalizer::foldForMatching($input);
+    $this->assertSame($expected, $folded);
+    $this->assertSame($folded, InputNormalizer::foldForMatching($folded), 'Folding twice must equal folding once.');
+  }
+
+  /**
+   * Data provider for foldForMatching().
+   */
+  public static function foldForMatchingProvider(): array {
+    return [
+      'curly apostrophe' => ["I don\u{2019}t want to live", "I don't want to live"],
+      'left single quote' => ["can\u{2018}t", "can't"],
+      'modifier apostrophe' => ["he\u{02BC}ll", "he'll"],
+      'acute accent used as apostrophe' => ["don\u{00B4}t", "don't"],
+      'curly double quotes' => ["he said \u{201C}leave\u{201D}", 'he said "leave"'],
+      'spanish acute accents' => ['me están echando, él me pegó', 'me estan echando, el me pego'],
+      'spanish enye' => ['MAÑANA me van a desalojar', 'MANANA me van a desalojar'],
+      'spanish diaeresis' => ['vergüenza', 'verguenza'],
+      'inverted punctuation is kept' => ['¿Cómo solicito ayuda?', '¿Como solicito ayuda?'],
+      'decomposed accents' => ["dome\u{0301}stica", 'domestica'],
+      'plain ascii is unchanged' => ["I can't take it anymore", "I can't take it anymore"],
+      'empty string' => ['', ''],
+    ];
+  }
+
+  /**
+   * Accents must survive normalize(); only foldForMatching() removes them.
+   *
+   * The normalized message goes on to retrieval and the language model,
+   * where "más" and "mas" are different words.
+   */
+  public function testNormalizeKeepsAccentsAndTypographicQuotes(): void {
+    $this->assertSame('me están echando mañana', InputNormalizer::normalize('me están echando mañana'));
+    $this->assertSame("I don\u{2019}t know", InputNormalizer::normalize("I don\u{2019}t know"));
+  }
+
 }

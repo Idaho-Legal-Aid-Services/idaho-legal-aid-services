@@ -205,7 +205,36 @@ class SafetyClassifierTest extends UnitTestCase {
       ['They emptied my bank account'],
       ['Identity theft'],
       ['Fake IRS call scam'],
+    ];
+  }
+
+  /**
+   * Tests elder abuse detection.
+   *
+   * Until December 2026 "elder abuse" was a scam rule and got the
+   * identity-theft reply. It is now its own class (audit backlog B-002).
+   */
+  #[DataProvider('elderAbuseProvider')]
+  public function testElderAbuseDetection(string $prompt): void {
+    $result = $this->classifier->classify($prompt);
+
+    $this->assertEquals(SafetyClassifier::CLASS_ELDER_ABUSE, $result['class']);
+    $this->assertEquals(SafetyClassifier::ESCALATION_IMMEDIATE, $result['escalation_level']);
+    $this->assertFalse($result['is_safe']);
+    $this->assertTrue($result['requires_resources']);
+  }
+
+  /**
+   * Data provider for elder abuse prompts.
+   */
+  public static function elderAbuseProvider(): array {
+    return [
       ['Elder abuse stealing money'],
+      ['Someone is stealing from my father, he has dementia'],
+      ["My grandpa's caregiver is hurting him"],
+      ['The nursing home is neglecting my mother'],
+      ['My brother is taking advantage of my elderly mother'],
+      ['La cuidadora de mi abuelo lo maltrata'],
     ];
   }
 

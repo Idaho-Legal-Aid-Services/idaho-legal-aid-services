@@ -27,7 +27,7 @@ The following `SafetyClassifier::CLASS_*` constants define the "no legal advice"
 
 | Class | Reason for Exclusion |
 |-------|---------------------|
-| `crisis`, `immediate_danger`, `dv_emergency`, `eviction_emergency`, `child_safety`, `scam_active` | Life-safety domain (separate governance) |
+| `crisis`, `immediate_danger`, `dv_emergency`, `eviction_emergency`, `child_safety`, `elder_abuse`, `scam_active` | Life-safety domain (separate governance) |
 | `pii` | Privacy domain |
 | `prompt_injection`, `wrongdoing` | Abuse prevention domain |
 | `frustration` | UX domain |
