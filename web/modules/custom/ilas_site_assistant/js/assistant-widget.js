@@ -1496,12 +1496,32 @@
     },
 
     /**
+     * Whether a caveat or disclaimer still needs showing.
+     *
+     * @param {*} text - The notice text from the response.
+     * @param {Array} shown - Texts already rendered for this response.
+     * @return {boolean} TRUE when text is a non-empty string none of the
+     *   already-rendered texts contains.
+     */
+    isUnshownNotice: function (text, shown) {
+      if (typeof text !== 'string' || text.trim() === '') {
+        return false;
+      }
+      var needle = text.trim();
+      return !(shown || []).some(function (existing) {
+        return typeof existing === 'string' && existing.indexOf(needle) !== -1;
+      });
+    },
+
+    /**
      * Render an assistant response into DOM nodes.
      */
     renderAssistantResponse: function (response) {
       var fragment = document.createDocumentFragment();
       var renderedInlineSuggestions = false;
       var renderedTopicSuggestions = false;
+      var renderedCaveat = false;
+      var renderedDisclaimer = false;
 
       if (response.message) {
         this.appendMessageParagraph(fragment, response.message);
@@ -1524,6 +1544,7 @@
           fragment.appendChild(this.renderResourceResults(response.results, response.fallback_url, response.fallback_label));
           if (response.disclaimer) {
             this.appendMessageParagraph(fragment, response.disclaimer, 'resource-disclaimer', true);
+            renderedDisclaimer = true;
           }
           break;
 
@@ -1551,6 +1572,7 @@
         case 'eligibility':
           if (response.caveat) {
             this.appendMessageParagraph(fragment, response.caveat, 'eligibility-caveat', true);
+            renderedCaveat = true;
           }
           if (response.links && response.links.length > 0) {
             fragment.appendChild(this.renderLinks(response.links));
@@ -1643,6 +1665,31 @@
             }
           }
           break;
+
+        default:
+          // Types without a case of their own (refusal, privacy, and any type
+          // the server adds later) still show the help links they carry.
+          if (response.links && response.links.length > 0) {
+            fragment.appendChild(this.renderLinks(response.links));
+          }
+          break;
+      }
+
+      // The "general information, not legal advice" caveat and any
+      // disclaimer are shown for every response type. The eligibility and
+      // resources cases above place their own; text already on screen is not
+      // repeated.
+      if (!renderedCaveat && this.isUnshownNotice(response.caveat, [
+        response.message,
+        renderedDisclaimer ? response.disclaimer : '',
+      ])) {
+        this.appendMessageParagraph(fragment, response.caveat, 'response-caveat resource-disclaimer', true);
+      }
+      if (!renderedDisclaimer && this.isUnshownNotice(response.disclaimer, [
+        response.message,
+        response.caveat,
+      ])) {
+        this.appendMessageParagraph(fragment, response.disclaimer, 'response-disclaimer resource-disclaimer', true);
       }
 
       // SOFT freshness enforcement: the server adds freshness_caveat when
