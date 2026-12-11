@@ -18,6 +18,44 @@ namespace Drupal\ilas_site_assistant\Service;
 class InputNormalizer {
 
   /**
+   * Typographic quotes and their ASCII equivalents, for foldForMatching().
+   */
+  private const TYPOGRAPHIC_QUOTES = [
+    "\u{2018}" => "'",
+    "\u{2019}" => "'",
+    "\u{201A}" => "'",
+    "\u{201B}" => "'",
+    "\u{2032}" => "'",
+    "\u{02BC}" => "'",
+    "\u{00B4}" => "'",
+    "\u{201C}" => '"',
+    "\u{201D}" => '"',
+    "\u{201E}" => '"',
+    "\u{201F}" => '"',
+    "\u{2033}" => '"',
+  ];
+
+  /**
+   * Accent fallback for foldForMatching() when intl is unavailable.
+   */
+  private const SPANISH_ACCENTS = [
+    'á' => 'a',
+    'é' => 'e',
+    'í' => 'i',
+    'ó' => 'o',
+    'ú' => 'u',
+    'ü' => 'u',
+    'ñ' => 'n',
+    'Á' => 'A',
+    'É' => 'E',
+    'Í' => 'I',
+    'Ó' => 'O',
+    'Ú' => 'U',
+    'Ü' => 'U',
+    'Ñ' => 'N',
+  ];
+
+  /**
    * Applies the full normalization pipeline.
    *
    * Pipeline order:
@@ -43,6 +81,44 @@ class InputNormalizer {
     $input = self::normalizeWhitespace($input);
 
     return $input;
+  }
+
+  /**
+   * Folds a string for safety pattern matching only.
+   *
+   * Two things defeat the safety patterns without changing what a person
+   * meant: a typographic apostrophe (the default on phone keyboards) where a
+   * pattern expects a straight one, and accented letters, which Spanish
+   * patterns written without accents do not match. This maps typographic
+   * quotes to ASCII and strips accents (á → a, ñ → n, ü → u).
+   *
+   * The result is for matching only. It must not replace the message sent to
+   * retrieval, the language model or storage, where accents carry meaning;
+   * normalize() is unchanged for that reason. Folding twice gives the same
+   * string as folding once.
+   *
+   * @param string $input
+   *   A message, normally the output of normalize().
+   *
+   * @return string
+   *   The message with typographic quotes and accents folded.
+   */
+  public static function foldForMatching(string $input): string {
+    $input = strtr($input, self::TYPOGRAPHIC_QUOTES);
+
+    if (class_exists('Normalizer')) {
+      $decomposed = \Normalizer::normalize($input, \Normalizer::FORM_D);
+      if ($decomposed !== FALSE) {
+        $stripped = preg_replace('/\p{Mn}+/u', '', $decomposed);
+        if ($stripped !== NULL) {
+          $recomposed = \Normalizer::normalize($stripped, \Normalizer::FORM_C);
+          return $recomposed !== FALSE ? $recomposed : $stripped;
+        }
+      }
+    }
+
+    // Without the intl extension, fold the accents Spanish uses.
+    return strtr($input, self::SPANISH_ACCENTS);
   }
 
   /**

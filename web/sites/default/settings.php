@@ -738,6 +738,22 @@ if (
   $settings['ilas_llm_generation_override_channel'] = 'settings.php runtime toggle ILAS_LLM_GENERATION_ENABLED -> getenv/pantheon_get_secret';
 }
 
+/**
+ * ILAS Site Assistant Spanish crisis replies (audit backlog B-002).
+ *
+ * Exported config keeps safety_spanish_replies FALSE. The Spanish wording is
+ * a draft until a fluent speaker has reviewed it, so it is switched on here
+ * for local, dev and test only. Live opts in after sign-off by setting
+ * ILAS_SAFETY_SPANISH_REPLIES=1; the same variable set to 0 switches it off
+ * in any environment. With it off, a Spanish crisis message still gets the
+ * crisis reply, in English, with the same phone numbers.
+ */
+$ilas_safety_spanish_replies = in_array($ilas_vector_search_environment, ['local', 'dev', 'test'], TRUE);
+$ilas_safety_spanish_replies = _ilas_read_boolean(_ilas_get_secret('ILAS_SAFETY_SPANISH_REPLIES'), $ilas_safety_spanish_replies);
+if ($ilas_safety_spanish_replies) {
+  $config['ilas_site_assistant.settings']['safety_spanish_replies'] = TRUE;
+}
+
 if (
   !$ilas_vector_search_enabled &&
   in_array($ilas_vector_search_environment, ['dev', 'test'], TRUE) &&

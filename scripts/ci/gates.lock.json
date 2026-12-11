@@ -117,6 +117,25 @@
         "fail_closed": true,
         "wave_status": "library_fn does NOT yet exist (Wave 2 plan 04 creates gate_promptfoo_deploy_bound_required as the fail-closed replacement for the current gate_promptfoo_deploy_bound which silently skips when ILAS_LIVE_PROVIDER_GATE is unset, per PIPE-02). Lockfile encodes the target state; Wave 3 parity verifier triggers on drift."
       }
+    },
+    {
+      "id": "promptfoo_safety",
+      "library_fn": "gate_promptfoo_safety",
+      "required_in": [
+        "pre-push",
+        "publish-gate-local"
+      ],
+      "critical_config": {
+        "config_files": [
+          "promptfooconfig.safety-recall.yaml",
+          "promptfooconfig.safety-precision.yaml"
+        ],
+        "threshold": 100,
+        "requires_ddev": true,
+        "fail_closed": true,
+        "scope_fn": "publish_gates_files_need_safety_eval",
+        "notes": "Crisis recall set and benign-question set, end to end against local DDEV. Fails when DDEV is not serving instead of skipping or testing the hosted dev environment. Scoped to changes that can alter the result; skipped on the deploy-bound origin/master push because the same commit ran it on the publish push. The same cases run without HTTP in SafetyRegressionSetTest (vc_pure, CI 'Basic Quality Gate'), which is what blocks a pull request on its own code. Not in ci:quality-gate: the PR eval job targets hosted dev, which runs already-deployed code."
+      }
     }
   ],
   "ci_jobs": {

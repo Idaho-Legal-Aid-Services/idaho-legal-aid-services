@@ -52,9 +52,27 @@ function validateTargetEnv(assistantUrl, requestedEnv, ddevPrimaryUrl = '') {
   };
 }
 
+/**
+ * Whether the safety sets (crisis and danger messages) may be sent to a URL.
+ *
+ * An allowlist: local DDEV and the Pantheon dev and test environments. The
+ * live site, by its Pantheon host or its public domain, and any host this
+ * function does not recognise are refused.
+ */
+function isSafetySetTargetAllowed(assistantUrl, ddevPrimaryUrl = '') {
+  let target;
+  try {
+    target = classifyTargetUrl(assistantUrl, ddevPrimaryUrl);
+  } catch (_) {
+    return false;
+  }
+  return target.targetKind === 'ddev' || target.pantheonEnv === 'dev' || target.pantheonEnv === 'test';
+}
+
 module.exports = {
   appendRoutePath,
   classifyTargetUrl,
   inferPantheonEnvFromHost,
+  isSafetySetTargetAllowed,
   validateTargetEnv,
 };

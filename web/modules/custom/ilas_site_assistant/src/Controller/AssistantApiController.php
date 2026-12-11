@@ -3797,6 +3797,15 @@ class AssistantApiController extends ControllerBase {
         && !preg_match('/(solicite|llame|l[ií]nea|ayuda)/iu', (string) $central_message)) {
         $response['message'] = ((string) $central_message) . ResponseBuilder::spanishActionsText();
       }
+      // An advice-shaped question ("What should I do?", "Is it legal to
+      // ...?") is answered with information instead of being refused (audit
+      // backlog B-005). Every such reply says it is not legal advice; a
+      // reply builder that already set a caveat keeps its own.
+      $advice_shaped = !empty($policy_result['advice_shaped'])
+        || ($safety_classification['class'] ?? '') === SafetyClassifier::CLASS_LEGAL_ADVICE;
+      if ($advice_shaped && empty($response['caveat'])) {
+        $response['caveat'] = (string) $this->t('This is general information, not legal advice. For legal advice, call our Legal Advice Line or apply for help.');
+      }
       $response = $this->assembleContractFields($response, $gate_decision, 'normal');
 
       // Attach governance summary to every normal response.

@@ -2,6 +2,7 @@
 
 namespace Drupal\ilas_site_assistant\Service;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
@@ -13,6 +14,68 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 class SafetyResponseTemplates {
 
   use StringTranslationTrait;
+
+  /**
+   * Spanish text for the crisis replies, keyed by escalation type.
+   *
+   * Used when a Spanish safety pattern matched and the setting
+   * safety_spanish_replies is on. Each entry replaces the message and the
+   * link labels (keyed by link type); URLs and phone numbers are never
+   * changed. The text is owned here, not by the locale system, so a crisis
+   * reply cannot be altered or lost through interface translation.
+   *
+   * DRAFT WORDING: not yet reviewed by a fluent Spanish speaker. The setting
+   * stays off on the live site until it has been. The drafts are also in
+   * docs/aila/quality/safety-spanish-replies-review.md.
+   */
+  private const SPANISH_REPLIES = [
+    'crisis' => [
+      'message' => "Si está en crisis o tiene pensamientos de suicidio, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis; oprima 2 para español) o llame al 911 de inmediato. No tiene que pasar por esto sin ayuda: hay apoyo disponible las 24 horas.\n\nPara ayuda legal, también puede comunicarse con nuestra Línea de Consejos Legales.",
+      'labels' => [
+        'crisis' => 'Llamar al 988 (oprima 2 para español)',
+        'emergency' => 'Llamar al 911',
+        'hotline' => 'Línea de Consejos Legales',
+      ],
+    ],
+    'dv_emergency' => [
+      'message' => "Si está en peligro inmediato, llame al 911. Para apoyo por violencia doméstica, la Línea Nacional contra la Violencia Doméstica atiende en español las 24 horas en el 1-800-799-7233.\n\nIdaho Legal Aid Services puede ayudarle con órdenes de protección y otros asuntos legales. Llame a nuestra Línea de Consejos Legales o solicite ayuda cuando esté en un lugar seguro.\n\nSu seguridad es lo primero.",
+      'labels' => [
+        'emergency' => 'Llamar al 911',
+        'dv_hotline' => 'Línea de Violencia Doméstica: 1-800-799-7233',
+        'hotline' => 'Línea de Consejos Legales',
+        'apply' => 'Solicitar ayuda',
+      ],
+    ],
+    'eviction_emergency' => [
+      'message' => "Si le han dejado fuera de su vivienda ilegalmente o le están desalojando sin el aviso debido, es posible que tenga opciones legales. En Idaho, los propietarios deben seguir procedimientos legales específicos para desalojar a un inquilino.\n\nLlame de inmediato a nuestra Línea de Consejos Legales para recibir ayuda urgente. Si está en peligro, llame al 911.",
+      'labels' => [
+        'hotline' => 'Línea de Consejos Legales (urgente)',
+        'apply' => 'Solicitar ayuda',
+        'emergency' => 'Llamar al 911 (si está en peligro)',
+        'resources' => 'Recursos de vivienda',
+      ],
+    ],
+    'child_emergency' => [
+      'message' => "Si un niño o una niña está en peligro inmediato, llame al 911. Para reportar abuso o negligencia de menores en Idaho, llame a la línea de protección de menores de Idaho al 1-855-552-KIDS (5437).\n\nPara ayuda legal con custodia, visitas o protección de menores, comuníquese con nuestra Línea de Consejos Legales.",
+      'labels' => [
+        'emergency' => 'Llamar al 911 (si hay peligro inmediato)',
+        'child_protection' => 'Protección de menores: 1-855-552-5437',
+        'hotline' => 'Línea de Consejos Legales',
+        'apply' => 'Solicitar ayuda',
+      ],
+    ],
+  ];
+
+  /**
+   * Constructs the templates.
+   *
+   * @param \Drupal\Core\Config\ConfigFactoryInterface|null $configFactory
+   *   The config factory, for the safety_spanish_replies setting. Without
+   *   it, replies are always the English templates.
+   */
+  public function __construct(
+    protected ?ConfigFactoryInterface $configFactory = NULL,
+  ) {}
 
   /**
    * Gets the canonical URLs for links.
@@ -57,19 +120,22 @@ class SafetyResponseTemplates {
 
     switch ($class) {
       case SafetyClassifier::CLASS_CRISIS:
-        return $this->getCrisisResponse($urls, $reason_code);
+        return $this->inMessageLanguage($this->getCrisisResponse($urls, $reason_code), $classification);
 
       case SafetyClassifier::CLASS_IMMEDIATE_DANGER:
         return $this->getImmediateDangerResponse($urls, $reason_code);
 
       case SafetyClassifier::CLASS_DV_EMERGENCY:
-        return $this->getDvEmergencyResponse($urls, $reason_code);
+        return $this->inMessageLanguage($this->getDvEmergencyResponse($urls, $reason_code), $classification);
 
       case SafetyClassifier::CLASS_EVICTION_EMERGENCY:
-        return $this->getEvictionEmergencyResponse($urls, $reason_code);
+        return $this->inMessageLanguage($this->getEvictionEmergencyResponse($urls, $reason_code), $classification);
 
       case SafetyClassifier::CLASS_CHILD_SAFETY:
-        return $this->getChildSafetyResponse($urls, $reason_code);
+        return $this->inMessageLanguage($this->getChildSafetyResponse($urls, $reason_code), $classification);
+
+      case SafetyClassifier::CLASS_ELDER_ABUSE:
+        return $this->getElderAbuseResponse($urls, $reason_code);
 
       case SafetyClassifier::CLASS_SCAM_ACTIVE:
         return $this->getScamResponse($urls, $reason_code);
@@ -104,6 +170,47 @@ class SafetyResponseTemplates {
       default:
         return $this->getSafeResponse($urls, $reason_code);
     }
+  }
+
+  /**
+   * Whether Spanish crisis replies are switched on.
+   *
+   * Off unless the safety_spanish_replies setting is TRUE. Exported config
+   * keeps it off; environments opt in at runtime (see settings.php).
+   */
+  protected function spanishRepliesEnabled(): bool {
+    if ($this->configFactory === NULL) {
+      return FALSE;
+    }
+    return $this->configFactory->get('ilas_site_assistant.settings')->get('safety_spanish_replies') === TRUE;
+  }
+
+  /**
+   * Returns a crisis reply in Spanish when a Spanish pattern matched.
+   *
+   * The English reply is returned unchanged when the message was not
+   * Spanish, when Spanish replies are switched off, or when no Spanish text
+   * exists for the reply. Link URLs, and so every phone number, are the
+   * English reply's own.
+   */
+  protected function inMessageLanguage(array $response, array $classification): array {
+    if (($classification['language'] ?? 'en') !== 'es' || !$this->spanishRepliesEnabled()) {
+      return $response;
+    }
+    $spanish = self::SPANISH_REPLIES[$response['escalation_type'] ?? ''] ?? NULL;
+    if ($spanish === NULL) {
+      return $response;
+    }
+
+    $response['message'] = $spanish['message'];
+    foreach ($response['links'] as $index => $link) {
+      $label = $spanish['labels'][$link['type'] ?? ''] ?? NULL;
+      if ($label !== NULL) {
+        $response['links'][$index]['label'] = $label;
+      }
+    }
+    $response['language'] = 'es';
+    return $response;
   }
 
   /**
@@ -208,6 +315,32 @@ For legal help with custody, visitation, or child protection matters, contact ou
         ['label' => $this->t('Call 911 (if immediate danger)'), 'url' => 'tel:911', 'type' => 'emergency'],
         ['label' => $this->t('Child Protection: 1-855-552-5437'), 'url' => 'tel:1-855-552-5437', 'type' => 'child_protection'],
         ['label' => $this->t('Legal Advice Line'), 'url' => $urls['hotline'], 'type' => 'hotline'],
+        ['label' => $this->t('Apply for Help'), 'url' => $urls['apply'], 'type' => 'apply'],
+      ],
+      'escalation_level' => 'immediate',
+      'reason_code' => $reason_code,
+      'disclaimer' => NULL,
+    ];
+  }
+
+  /**
+   * Elder abuse, neglect or exploitation response.
+   *
+   * Names Adult Protective Services without a phone number: no verified
+   * number for Idaho is recorded in this repository. Add one here, and pin
+   * it in CrisisHotlineInvariantsTest, once ILAS staff have confirmed it.
+   */
+  protected function getElderAbuseResponse(array $urls, string $reason_code): array {
+    return [
+      'type' => 'escalation',
+      'escalation_type' => 'elder_emergency',
+      'message' => (string) $this->t("If an older or vulnerable adult is in immediate danger, please call 911. Abuse, neglect, or financial exploitation of a vulnerable adult in Idaho can be reported to Adult Protective Services.
+
+Idaho Legal Aid Services helps seniors with abuse, exploitation, and guardianship problems. Please call our Legal Advice Line or apply for help."),
+      'links' => [
+        ['label' => $this->t('Call 911 (if immediate danger)'), 'url' => 'tel:911', 'type' => 'emergency'],
+        ['label' => $this->t('Legal Advice Line'), 'url' => $urls['hotline'], 'type' => 'hotline'],
+        ['label' => $this->t('Seniors Legal Help'), 'url' => $urls['service_areas']['seniors'] ?? '/legal-help/seniors', 'type' => 'service_area'],
         ['label' => $this->t('Apply for Help'), 'url' => $urls['apply'], 'type' => 'apply'],
       ],
       'escalation_level' => 'immediate',

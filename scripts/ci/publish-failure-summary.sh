@@ -262,6 +262,15 @@ repro_for_phase() {
     promptfoo|deep_promptfoo)
       echo "see $PROMPTFOO_ERROR_TXT"
       ;;
+    promptfoo_safety)
+      echo "ddev start && npm run eval:promptfoo:safety"
+      ;;
+    promptfoo_safety_recall)
+      echo "npm run eval:promptfoo:safety:recall   # without HTTP: vendor/bin/phpunit -c phpunit.pure.xml --filter SafetyRegressionSetTest"
+      ;;
+    promptfoo_safety_precision)
+      echo "npm run eval:promptfoo:safety:precision   # without HTTP: vendor/bin/phpunit -c phpunit.pure.xml --filter SafetyRegressionSetTest"
+      ;;
     *)
       echo "(no repro mapping for phase '$p' — see logs)"
       ;;
@@ -288,6 +297,9 @@ phase_label() {
     promptfoo_runtime)           echo "promptfoo_runtime (Phase 1f)" ;;
     promptfoo)                   echo "promptfoo (abuse evals)" ;;
     deep_promptfoo)              echo "deep_promptfoo" ;;
+    promptfoo_safety)            echo "promptfoo_safety (safety sets: DDEV not running)" ;;
+    promptfoo_safety_recall)     echo "promptfoo_safety_recall (crisis recall set, local DDEV)" ;;
+    promptfoo_safety_precision)  echo "promptfoo_safety_precision (benign-question set, local DDEV)" ;;
     *)                           echo "$1" ;;
   esac
 }

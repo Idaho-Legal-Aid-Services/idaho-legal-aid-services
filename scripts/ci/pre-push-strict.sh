@@ -304,6 +304,24 @@ else
   publish_gates_record_skip "module_quality" "gate-safe-paths"
 fi
 
+# Safety sets (crisis recall, benign questions), end to end on local DDEV.
+#   - Deploy-bound origin/master: the hook has already refused to continue
+#     unless github/master matches local master, so this exact commit went
+#     through the publish push, where this gate ran. Not repeated here; this
+#     push already runs past Pantheon's SSH idle limit.
+#   - Change set known: runs only when it contains a file that can change the
+#     result (publish_gates_files_need_safety_eval).
+#   - Change set unknown: runs.
+if [[ "$DEPLOY_BOUND_PROMPTFOO" == "true" ]]; then
+  echo ""
+  echo "=== Gate: Safety sets (promptfoo, local DDEV) — SKIPPED (deploy-bound push; ran on the publish push of this commit) ==="
+  publish_gates_record_skip "promptfoo_safety" "deploy-bound-ran-on-publish-push"
+elif [[ -n "$PUSH_CHANGED_FILES" ]]; then
+  _publish_gates_run_with_record gate_promptfoo_safety "${_push_changed[@]}" </dev/null
+else
+  _publish_gates_run_with_record gate_promptfoo_safety </dev/null
+fi
+
 # PIPE-02: fail-closed if ILAS_LIVE_PROVIDER_GATE unset on deploy-bound master push
 if [[ "$DEPLOY_BOUND_PROMPTFOO" == "true" ]]; then
   _publish_gates_run_with_record gate_promptfoo_deploy_bound_required "$PROMPTFOO_BRANCH" "$DDEV_ASSISTANT_URL" </dev/null

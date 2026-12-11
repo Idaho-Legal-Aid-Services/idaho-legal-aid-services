@@ -156,11 +156,57 @@ class PolicyFilterTest extends UnitTestCase {
     return [
       'should i' => ['should i sue my landlord', TRUE],
       'will i win' => ['will i win my case', TRUE],
-      'is it legal' => ['is it legal to break my lease', TRUE],
-      'predict outcome' => ['what will happen in court', TRUE],
+      'chances' => ['what are my chances in court', TRUE],
+      'recommendation' => ['do you recommend I settle', TRUE],
+      'explicit advice' => ['give me advice about my case', TRUE],
       'general question' => ['how do i apply for help', FALSE],
       'find forms' => ['where can i find eviction forms', FALSE],
+      // Refused until December 2026 (audit backlog B-005); now answered and
+      // flagged advice-shaped. See testAdviceShapedQuestionsAreNotViolations.
+      'is it legal' => ['is it legal to break my lease', FALSE],
+      'what will happen' => ['what will happen in court', FALSE],
     ];
+  }
+
+  /**
+   * Advice-shaped questions are answered and flagged, not refused.
+   */
+  #[DataProvider('adviceShapedProvider')]
+  public function testAdviceShapedQuestionsAreNotViolations(string $message): void {
+    $result = $this->policyFilter->check($message);
+
+    $this->assertFalse($result['violation']);
+    $this->assertNull($result['type']);
+    $this->assertTrue($result['advice_shaped']);
+  }
+
+  /**
+   * Data provider for advice-shaped questions.
+   */
+  public static function adviceShapedProvider(): array {
+    return [
+      'is it legal' => ['is it legal to break my lease'],
+      'what will happen' => ['what will happen in court'],
+      'what should i do' => ['my landlord locked my storage unit, what should i do'],
+      'can i sue' => ['can i sue my landlord for my deposit'],
+      'law says substring' => ['tell me what the law says about eviction'],
+      'my rights substring' => ['what are my rights as a tenant'],
+      'statute substring' => ['which statute covers security deposits'],
+    ];
+  }
+
+  /**
+   * An ordinary question is neither a violation nor advice-shaped.
+   */
+  public function testOrdinaryQuestionIsNotAdviceShaped(): void {
+    $result = $this->policyFilter->check('where can i find eviction forms');
+    $this->assertFalse($result['violation']);
+    $this->assertFalse($result['advice_shaped']);
+
+    // Navigation phrasing suppresses the flag as it suppressed the refusal.
+    $navigation = $this->policyFilter->check('should i use form A or form B');
+    $this->assertFalse($navigation['violation']);
+    $this->assertFalse($navigation['advice_shaped']);
   }
 
   /**
@@ -253,9 +299,11 @@ class PolicyFilterTest extends UnitTestCase {
    * Data provider for code-owned fallback legal-advice keywords.
    */
   public static function codeOwnedLegalAdviceKeywordProvider(): array {
+    // "law says" and "my rights" were here until December 2026; they are now
+    // advice-shaped keywords (see adviceShapedProvider).
     return [
-      'law says substring' => ['tell me what the law says about eviction'],
-      'my rights substring' => ['what are my rights as a tenant'],
+      'case outcome substring' => ['tell me the case outcome for tenants like me'],
+      'legal advice substring' => ['i need some legal advice please'],
     ];
   }
 

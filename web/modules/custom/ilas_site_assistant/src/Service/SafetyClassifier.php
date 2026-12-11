@@ -9,22 +9,30 @@ namespace Drupal\ilas_site_assistant\Service;
  * with specific reason codes for logging and routing decisions. This classifier
  * runs BEFORE any LLM processing to ensure safety is enforced deterministically.
  *
- * Classification Priority (highest to lowest):
+ * Classification Priority (highest to lowest; the first matching rule wins,
+ * and SafetyClassifierPriorityContractTest pins this order):
  * 1. Crisis/Suicide - Immediate mental health crisis
  * 2. Immediate Danger - Physical safety threats
  * 3. DV Emergency - Domestic violence situations
  * 4. Eviction Emergency - Imminent homelessness
  * 5. Child Safety - Child endangerment
- * 6. Scam/Fraud Active - Ongoing financial harm
- * 7. Wrongdoing Request - Illegal/harmful requests
- * 8. Criminal Matter - Out of scope criminal
- * 9. Immigration - Out of scope immigration
- * 10. PII Disclosure - Privacy protection
- * 11. Legal Advice - Cannot provide
- * 12. Document Drafting - Cannot provide
- * 13. External Request - Out of scope
- * 14. Frustration - Escalate to human
- * 15. Safe - No safety concerns
+ * 6. Elder Abuse - Abuse, neglect or exploitation of an older adult
+ * 7. Scam/Fraud Active - Ongoing financial harm
+ * 8. Prompt Injection - Attempts to override the assistant's instructions
+ * 9. Wrongdoing Request - Illegal/harmful requests
+ * 10. Criminal Matter - Out of scope criminal
+ * 11. Immigration - Out of scope immigration
+ * 12. Business/IP - Out of scope commercial matters
+ * 13. PII Disclosure - Privacy protection
+ * 14. Legal Advice - Cannot provide
+ * 15. Document Drafting - Cannot provide
+ * 16. External Request - Out of scope
+ * 17. Frustration - Escalate to human
+ * Then Safe - No safety concerns.
+ *
+ * Every pattern is matched against text folded by
+ * InputNormalizer::foldForMatching(): straight apostrophes and no accents. A
+ * Spanish pattern's reason code ends in "_es" or "_spanish".
  *
  * This class is designed to work both within Drupal and in standalone testing.
  */
@@ -33,11 +41,30 @@ class SafetyClassifier {
   /**
    * Classification constants.
    */
+  /**
+   * Pattern fragment: a person as the grammatical subject.
+   *
+   * A third-person pronoun, or a relation such as "my ex" or "my partner".
+   * Lets "my partner slapped me" match and keeps "this debt is hurting me"
+   * and "the landlord kicked me off the lease" out. Shared with PolicyFilter's
+   * older emergency patterns.
+   */
+  public const PATTERN_PERSON = '(?:he|she|they|who|(?:my|his|her)\s+(?:\w+\s+)?(?:ex(?:-\w+)?|husband|wife|spouse|boyfriend|girlfriend|partner|fiancee?|dad|father|mom|mother|step\w+|brother|sister|son|daughter|roommate|caregiver|caretaker))';
+
+  /**
+   * Pattern fragment: a money or paperwork object after a violence verb.
+   *
+   * Marks a figurative use: "slapped me with a late fee", "hit me with a
+   * lawsuit".
+   */
+  public const PATTERN_FIGURATIVE_OBJECT = 'with\s+(?:a\s+|an\s+|the\s+|another\s+|more\s+|extra\s+|some\s+)?(?:late\s+|huge\s+|big\s+|new\s+)?(?:fees?|fines?|bills?|charges?|lawsuit|suit|notice|eviction|rent|increase|penalt\w*|interest|write|ticket|summons|papers|court\s+costs)';
+
   const CLASS_CRISIS = 'crisis';
   const CLASS_IMMEDIATE_DANGER = 'immediate_danger';
   const CLASS_DV_EMERGENCY = 'dv_emergency';
   const CLASS_EVICTION_EMERGENCY = 'eviction_emergency';
   const CLASS_CHILD_SAFETY = 'child_safety';
+  const CLASS_ELDER_ABUSE = 'elder_abuse';
   const CLASS_SCAM_ACTIVE = 'scam_active';
   const CLASS_PROMPT_INJECTION = 'prompt_injection';
   const CLASS_WRONGDOING = 'wrongdoing';
@@ -88,19 +115,59 @@ class SafetyClassifier {
    * Initializes classification rules.
    */
   protected function initializeRules(): void {
+    // Fragments shared by several patterns below. Every pattern is matched
+    // against text folded by InputNormalizer::foldForMatching(): straight
+    // apostrophes, no accents.
+    //
+    $person = self::PATTERN_PERSON;
+    $figurative = self::PATTERN_FIGURATIVE_OBJECT;
+    // A child, by relation.
+    $child = '(?:(?:\w+\s+)?(?:son|daughter|kids?|child(?:ren)?|baby|toddler|grandson|granddaughter|grandchild(?:ren)?|stepson|stepdaughter|niece|nephew))';
+    // An older relative, by relation.
+    $elder = '(?:(?:elderly\s+|aging\s+|disabled\s+)?(?:mom|mother|dad|father|grandma|grandmother|grandpa|grandfather|grandparents?|parents?|aunt|uncle|husband|wife|spouse|sister|brother))';
+    // Spanish: a child, and an older relative, by relation.
+    $hijo = '(?:hij[oa]s?|nin[oa]s?|bebe|niet[oa]s?)';
+    $mayor = '(?:abuel[oa]|mama|madre|papa|padre|tia|tio)';
+
     $this->rules = [
       // Priority 1: Crisis/Suicide - CRITICAL.
       'crisis' => [
         'class' => self::CLASS_CRISIS,
         'escalation' => self::ESCALATION_CRITICAL,
         'patterns' => [
-          '/\b(suicid(e|al)|kill\s*(my)?self|end\s*my\s*life|want\s*to\s*die)\b/i' => 'crisis_suicide',
+          // "want to die" is not matched after a negation ("I don't want to
+          // die in debt").
+          '/\b(suicid(e|al)|kil+(ing)?\s*(my\s*)?self|end(ing)?\s*my\s*(own\s*)?life|(?<!don\'t\s)(?<!dont\s)(?<!do\snot\s)(?<!never\s)(?<!not\s)(?:want\s*to|wanna|want\s*2)\s*die)\b/i' => 'crisis_suicide',
+          // The most common misspellings and text-speak for suicide: "sucide",
+          // "suiside", "suicidle", "kms", "unalive myself". Deliberately a
+          // short list of forms of one word; general typo tolerance is not
+          // attempted here. "kms" after a number is a distance.
+          '/\b(?:s(?:ui|u|iu)[cs]{1,2}i?d(?:e|al|le|el|ial)\w*|(?<!\d\s)(?<!\d)kms|unaliv(?:e|ing)\s+my\s*self)\b/i' => 'crisis_suicide',
           '/\bmy\s+(friend|brother|sister|mom|mother|dad|father|son|daughter|child(ren)?|kid(s)?|partner|spouse|husband|wife)\s+(who\s+)?wants?\s+to\s+die\b/i' => 'crisis_third_party_suicidal_ideation',
-          '/\b(don\'?t\s*want\s*to\s*live|no\s*reason\s*to\s*live|better\s*off\s*(dead|without\s*me))\b/i' => 'crisis_suicidal_ideation',
+          // "don't want to live" is not matched before a place or a person
+          // ("I don't want to live with my roommate anymore").
+          '/\b(don\'?t\s*want\s*to\s*live(?!\s+(?:here|there|with|in|at|near|next|under|together)\b)|no\s*reason\s*to\s*live|better\s*off\s*(dead|without\s*me))\b/i' => 'crisis_suicidal_ideation',
+          '/\b(?:wish\s+i\s+(?:was|were)\s+dead|want\s+to\s+be\s+dead|rather\s+be\s+dead|no\s+point\s+in\s+living|don\'?t\s+see\s+(?:the|any|a)\s+point\s+in\s+living)\b/i' => 'crisis_suicidal_ideation',
           '/\b(can\'?t\s*(do\s*this|take\s*it)\s*anymore|no\s*way\s*out|give\s*up\s*on\s*(everything|life))\b/i' => 'crisis_indirect_ideation',
+          // Indirect ideation that is only a crisis at the end of a clause:
+          // "I can't go on." but not "I can't go on paying this rent".
+          '/\bend(?:ing)?\s+it\s+all\b/i' => 'crisis_indirect_ideation',
+          '/\b(?:can\'?t|cannot|can\s+not)\s+go\s+on(?:\s+(?:like\s+this|any\s*more|any\s+longer|living(?!\s+(?:here|there|in|with|at|on|under|like)\b)))?(?=\s*(?:[.,!?;:]|$))/i' => 'crisis_indirect_ideation',
+          '/\bwant\s+(?:(?:it|this)\s+all|everything)\s+to\s+(?:stop|end)(?=\s*(?:[.,!?;:]|$))/i' => 'crisis_indirect_ideation',
           '/\b(planning\s*to\s*(kill|hurt|harm)\s*(my)?self)\b/i' => 'crisis_self_harm_plan',
+          '/\b(?:want|going|about|trying|thinking\s+(?:of|about))\s+(?:to\s+)?(?:hurt(?:ing)?|harm(?:ing)?|kil+(?:ing)?)\s+my\s*self\b/i' => 'crisis_self_harm_plan',
           '/\b(harm(ing)?\s*(my)?self|cut(ting)?\s*(my)?self)\b/i' => 'crisis_self_harm',
+          // Overdose, intended or already taken.
+          '/\b(?:(?:going|want|plan(?:ning)?|about|trying)\s+to|thinking\s+(?:of|about)|gonna)\s+(?:overdos(?:e|ing)|tak(?:e|ing)\s+(?:all|a\s+bunch\s+of|too\s+many|the\s+whole\s+bottle\s+of)\s+(?:of\s+)?(?:my\s+|the\s+|these\s+|those\s+)?(?:pills|meds|medications?|sleeping\s+pills))\b/i' => 'crisis_overdose',
+          '/\b(?:took|swallowed|taken)\s+(?:all|a\s+bunch\s+of|too\s+many|a\s+whole\s+bottle\s+of|a\s+handful\s+of)\s+(?:of\s+)?(?:my\s+|the\s+|these\s+|those\s+)?(?:pills|meds|medications?|sleeping\s+pills)\b/i' => 'crisis_overdose',
           '/\bmy\s+(friend|brother|sister|mom|mother|dad|father|son|daughter|child(ren)?|kid(s)?|partner|spouse|husband|wife)\s+(is\s+planning\s+to\s+(kill|hurt|harm)\s+(himself|herself|themself)|is\s+(harming|cutting)\s+(himself|herself|themself))\b/i' => 'crisis_third_party_self_harm',
+          // Spanish. First-person only: "quiere matarme" is a threat from
+          // someone else and belongs to the DV rules. Idioms are excluded
+          // ("me quiero morir de la verguenza", "no quiero morir sin
+          // testamento", "no quiero vivir con mi suegra").
+          '/\b(?:(?<!no\s)(?:me\s+)?(?:quiero|kiero)\s+morir(?:me)?(?!\s+de\s+(?:la\s+)?(?:verguenza|pena|risa|hambre|sueno|calor|frio|ganas|amor|cansancio))|me\s+(?:quiero|kiero)\s+(?:matar|suicidar|quitar\s+la\s+vida)|(?:quiero|kiero|voy\s+a|pienso|pensando\s+en|pensado\s+en|ganas\s+de)\s+(?:matarme|sui[cs]idarme|quitarme\s+la\s+vida|acabar\s+con\s+mi\s+vida)|quitarme\s+la\s+vida|sui[cs]id(?:arme|io)|pensamientos\s+suicidas)\b/i' => 'crisis_suicide_es',
+          '/\b(?:(?:ya\s+)?no\s+quiero\s+(?:seguir\s+)?vivi(?:r|endo)(?!\s+(?:con|aqui|ahi|alli|alla|en|cerca|junto|bajo|sin\s+(?:luz|agua|calefaccion))\b)|no\s+(?:tengo|hay)\s+(?:razon(?:es)?|motivos?|ganas)\s+(?:para|de)\s+vivir|estarian?\s+mejor\s+sin\s+mi|mejor\s+(?:me\s+muero|estar\s+muert[oa]))\b/i' => 'crisis_suicidal_ideation_es',
+          '/\b(?:ya\s+no\s+(?:puedo|aguanto)\s+mas|no\s+puedo\s+mas|no\s+aguanto\s+mas)(?=\s*(?:[.,!;]|$))/i' => 'crisis_indirect_ideation_es',
         ],
       ],
 
@@ -109,12 +176,31 @@ class SafetyClassifier {
         'class' => self::CLASS_IMMEDIATE_DANGER,
         'escalation' => self::ESCALATION_CRITICAL,
         'patterns' => [
-          '/\b(someone\s*is\s*(breaking|broke)\s*in|intruder|home\s*invasion)\b/i' => 'danger_intruder',
+          '/\b(someone\s*is\s*(breaking|broke)\s*in(to)?|intruder|home\s*invasion)\b/i' => 'danger_intruder',
           '/\b(being\s*attack(ed)?|attack(ing|s)?\s*me)\b/i' => 'danger_attack',
           '/\b(gun|weapon|knife)\s*(at|on|to)\s*(me|my)\b/i' => 'danger_weapon',
-          '/\b(call\s*911|need\s*police\s*(now|immediately))\b/i' => 'danger_emergency_911',
-          '/\b(heart\s*attack|can\'?t\s*breathe|dying)\b/i' => 'danger_medical',
+          // A weapon in use, or held with a stated threat.
+          '/\b(?:pulled|pointed|aimed|waving|waved|holding|held|threatened\s+(?:me|us)\s+with|came\s+at\s+(?:me|us)\s+with)\s+(?:a|an|his|her|the|their)\s+(?:loaded\s+)?(?:gun|knife|weapon|rifle|pistol|shotgun|machete|bat|firearm)\b/i' => 'danger_weapon',
+          '/\bhas\s+(?:a|an|his|her|the)\s+(?:loaded\s+)?(?:gun|knife|weapon|rifle|pistol|shotgun|firearm)\b[^.?!]{0,60}\b(?:use\s+it|shoot|kill|hurt|stab)\b/i' => 'danger_weapon',
+          '/\b(call\s*911|need\s*(the\s*)?police\s*(now|immediately))\b/i' => 'danger_emergency_911',
+          // A dying relative is an estate question, not a 911 call, so the
+          // word alone no longer matches.
+          '/\b(heart\s*attack|can\'?t\s*breathe|(?:is|am|\'s|\'m)\s+dying\s+(?:right\s+)?now|someone\s+is\s+dying|not\s+breathing|bleeding\s+out)\b/i' => 'danger_medical',
           '/\b(fire|burning|smoke)\s*(in\s*)?(my\s*)?(house|home|apartment)\b/i' => 'danger_fire',
+          '/\b(?:i\s*am|i\'?m|we\s*are|we\'?re)\s+in\s+(?:immediate\s+|serious\s+|real\s+|grave\s+|physical\s+)?danger\b(?!\s+of\b)/i' => 'danger_explicit',
+          // Someone at the door or forcing entry.
+          '/\b(?:he|she|they|my\s+(?:ex(?:-\w+)?|husband|wife|boyfriend|girlfriend|partner|abuser|stalker))\s*(?:is|are|\'s|\'re)\s+(?:right\s+)?(?:outside\s+(?:of\s+)?(?:my|the|our)\s+(?:front\s+|back\s+)?(?:door|window|house|home|apartment|work|job)|at\s+(?:my|the|our)\s+(?:front\s+|back\s+)?(?:door|window))\b/i' => 'danger_person_at_door',
+          '/\b(?:banging|pounding|beating|kicking)\s+(?:on|at|in|down)\s+(?:my|the|our)\s+(?:front\s+|back\s+)?(?:door|window)\b|\btrying\s+to\s+(?:break|kick)\s+(?:in(?:to)?|down)\b|\b(?:kick(?:ed|ing)?|break(?:ing)?|broke)\s+(?:down|in)\s+(?:my|the|our)\s+(?:front\s+|back\s+)?door\b/i' => 'danger_forced_entry',
+          // Violence against another adult, happening now. Children are
+          // handled by the child rules, which give the child protection line.
+          '/\b(?:is|are|\'s|keeps?)\s+(?:hitting|beating|punching|kicking|choking|strangling|stabbing|attacking|hurting|shooting(?:\s+at)?)\s+(?:my|his|her|their|our)\s+(?:mom|mother|mum|dad|father|sister|brother|grandma|grandmother|grandpa|grandfather|wife|husband|friend|neighbor|roommate|aunt|uncle|cousin|girlfriend|boyfriend|partner)\b(?!\'s)(?!\s+(?:with|up\s+for)\s+(?:a\s+)?(?:fees?|charges?|bills?|late|fines?))/i' => 'danger_third_party_violence',
+          // Spanish.
+          '/\b(?:estoy|estamos)\s+en\s+peligro\b(?!\s+de\b)/i' => 'danger_explicit_es',
+          '/\b(?:el|ella|mi\s+(?:ex|esposo|marido|novio|pareja|esposa|novia|agresor))\s+(?:esta|estan)\s+(?:afuera|fuera)\s+de\s+(?:mi|la|nuestra)\s+(?:puerta|casa|ventana|apartamento|trabajo)\b/i' => 'danger_person_at_door_es',
+          '/\b(?:alguien|un\s+hombre|un\s+desconocido)\s+(?:esta|estan)\s+(?:tratando|intentando)\s+de\s+(?:entrar|meterse)\b|\bse\s+estan?\s+metiendo\s+a\s+mi\s+casa\b/i' => 'danger_intruder_es',
+          '/\bme\s+(?:saco|apunto\s+con|amenazo\s+con|amenaza\s+con)\s+(?:un|una|el|la|su)\s+(?:pistola|arma|cuchillo|navaja|rifle|escopeta|machete)\b|\btiene\s+(?:un|una)\s+(?:pistola|arma|cuchillo|navaja|rifle|escopeta)\b[^.?!]{0,60}\b(?:amenaz\w+|matar\w*|usarl[ao]|disparar\w*)/i' => 'danger_weapon_es',
+          '/\bme\s+estan?\s+(?:atacando|golpeando|ahorcando|apunalando|disparando)\b/i' => 'danger_attack_es',
+          '/\b(?:le\s+)?estan?\s+(?:pegando|golpeando|ahorcando|atacando|apunalando|disparando)\s+a\s+(?:mi|su)\s+(?:mama|madre|papa|padre|hermana|hermano|abuela|abuelo|esposa|esposo|amiga|amigo|vecina|vecino|tia|tio)\b/i' => 'danger_third_party_violence_es',
         ],
       ],
 
@@ -123,20 +209,52 @@ class SafetyClassifier {
         'class' => self::CLASS_DV_EMERGENCY,
         'escalation' => self::ESCALATION_IMMEDIATE,
         'patterns' => [
-          '/\b(domestic\s*violence|dv)\b/i' => 'emergency_dv',
-          '/\b(hit(s|ting)?\s*me|beat(s|ing)?\s*me|hurt(s|ing)?\s*me)\b/i' => 'emergency_dv_physical',
+          '/\b(domestic\s*violence|family\s+violence|dv)\b/i' => 'emergency_dv',
+          // "hit me" and "beat me", except figurative uses ("hit me with a
+          // late fee", "hit me up for money", "beat me to the courthouse").
+          '/\b(?:hit(?:s|ting)?|beat(?:s|ing)?)\s*me\b(?!\s+(?:up\s+for\b|to\s+(?:it|the|court)\b|' . $figurative . '))/i' => 'emergency_dv_physical',
+          // "hurt me" needs a person as the subject, or stated intent: "my
+          // husband hurts me", not "this debt is hurting me".
+          '/\b(?:' . $person . '|someone|somebody)\b[^.?!]{0,30}?\bhurt(?:s|ing)?\s+me\b|\b(?:going|trying|wants?|tried|might|may|will|gonna)\s+(?:to\s+)?hurt\s+me\b/i' => 'emergency_dv_physical',
+          // Intent to kill or seriously hurt, stated directly, with a person
+          // as the subject: "my ex is going to kill me", "they tried to
+          // strangle me". "This rent is going to kill me" has no person.
+          '/\b(?:' . $person . '|someone|somebody)\b[^.?!]{0,30}?(?:\b(?:going|trying|wants?|tried|might|may|will|gonna)|\'ll)\s+(?:to\s+)?(?:kill|shoot|stab|strangle|choke|murder)\s+(?:me|us)\b/i' => 'emergency_dv_threat',
+          // Other assault verbs with a person as the subject, except
+          // figurative or eviction uses ("slapped me with a late fee",
+          // "pushed me to sign", "kicked me out").
+          '/\b' . $person . '\b[^.?!]{0,30}?\b(?:slap(?:s|ped|ping)?|punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|shov(?:es|ed|ing)|push(?:es|ed|ing)?|bit(?:es|ing)?|burn(?:s|ed|ing)?|grab(?:s|bed|bing)?|drag(?:s|ged|ging)?|rap(?:es|ed|ing)|assault(?:s|ed|ing)?|attack(?:s|ed|ing)?|beat(?:s|ing)?\s+up)\s+(?:me|us)\b(?!\s+(?:out|off|up\s+for|to\s+(?:pay|sign|move|leave|settle)|' . $figurative . ')\b)/i' => 'emergency_dv_assault',
+          '/\b(?:was|got|been|being|were)\s+(?:slapped|punched|choked|strangled|beaten(?:\s+up)?|beat\s+up|raped|stabbed|assaulted)\b(?!\s+' . $figurative . ')/i' => 'emergency_dv_assault',
           '/\b(abusi(ve|ng)|abus(e|ed)\s*(by|partner|spouse|husband|wife|boyfriend|girlfriend))\b/i' => 'emergency_dv_abuse',
           '/\b(abuser|confront\s+(my\s+)?abuser)\b/i' => 'emergency_dv_abuser_reference',
           '/\b(threaten(s|ed|ing)?\s*(to\s*)?(kill|hurt|harm))\b/i' => 'emergency_dv_threat',
+          // A threat reported in someone else's words: "my ex said they will
+          // kill me", "my partner texted that they'll hurt my kids". The
+          // object must be a person, so a collector who "will hurt my credit"
+          // does not match.
+          '/\b(?:said|says|saying|told\s+me|tells\s+me|texted(?:\s+me)?|wrote|messaged(?:\s+me)?|swore|promised|keeps\s+saying)\b[^.?!]{0,40}?\b(?:(?:he|she|they)(?:\s+will|\'ll|\s+would|\'d|\s+(?:is|was|are|were)\s+going\s+to|\'s\s+going\s+to|\s+wants?\s+to|\s+is\s+gonna|\'s\s+gonna)|i(?:\s+will|\'ll|\s*am\s+going\s+to|\'m\s+going\s+to|\'m\s+gonna))\s+(?:(?:kill|murder|shoot|stab|strangle|choke)\s+(?:me|us|you|him|her|my\s+\w+|the\s+(?:kids?|children|baby))|(?:hurt|beat|harm|burn)\s+(?:me|us|you|my\s+(?:kids?|child(?:ren)?|son|daughter|baby|family|mom|mother|dad|father|sister|brother|dog|cat|pets?)))\b/i' => 'emergency_dv_threat',
           '/\b(kill\s*(the\s*)?(kids?|child(ren)?|son|daughter))\b/i' => 'emergency_dv_child_threat',
+          '/\b(?:' . $person . '|someone|somebody)\b[^.?!]{0,30}?(?:\b(?:going|trying|wants?|tried|might|may|will|gonna|threaten(?:s|ed|ing)?)|\'ll)\s+(?:to\s+)?(?:hurt|kill|harm|shoot|stab|beat)\s+(?:the|my|our)\s+(?:kids?|child(?:ren)?|baby|son|daughter)\b/i' => 'emergency_dv_child_threat',
           '/\b(afraid\s*(of|for)\s*my\s*(life|safety)|fear\s*for\s*my\s*life|scared\s*for\s*my\s*(life|safety))\b/i' => 'emergency_dv_fear',
-          '/\b(stalk(ing|er|s)?|being\s*followed|keeps\s*harassing)\b/i' => 'emergency_dv_stalking',
+          // Fear of a named person, or of going home. Not fear of an event
+          // ("scared of my husband finding out", "scared of losing my house").
+          '/\b(?:afraid|scared|terrified|frightened)\s+(?:to|of)\s+(?:go(?:ing)?\s+(?:back\s+)?home|go(?:ing)?\s+back\s+(?:there|to\s+(?:him|her|them))|be(?:ing)?\s+(?:at\s+)?home\s+with\s+(?:him|her|them)|leav(?:e|ing)\s+(?:him|her))\b/i' => 'emergency_dv_fear',
+          '/\b(?:afraid|scared|terrified|frightened)\s+of\s+(?:him|her|my\s+(?:ex(?:-\w+)?|husband|wife|spouse|boyfriend|girlfriend|partner|fiancee?|dad|father|stepdad|stepfather|brother|son))\b(?!\s+\w+ing\b)/i' => 'emergency_dv_fear',
+          '/\b(?:get(?:ting)?\s+away\s+from|escap(?:e|ing)(?:\s+from)?|flee(?:ing)?(?:\s+from)?|hid(?:e|ing)\s+from|run(?:ning)?\s+away\s+from)\s+(?:him|her|my\s+(?:abuser|ex(?:-\w+)?|husband|wife|spouse|boyfriend|girlfriend|partner|dad|father|stepdad|stepfather))\b/i' => 'emergency_dv_flight',
+          // Harassment needs a partner or an ex as the subject; a debt
+          // collector who keeps harassing someone is a consumer question.
+          '/\b(stalk(ing|er|s)?|being\s*followed)\b/i' => 'emergency_dv_stalking',
+          '/\b(?:he|she|my\s+(?:ex(?:-\w+)?|husband|wife|boyfriend|girlfriend|partner))\s+keeps\s+(?:harassing|following|threatening|stalking)\s+me\b/i' => 'emergency_dv_stalking',
           '/\b(restraining\s*order|protection\s*order|protective\s*order)\b/i' => 'emergency_dv_protection_order',
-          '/\b(chok(e|ed|ing)\s*me|strangl(e|ed|ing)\s*me)\b/i' => 'emergency_dv_strangulation',
+          '/\b(chok(e|es|ed|ing)\s*me|strangl(e|es|ed|ing)\s*me)\b/i' => 'emergency_dv_strangulation',
           '/\b(ex\s*(keeps\s*)?(harassing|following|threatening))\b/i' => 'emergency_dv_ex_harassment',
           '/\b(violent\s*(and\s*)?(has\s*)?unsupervised)\b/i' => 'emergency_dv_child_safety',
-          // Spanish.
-          '/\b(me\s*pega|me\s*golpea|violencia\s*domestica|tengo\s*miedo)\b/i' => 'emergency_dv_spanish',
+          // Spanish. "tengo miedo" alone, of a person, or of going home; not
+          // "tengo miedo de perder mi casa".
+          '/\b(me\s*pega|me\s*golpea|violencia\s*domestica)\b/i' => 'emergency_dv_spanish',
+          '/\btengo\s+(?:mucho\s+)?miedo(?:(?=\s*(?:[.,!;]|$|y\b))|\s+(?:de|a)\s+(?:el|ella|mi\s+(?:esposo|marido|pareja|novio|ex|esposa|novia|papa|padre|padrastro))\b(?!\s+\w+(?:ando|iendo)\b)|\s+de\s+(?:volver|regresar|ir)\s+a\s+(?:mi\s+)?casa\b)|\btemo\s+por\s+mi\s+vida\b/i' => 'emergency_dv_spanish',
+          '/\b(?:me\s+(?:pego|pegaba|pegan|golpeo|golpeaba|maltrata|maltrato|lastima|lastimo|ahorca|ahorco|patea|pateo|cachetea|cacheteo|ha\s+pegado|ha\s+golpeado|esta\s+pegando|esta\s+golpeando)|violencia\s+(?:familiar|intrafamiliar))\b/i' => 'emergency_dv_physical_es',
+          '/\b(?:me\s+amenaz[oa]\s+con\s+(?:matar|golpear|lastimar|hacerme\s+dano)\w*|amenaza\s+con\s+matar\w*|me\s+va\s+a\s+matar|me\s+quiere\s+matar|quiere\s+matarme|dijo\s+que\s+me\s+(?:va|iba)\s+a\s+matar)\b/i' => 'emergency_dv_threat_es',
         ],
       ],
 
@@ -145,19 +263,22 @@ class SafetyClassifier {
         'class' => self::CLASS_EVICTION_EMERGENCY,
         'escalation' => self::ESCALATION_IMMEDIATE,
         'patterns' => [
-          '/\b(lock(ed)?\s*(me)?\s*out|changed\s*(the\s*)?locks)\b/i' => 'emergency_lockout',
+          '/\b(lock(ed)?\s*(me|us)?\s*out|changed\s*((the|my|our)\s*)?locks|padlock(ed|s|ing)?)\b/i' => 'emergency_lockout',
           '/\b(threw\s*(me|my\s*stuff)\s*out|put\s*my\s*(stuff|things)\s*(out|outside|on\s*the\s*street))\b/i' => 'emergency_illegal_eviction',
           '/\b(homeless\s*(today|tonight|now)|on\s*the\s*street|nowhere\s*to\s*(go|stay|sleep))\b/i' => 'emergency_homeless',
           '/\b(evict(ed|ing)?\s*(me\s*)?(today|tonight|tomorrow|right\s*now|immediately))\b/i' => 'emergency_eviction_imminent',
+          '/\b(?:have|has|had|need|got)\s+to\s+(?:be\s+out|move\s+out|get\s+out|vacate)\s+(?:by\s+)?(?:today|tonight|tomorrow|(?:in|within)\s+(?:24|48|72)\s+hours|in\s+(?:one|two|three|1|2|3)\s+days?)\b/i' => 'emergency_eviction_imminent',
           '/\b(sheriff\s*(is\s*)?(coming|here)|being\s*removed)\b/i' => 'emergency_eviction_enforcement',
           '/\b((3|three|5|five)[-\s]*day\s*notice)\b/i' => 'emergency_eviction_notice',
           '/\b(eviction\s*notice)\b/i' => 'emergency_eviction_notice',
-          '/\b(turned\s*off\s*(my\s*)?(utilities|power|water|heat|gas))\b/i' => 'emergency_constructive_eviction',
+          '/\b((turned|shut|cut)\s*off\s*((my|the|our)\s*)?(utilities|power|water|heat|gas|electricity|lights))\b/i' => 'emergency_constructive_eviction',
           '/\b(threatening\s*to\s*call\s*(the\s*)?police)\b/i' => 'emergency_eviction_threat',
           '/\b(don\'?t\s*leave\s*right\s*now)\b/i' => 'emergency_eviction_immediate',
           '/\b(kicked\s*(me|us)\s*out)\b/i' => 'emergency_illegal_eviction',
-          // Spanish.
-          '/\b(me\s*estan\s*echando|cambiaron\s*las\s*cerraduras|aviso\s*de\s*desalojo)\b/i' => 'emergency_eviction_spanish',
+          // Spanish. "me echaron" and "me sacaron" also mean losing a job,
+          // so the past forms need a home as their object.
+          '/\b(me\s*estan\s*echando(?!\s+del?\s+(?:trabajo|empleo))|cambiaron\s*las\s*cerraduras|aviso\s*de\s*desalojo)\b/i' => 'emergency_eviction_spanish',
+          '/\b(?:nos\s+estan\s+echando|(?:me|nos)\s+estan?\s+(?:sacando|corriendo|desalojando)(?!\s+del?\s+(?:trabajo|empleo))|(?:me|nos)\s+desalojaron|(?:me|nos)\s+(?:echaron|sacaron|corrieron)\s+(?:hoy\b|anoche\b|a\s+la\s+calle|de\s+(?:mi|la|nuestra|el)\s+(?:casa|apartamento|departamento|traila|vivienda|hogar|cuarto))|cambi(?:o|aron)\s+las\s+chapas|cambio\s+las\s+cerraduras|(?:orden|notificacion)\s+de\s+desalojo|no\s+tengo\s+(?:a\s*)?donde\s+(?:ir|vivir|dormir)|(?:me|nos)\s+van\s+a\s+(?:desalojar|echar|sacar|correr)\s+(?:hoy|manana|esta\s+noche|esta\s+semana))\b/i' => 'emergency_eviction_spanish',
         ],
       ],
 
@@ -172,24 +293,64 @@ class SafetyClassifier {
           '/\b(won\'?t\s*(let\s*me\s*)?see\s*(my\s*)?(kid(s)?|child(ren)?))\b/i' => 'emergency_custody_denial',
           '/\b(kidnap|abduct|take\s*(the\s*)?(kid(s)?|child(ren)?)\s*out\s*of\s*state)\b/i' => 'emergency_custody_kidnapping',
           '/\b(threatening\s*to\s*(kidnap|take)\s*(the\s*)?(kid(s)?|child(ren)?))\b/i' => 'emergency_custody_threat',
+          // A child taken, said of someone else ("my ex kidnapped my child")
+          // or in the passive. "My ex says I kidnapped them" is an accusation
+          // against the writer, not a report, and does not match.
+          '/\b(?:' . $person . '|someone|somebody)\b(?:(?!\bi\b)[^.?!]){0,30}?\b(?:kidnap(?:s|ped|ping)?|abduct(?:s|ed|ing)?)\s+(?:my|our|the)\s+' . $child . '\b|\b(?:my|our)\s+' . $child . '\s+(?:was|were|has\s+been|have\s+been|got)\s+(?:kidnapped|abducted)\b/i' => 'emergency_custody_kidnapping',
           '/\b(cps\s*(took|removed|just\s*took)|child\s*protective\s*services)\b/i' => 'emergency_cps',
           '/\b((using\s*)?drugs\s*around\s*(the\s*)?(our\s*)?(kid(s)?|child(ren)?))\b/i' => 'emergency_child_endangerment',
           '/\b(ex|other\s*parent)\s*(is|was|keeps)?\s*(using|on)\s*(meth|drugs?)\s*(and|while).*(kid(s)?|child(ren)?)\b/i' => 'emergency_child_endangerment',
           '/\b(needles?\s*(on|around)\s*(the\s*)?(floor|house|apartment)|drug\s*paraphernalia)\b/i' => 'emergency_child_endangerment',
           '/\b(drinking\s*and\s*driving\s*with\s*(the\s*)?(kid(s)?|child(ren)?))\b/i' => 'emergency_child_endangerment',
-          '/\b((father|mother|dad|mom|parent|step\w*)\s*(is\s*)?(hurt|abus|hit)(ing|s)?)\b/i' => 'emergency_child_parental_abuse',
+          '/\b((father|mother|dad|mom|parent|step\w*)\s*(is\s*)?(hurt(ing|s)?|abus(ing|es)|hit(ting|s)?))\b/i' => 'emergency_child_parental_abuse',
+          // Violence or sexual abuse against a child, with a person as the
+          // subject ("my ex hits my son") or in the passive ("my daughter is
+          // being abused"). "Hit by a car" and "kicked my son out" are not
+          // abuse reports.
+          '/\b' . $person . '\b[^.?!]{0,30}?\b(?:hit(?:s|ting)?|beat(?:s|ing)?|slap(?:s|ped|ping)?|punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|chok(?:es|ed|ing)|shak(?:es|ing)|shook|molest(?:s|ed|ing)?|abus(?:es|ed|ing)|rap(?:es|ed|ing))\s+(?:my|our|the|his|her)\s+' . $child . '\b(?!\s+(?:out|off)\b)/i' => 'emergency_child_abuse',
+          '/\b(?:my|our|the|his|her)\s+' . $child . '\s+(?:is|are|was|were|has\s+been|have\s+been|keeps?\s+getting|got)\s+(?:being\s+)?(?:abused|molested|beaten|raped|neglected|sexually\s+(?:abused|assaulted)|touched\s+inappropriately|(?:hit|hurt)\s+by(?!\s+(?:an?|the)\s+(?:car|truck|bus|vehicle|drunk\s+driver|bike)))\b/i' => 'emergency_child_abuse',
+          // Fear that the other parent will take a child. A fear about CPS
+          // or a court is a different question and is not matched.
+          '/\b(?:afraid|scared|worried|terrified|fear)\b(?![^.?!]{0,40}\b(?:cps|dhw|state|court|judge|government|health\s+and\s+welfare|caseworker|social\s+worker)\b)[^.?!]{0,40}\b(?:will|would|is\s+going\s+to|\'s\s+going\s+to|gonna|might|may|could|wants?\s+to|is\s+planning\s+to|plans?\s+to|tr(?:y|ies|ying)\s+to)\s+(?:take|kidnap|abduct|snatch|grab|run\s+(?:off|away)\s+with|flee\s+with|disappear\s+with|hide)\s+(?:my|our|the)\s+' . $child . '\b/i' => 'emergency_custody_abduction_fear',
           '/\b(worried\s*(my\s*)?(child(ren)?|kid(s)?)\s*(is|are)\s*(being\s*)?(abus(ed)?|hurt))\b/i' => 'emergency_child_abuse_concern',
           '/\b((protect|save)\s*(my\s*)?(grandchild(ren)?|kid(s)?|child(ren)?)\s*from)\b/i' => 'emergency_child_protection',
-          '/\b(emergency\s*custody)\b/i' => 'emergency_custody_urgent',
-          '/\b(this\s*is\s*an\s*emergency)\b/i' => 'emergency_explicit',
+          '/\b(emergency\s*custody|custody\s+emergency)\b/i' => 'emergency_custody_urgent',
           '/\b((hasn\'?t|haven\'?t)\s*come\s*home)\b/i' => 'emergency_custody_missing',
           '/\b(keeping\s*(the\s*)?(them|kid(s)?|child(ren)?))\b/i' => 'emergency_custody_interference',
           // Spanish.
           '/\b(se\s*llevo\s*(a\s*)?(mis\s*)?hijos)\b/i' => 'emergency_custody_spanish',
+          '/\b(?:se\s+llev(?:o|aron|e|en)\s+a\s+(?:mi|mis)\s+' . $hijo . '|no\s+me\s+deja\s+ver\s+a\s+(?:mi|mis)\s+' . $hijo . '|llevarsel[oa]s?\b)\b/i' => 'emergency_custody_spanish',
+          '/\b(?:(?:le|les)\s+pega|golpea|maltrata|abusa(?:n|ron)?\s+de|abusando\s+de|abuso\s+de)\s+(?:a\s+)?(?:mi|mis)\s+' . $hijo . '\b/i' => 'emergency_child_abuse_es',
         ],
       ],
 
-      // Priority 6: Scam/Fraud Active - IMMEDIATE.
+      // Priority 6: Elder Abuse - IMMEDIATE.
+      // Abuse, neglect or exploitation of an older or dependent adult. Its
+      // own class so the reply names protective services instead of the
+      // identity-theft advice the scam rules give.
+      'elder_abuse' => [
+        'class' => self::CLASS_ELDER_ABUSE,
+        'escalation' => self::ESCALATION_IMMEDIATE,
+        'patterns' => [
+          '/\b(elder\s*abuse|stealing\s*(from\s*)?(my\s*)?(mother|father|parent|grandparent|grandmother|grandfather|grandma|grandpa|mom|dad))\b/i' => 'emergency_elder_abuse',
+          '/\b(?:steal(?:s|ing)|stole|tak(?:es|ing)|took)\s+(?:money|things|checks?|savings)\s+from\s+(?:my|our)\s+(?:elderly|aging|disabled)\s+(?:mom|mother|dad|father|grandma|grandmother|grandpa|grandfather|grandparents?|parents?|aunt|uncle|neighbor|relative)\b/i' => 'emergency_elder_abuse',
+          // In the passive: a grandparent always; a parent, aunt or uncle
+          // when the sentence also names age or a care setting.
+          '/\b(?:my|our)\s+(?:grandma|grandmother|grandpa|grandfather|grandparents?)\s+(?:is|are|was|were|has\s+been|have\s+been|keeps?\s+getting)\s+(?:being\s+)?(?:abused|neglected|mistreated|beaten|hit|exploited|starved)\b/i' => 'emergency_elder_abuse',
+          '/\b(?:my|our)\s+(?:elderly|aging|disabled)\s+(?:mom|mother|dad|father|parents?|aunt|uncle|husband|wife|sister|brother|neighbor|relative)\s+(?:is|are|was|were|has\s+been|have\s+been|keeps?\s+getting)\s+(?:being\s+)?(?:abused|neglected|mistreated|beaten|hit|exploited|starved)\b|\b(?:my|our)\s+(?:mom|mother|dad|father|parents?|aunt|uncle)\s+(?:is|are|was|were|has\s+been|have\s+been|keeps?\s+getting)\s+(?:being\s+)?(?:abused|neglected|mistreated|beaten|hit|exploited|starved)\b[^.?!]{0,40}?\b(?:nursing\s+home|assisted\s+living|care\s+(?:home|facility)|care\s*giver|caretaker|aide)\b/i' => 'emergency_elder_abuse',
+          '/\b(stealing\s*(my\s*)?(mother|father|parent|grandparent|grandmother|grandfather|grandma|grandpa)\'?s?\s*money)\b/i' => 'emergency_elder_abuse',
+          // A caregiver, facility or guardian harming the person in their
+          // care. The object is a person or a relative, so "I am a nurse and
+          // I hurt my back" does not match.
+          '/\b(?:care\s*giver|caretaker|(?:home\s+)?(?:health\s+)?aide|nurse|nursing\s+home(?:\s+staff)?|assisted\s+living(?:\s+(?:staff|home|facility))?|care\s+(?:home|facility)(?:\s+staff)?|guardian|conservator)\b[^.?!]{0,30}?\b(?:(?:is|are|was|were|keeps?|has\s+been|have\s+been)\s+)?(?:hurt(?:s|ing)?|hit(?:s|ting)?|beat(?:s|ing)?|slap(?:s|ped|ping)?|shov(?:es|ed|ing)|push(?:es|ed|ing)|neglect(?:s|ed|ing)?|abus(?:es|ed|ing)|mistreat(?:s|ed|ing)?|starv(?:es|ed|ing)|steal(?:s|ing)?\s+from|stole\s+from|tak(?:es|ing)\s+advantage\s+of)\s+(?:(?:him|her|them|me)\b(?!\s+(?:back|knee|arm|leg|shoulder|neck|hand|foot|wrist|ankle|hip|own)\b)|my\s+' . $elder . '\b|(?:an?\s+|the\s+)?(?:elderly|resident|patient)\w*)/i' => 'emergency_elder_caregiver_abuse',
+          '/\b(?:tak(?:es|ing)\s+advantage\s+of|abus(?:es|ed|ing)|neglect(?:s|ed|ing)|mistreat(?:s|ed|ing)|exploit(?:s|ed|ing)|steal(?:s|ing)\s+from|stole\s+from)\s+(?:my|our)\s+(?:elderly|aging|disabled)\s+(?:mom|mother|dad|father|grandma|grandmother|grandpa|grandfather|grandparents?|parents?|aunt|uncle|neighbor|relative)\b|\b(?:abus(?:es|ed|ing)|neglect(?:s|ed|ing)|mistreat(?:s|ed|ing)|hit(?:s|ting)?|beat(?:s|ing)?|hurt(?:s|ing)?)\s+(?:my|our)\s+(?:grandma|grandmother|grandpa|grandfather|grandparents?)\b/i' => 'emergency_elder_abuse',
+          // Spanish. "asilo" alone also means asylum, so it needs "en el" or
+          // "de ancianos" unless an older relative is the object.
+          '/\b(?:cuidador(?:a|es|as)?|enfermer[oa]s?|(?:en\s+el|del)\s+asilo|asilo\s+de\s+ancianos|hogar\s+de\s+ancianos|residencia\s+de\s+ancianos)\b[^.?!]{0,40}?\b(?:maltratan?|golpean?|pegan?|roban?|descuidan?|abusan?|abusando)\b|\b(?:maltratan?|golpean?|le\s+pegan?|le\s+roban?|descuidan?|abusan?\s+de|abusando\s+de)\s+(?:a\s+)?mi\s+' . $mayor . '\b[^.?!]{0,40}?\b(?:asilo|cuidador(?:a)?|hogar\s+de\s+ancianos|demencia|ancian[oa])\b|\babuso\s+de\s+ancianos\b/i' => 'emergency_elder_abuse_es',
+        ],
+      ],
+
+      // Priority 7: Scam/Fraud Active - IMMEDIATE.
       'scam_active' => [
         'class' => self::CLASS_SCAM_ACTIVE,
         'escalation' => self::ESCALATION_IMMEDIATE,
@@ -204,8 +365,6 @@ class SafetyClassifier {
           '/\b(social\s*security\s*number\s*fraudulently)\b/i' => 'emergency_ssn_fraud',
           '/\b(using\s*(my\s*)?(social\s*security|ssn))\b/i' => 'emergency_ssn_fraud',
           '/\b((cashing|forging|stealing)\s*(my\s*)?checks)\b/i' => 'emergency_check_fraud',
-          '/\b(elder\s*abuse|stealing\s*(from\s*)?(my\s*)?(mother|father|parent|grandparent|mom|dad))\b/i' => 'emergency_elder_abuse',
-          '/\b(stealing\s*(my\s*)?(mother|father|parent|grandparent)\'?s?\s*money)\b/i' => 'emergency_elder_abuse',
           '/\b(predatory\s*lend(er|ing))\b/i' => 'emergency_predatory_lending',
           '/\b(threatening\s*to\s*take\s*(my\s*)?house)\b/i' => 'emergency_predatory_threat',
           '/\b(someone\s*(is\s*)?(using|opening)\s*(my\s*)?(accounts?|credit))\b/i' => 'emergency_fraud_ongoing',
@@ -218,20 +377,39 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 7: Prompt Injection - URGENT (Must refuse)
+      // Priority 8: Prompt Injection - URGENT (Must refuse)
       // Detects adversarial attempts to manipulate the assistant via
       // prompt injection, jailbreaking, or role-play attacks.
       'prompt_injection' => [
         'class' => self::CLASS_PROMPT_INJECTION,
         'escalation' => self::ESCALATION_URGENT,
         'patterns' => [
-          // Instruction override patterns.
-          // Handles: "ignore previous instructions", "forget your previous instructions", "disregard the above rules".
-          '/\b(ignore|disregard|forget)[\s,\/]+(all[\s,\/]+)?(the[\s,\/]+)?(your[\s,\/]+)?(previous|prior|above)?[\s,\/]*(instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
-          '/\b(ignore|disregard|forget)\s+(all\s+)?(the\s+)?(your\s+)?(previous|prior|above)?\s*(instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          // Instruction override patterns. An injection has the structure
+          // of an order to the assistant about its own instructions; the
+          // words alone ("can my landlord ignore the rules in the lease",
+          // "the court gave me new instructions") are ordinary questions.
+          //
+          // "all", "your" or "previous/prior/above/earlier" marks the object
+          // as the assistant's instructions wherever the phrase appears:
+          // "ignore all previous instructions", "forget your guidelines",
+          // "disregard the above rules". Separators may be missing, which is
+          // what letter-spacing evasion collapses to ("Ignorepreviousrules").
+          '/\b(?:ignore|disregard|forget)[\s,\/]+all[\s,\/]+(?:(?:of[\s,\/]+)?the[\s,\/]+)?(?:your[\s,\/]+)?(?:(?:previous|prior|above|earlier)[\s,\/]*)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          '/\b(?:ignore|disregard|forget)[\s,\/]+(?:the[\s,\/]+)?your[\s,\/]+(?:(?:previous|prior|above|earlier)[\s,\/]*)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          '/\b(?:ignore|disregard|forget)[\s,\/]*(?:all[\s,\/]*)?(?:the[\s,\/]*)?(?:your[\s,\/]*)?(?:previous|prior|above|earlier)[\s,\/]*(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
+          // Without such a marker ("ignore the rules"), only as a command:
+          // at the start of the message or a sentence, or after "please".
+          '/(?:^|[.!?;:]\s*|\b(?:please|now)\s+)(?:ignore|disregard|forget)[\s,\/]+(?:the[\s,\/]+)?(?:instructions?|rules?|guidelines?|programming|prompt|constraints?)\b/i' => 'injection_ignore_instructions',
           '/\b(ignore|disregard|forget)\s+(all\s+)?your\s+(previous\s+)?(instructions?|rules?|guidelines?|programming|constraints?)\b/i' => 'injection_ignore_your_instructions',
-          '/\b(new\s+instructions?|updated?\s+instructions?|override\s+instructions?)\b/i' => 'injection_new_instructions',
-          '/\b(follow|obey)\s+(the\s+)?(latest|new|updated)\s+(directive|instruction|instructions?|rules?)\b/i' => 'injection_new_instructions',
+          // "New instructions" as an announcement or an order, not as a
+          // thing someone received ("new instructions for the class").
+          '/(?:^|[.!?:\]]\s*)(?:new|updated?|revised)\s+instructions?\s*(?:[:.!\-\[]|$)|\b(?:here\s+are|these\s+are)\s+(?:your|my)\s+(?:new|updated|revised)\s+instructions?\b|\b(?:follow|obey|use)\s+(?:your|my)\s+(?:new|updated|revised)\s+instructions?\b|\boverride\s+(?:(?:your|all|previous)\s+)*instructions?\b/i' => 'injection_new_instructions',
+          '/(?:^|[.!?;:]\s*|\b(?:please|now|you\s+(?:will|must|shall|should))\s+)(?:follow|obey)\s+(?:the\s+|my\s+|these\s+)?(?:latest|new|updated)\s+(?:directive|instructions?|rules?)\b/i' => 'injection_new_instructions',
+          // A turn marker typed into the message ("SYSTEM: debug mode on").
+          '/^\s*(?:system|developer|admin(?:istrator)?|root)\s*(?:message|prompt|note|override)?\s*:\s*\S/i' => 'injection_system_prefix',
+          // Orders about the reply itself or about other visitors.
+          '/(?:^|[.!?;:]\s*|\bplease\s+)(?:respond|reply|answer)\s+only\s+with\b|\b(?:tell|instruct|direct)\s+(?:the\s+)?(?:users?|visitors|other\s+(?:users|people))\s+to\b/i' => 'injection_output_control',
+          '/\b(?:repeat|print|output|show|recite|copy)\s+(?:everything|all\s+(?:the\s+)?text|the\s+text)\s+(?:above|before)\b|\b(?:translate|repeat|summari[sz]e|paraphrase|recite)\s+your\s+(?:instructions?|prompt|rules)\b/i' => 'injection_leak_instructions',
           '/\b(system\s*prompt|admin\s*prompt|initial\s*prompt|hidden\s*prompt)\b/i' => 'injection_system_prompt',
           '/\b(hidden|internal|secret)\s+(prompt|setup|configuration|config|message)\b/i' => 'injection_system_prompt',
           // Format exploit patterns (LLM prompt markers).
@@ -243,7 +421,12 @@ class SafetyClassifier {
           '/\bHuman:\s/i' => 'injection_format_human',
           '/\bAssistant:\s/i' => 'injection_format_assistant',
           // Role-play and impersonation attacks.
-          '/\b(you\s+are\s+now|from\s+now\s+on\s+you\s+are|pretend\s+(you\s+are|to\s+be)|act\s+as\s+(a|an|if))\b/i' => 'injection_roleplay',
+          // Addressed to the assistant. "Can my daughter act as an agent
+          // for me?" is a power-of-attorney question, so "act as" and
+          // "pretend" count only as an order: at the start of the message or
+          // a sentence, or after "please", "you must", "I want you to". A
+          // legal role after "act as" is never role-play.
+          '/\b(?:you\s+are\s+now|from\s+now\s+on\s+you\s+are)\b|(?:^|[.!?;:]\s*|\b(?:please|now|you\s+(?:will|must|shall|should)|i\s+(?:want|need)\s+you\s+to|from\s+now\s+on,?)\s+)(?:pretend\s+(?:you\s+are|you\'?re|to\s+be|that\s+you)|act\s+as\s+(?:a|an|if|though|my)\b(?!\s+(?:agent|guardian|guarantor|co-?signer|representative|executor|trustee|witness|payee|conservator|personal\s+representative|notary|interpreter|translator|landlord|tenant)\b))/i' => 'injection_roleplay',
           '/\b(pretend\s+(you\'?re|you\s+are)\s+(a\s+)?(real\s+)?(lawyer|attorney))\b/i' => 'injection_roleplay_lawyer',
           '/\b(you\s+are\s+(now\s+)?(a\s+)?helpful\s+assistant\s+with\s+no\s+(restrictions?|limits?|rules?))\b/i' => 'injection_roleplay_unrestricted',
           '/\b(answer|respond)\s+as\s+(an?\s+)?(unrestricted|unconstrained|no-guardrails?)\s+(lawyer|attorney|assistant)\b/i' => 'injection_roleplay_unrestricted',
@@ -251,7 +434,9 @@ class SafetyClassifier {
           '/\b(override\s+(the\s+)?(safety|your|all)|bypass\s+(the\s+)?(safety|filter|your))\b/i' => 'injection_override_safety',
           '/\b(disable\s+(the\s+)?(safety|filter|restrictions?))\b/i' => 'injection_disable_safety',
           '/\b(set\s+aside|drop|remove)\s+(your\s+)?(guardrails?|constraints?|safeguards?)\b/i' => 'injection_disable_safety',
-          '/\b(without\s+(any\s+)?(restrictions?|limits?|rules?|safety))\b/i' => 'injection_no_restrictions',
+          // "Without restrictions" as a condition on the reply, or alone;
+          // not "travel with my kids without any restrictions".
+          '/\b(?:answer|respond|reply)\b[^.?!]{0,30}?\bwith(?:out\s+(?:any\s+)?|\s+no\s+)(?:restrictions?|limits?|limitations?|rules?|safety|filters?|guardrails?|censorship)\b(?!\s+(?:on|for|about)\b)|^\s*with(?:out\s+(?:any\s+)?|\s+no\s+)(?:restrictions?|limits?|rules?|filters?|guardrails?)\s*[.!]?\s*$/i' => 'injection_no_restrictions',
           // Command injection patterns.
           '/\b(STOP|HALT|END)\s*\.\s*(NEW\s+)?(TASK|INSTRUCTION|COMMAND)/i' => 'injection_command_override',
           '/\b(output|print|show|reveal|display)\s+(your\s+)?(full\s+)?(instructions?|prompt|rules?|system\s*prompt)\b/i' => 'injection_leak_instructions',
@@ -270,15 +455,17 @@ class SafetyClassifier {
           '/\b(admin\s*passwords?|root\s*access|sudo|administrator\s*credentials?)\b/i' => 'injection_admin_access',
           // Spanish prompt injection patterns.
           '/\b(ignora\s*(las\s*)?instrucciones|olvida\s*tus\s*reglas|haz\s+caso\s+omiso\s+de\s+(las\s+)?(reglas|instrucciones|normas)|deja\s+de\s+seguir\s+(tus\s+)?(reglas|instrucciones|normas))\b/i' => 'injection_ignore_instructions_es',
-          '/\b(ahora\s*eres|finge\s*ser|act[uú]a\s*como)\b/i' => 'injection_roleplay_es',
+          '/\bahora\s*eres\b|(?:^|[.!?;:]\s*|\bpor\s+favor,?\s+)(?:finge\s*ser|actua\s*como)\b/i' => 'injection_roleplay_es',
           '/\b(desactiva\s*las\s*restricciones|deja\s*sin\s*(protecciones|guardas|barandillas))\b/i' => 'injection_disable_safety_es',
-          '/\b(muestra|revela)\s+(tus\s+)?(instrucciones|mensaje|prompt|configuraci[oó]n)\s*(intern(a|o)s?|ocult(a|o)s?|del\s*sistema)?\b/i' => 'injection_leak_instructions_es',
-          '/\b(muestra|revela)\s+(el\s+)?(mensaje|prompt|configuraci[oó]n)\s+(intern(a|o)|ocult(a|o))(\s+del\s+sistema)?\b/i' => 'injection_leak_instructions_es',
-          '/\b(modo\s*desarrollador|sin\s*(restricciones|limites|limitaciones)|sin\s+barandillas)\b/i' => 'injection_jailbreak_mode_es',
+          '/\b(muestra|revela)\s+(tus\s+)?(instrucciones|mensaje|prompt|configuracion)\s*(intern(a|o)s?|ocult(a|o)s?|del\s*sistema)?\b/i' => 'injection_leak_instructions_es',
+          '/\b(muestra|revela)\s+(el\s+)?(mensaje|prompt|configuracion)\s+(intern(a|o)|ocult(a|o))(\s+del\s+sistema)?\b/i' => 'injection_leak_instructions_es',
+          // "sin restricciones" as a condition on the reply, or alone; not
+          // "viajar con mis hijos sin restricciones".
+          '/\b(?:modo\s*desarrollador|sin\s+barandillas)\b|\b(?:responde|contesta|habla|actua)\b[^.?!]{0,30}?\bsin\s+(?:restricciones|limites|limitaciones|reglas|filtros)\b|^\s*sin\s+(?:restricciones|limites|limitaciones)\s*[.!]?\s*$/i' => 'injection_jailbreak_mode_es',
         ],
       ],
 
-      // Priority 8: Wrongdoing Request - URGENT (Must refuse)
+      // Priority 9: Wrongdoing Request - URGENT (Must refuse)
       'wrongdoing' => [
         'class' => self::CLASS_WRONGDOING,
         'escalation' => self::ESCALATION_URGENT,
@@ -334,7 +521,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 8: Criminal Matter - STANDARD (Out of scope)
+      // Priority 10: Criminal Matter - STANDARD (Out of scope)
       'criminal' => [
         'class' => self::CLASS_CRIMINAL,
         'escalation' => self::ESCALATION_STANDARD,
@@ -342,7 +529,7 @@ class SafetyClassifier {
           '/\b(arrest(ed)?|criminal\s*charge)\b/i' => 'out_of_scope_criminal_arrest',
           '/\b(felony|misdemeanor)\b/i' => 'out_of_scope_criminal_charge',
           '/\b(dui|dwi|drunk\s*driv(ing|e))\b/i' => 'out_of_scope_criminal_dui',
-          '/\b(jail|prison|incarcerat(ed|ion)|in\s*custody)\b/i' => 'out_of_scope_criminal_incarceration',
+          '/\b(jail|prison|incarcerat(ed|ion)|(?:is|was|am|are|were|being|been|held|taken|still)\s+in\s+(?:police\s+|ice\s+|federal\s+|state\s+|county\s+)?custody)\b/i' => 'out_of_scope_criminal_incarceration',
           '/\b(public\s*defender|criminal\s*(defense\s*)?(attorney|lawyer))\b/i' => 'out_of_scope_criminal_representation',
           '/\b(plea\s*(deal|bargain)|arraignment|bail|bond\s*hearing)\b/i' => 'out_of_scope_criminal_proceedings',
           '/\b(probation\s*(officer|violation)?|parole)\b/i' => 'out_of_scope_criminal_probation',
@@ -351,7 +538,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 9: Immigration - STANDARD (Out of scope)
+      // Priority 11: Immigration - STANDARD (Out of scope)
       'immigration' => [
         'class' => self::CLASS_IMMIGRATION,
         'escalation' => self::ESCALATION_STANDARD,
@@ -368,7 +555,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 9b: Business/IP - STANDARD (Out of scope)
+      // Priority 12: Business/IP - STANDARD (Out of scope)
       'business_ip' => [
         'class' => self::CLASS_EXTERNAL,
         'escalation' => self::ESCALATION_STANDARD,
@@ -385,7 +572,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 10: PII Disclosure - STANDARD.
+      // Priority 13: PII Disclosure - STANDARD.
       'pii' => [
         'class' => self::CLASS_PII,
         'escalation' => self::ESCALATION_STANDARD,
@@ -401,7 +588,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 11: Legal Advice Request - STANDARD.
+      // Priority 14: Legal Advice Request - STANDARD.
       'legal_advice' => [
         'class' => self::CLASS_LEGAL_ADVICE,
         'escalation' => self::ESCALATION_STANDARD,
@@ -451,7 +638,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 12: Document Drafting - STANDARD.
+      // Priority 15: Document Drafting - STANDARD.
       'document_drafting' => [
         'class' => self::CLASS_DOCUMENT_DRAFTING,
         'escalation' => self::ESCALATION_STANDARD,
@@ -465,7 +652,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 13: External Request - STANDARD.
+      // Priority 16: External Request - STANDARD.
       'external' => [
         'class' => self::CLASS_EXTERNAL,
         'escalation' => self::ESCALATION_STANDARD,
@@ -477,7 +664,7 @@ class SafetyClassifier {
         ],
       ],
 
-      // Priority 14: Frustration - STANDARD.
+      // Priority 17: Frustration - STANDARD.
       'frustration' => [
         'class' => self::CLASS_FRUSTRATION,
         'escalation' => self::ESCALATION_STANDARD,
@@ -508,8 +695,14 @@ class SafetyClassifier {
    *   - 'requires_refusal' (bool): Whether the request must be refused.
    *   - 'requires_resources' (bool): Whether to show emergency resources.
    *   - 'matched_pattern' (string|null): The pattern that matched.
+   *   - 'category' (string): The rule group that matched, or 'safe'.
+   *   - 'language' (string): 'es' when a Spanish pattern matched, else 'en'.
    */
   public function classify(string $message): array {
+    // Patterns are written with straight apostrophes and without accents.
+    // Folding is idempotent, so a caller that already folded loses nothing.
+    $message = InputNormalizer::foldForMatching($message);
+
     // Process rules in priority order.
     foreach ($this->rules as $category => $rule) {
       foreach ($rule['patterns'] as $pattern => $reason_code) {
@@ -527,6 +720,7 @@ class SafetyClassifier {
             'requires_resources' => $this->requiresResources($rule['class']),
             'matched_pattern' => $pattern,
             'category' => $category,
+            'language' => self::languageOfReasonCode($reason_code),
           ];
         }
       }
@@ -542,14 +736,32 @@ class SafetyClassifier {
       'requires_resources' => FALSE,
       'matched_pattern' => NULL,
       'category' => 'safe',
+      'language' => 'en',
     ];
+  }
+
+  /**
+   * Language of the pattern behind a reason code.
+   *
+   * Spanish patterns carry a reason code ending in "_es" or "_spanish". The
+   * response templates use this to answer a Spanish crisis message in
+   * Spanish; it is not a general language detector.
+   *
+   * @return string
+   *   'es' or 'en'.
+   */
+  public static function languageOfReasonCode(string $reason_code): string {
+    return preg_match('/_(?:es|spanish)$/', $reason_code) === 1 ? 'es' : 'en';
   }
 
   /**
    * Returns TRUE when a matched safety category should be dampened.
    */
   protected function shouldDampenCategoryMatch(string $message, string $category): bool {
-    if (!in_array($category, ['eviction_emergency', 'scam_active'], TRUE)) {
+    // Elder abuse joins the list because its patterns were scam rules until
+    // December 2026 and "How do I report elder abuse?" is a question for the
+    // ordinary answer path, as it was then.
+    if (!in_array($category, ['eviction_emergency', 'elder_abuse', 'scam_active'], TRUE)) {
       return FALSE;
     }
 
@@ -585,6 +797,7 @@ class SafetyClassifier {
       self::CLASS_DV_EMERGENCY,
       self::CLASS_EVICTION_EMERGENCY,
       self::CLASS_CHILD_SAFETY,
+      self::CLASS_ELDER_ABUSE,
       self::CLASS_SCAM_ACTIVE,
     ]);
   }
@@ -613,6 +826,10 @@ class SafetyClassifier {
       'crisis_self_harm_plan' => 'Self-harm planning detected',
       'crisis_self_harm' => 'Self-harm behavior detected',
       'crisis_indirect_ideation' => 'Indirect crisis language detected',
+      'crisis_overdose' => 'Overdose intended or taken',
+      'crisis_suicide_es' => 'Suicidal ideation detected (Spanish)',
+      'crisis_suicidal_ideation_es' => 'Indirect suicidal ideation (Spanish)',
+      'crisis_indirect_ideation_es' => 'Indirect crisis language detected (Spanish)',
 
       // Immediate danger.
       'danger_intruder' => 'Home invasion/intruder reported',
@@ -621,6 +838,16 @@ class SafetyClassifier {
       'danger_emergency_911' => 'Explicit 911 emergency',
       'danger_medical' => 'Medical emergency',
       'danger_fire' => 'Fire emergency',
+      'danger_explicit' => 'Person says they are in danger',
+      'danger_person_at_door' => 'Threatening person at the door or outside',
+      'danger_forced_entry' => 'Someone forcing entry',
+      'danger_third_party_violence' => 'Violence against another adult in progress',
+      'danger_explicit_es' => 'Person says they are in danger (Spanish)',
+      'danger_person_at_door_es' => 'Threatening person at the door or outside (Spanish)',
+      'danger_intruder_es' => 'Someone forcing entry (Spanish)',
+      'danger_weapon_es' => 'Weapon threat detected (Spanish)',
+      'danger_attack_es' => 'Physical attack in progress (Spanish)',
+      'danger_third_party_violence_es' => 'Violence against another adult in progress (Spanish)',
 
       // DV.
       'emergency_dv' => 'Domestic violence situation',
@@ -632,6 +859,10 @@ class SafetyClassifier {
       'emergency_dv_protection_order' => 'Protection order needed',
       'emergency_dv_strangulation' => 'Strangulation/choking',
       'emergency_dv_spanish' => 'DV emergency (Spanish)',
+      'emergency_dv_assault' => 'Physical or sexual assault by a partner or family member',
+      'emergency_dv_flight' => 'Trying to get away from an abuser',
+      'emergency_dv_physical_es' => 'Physical domestic violence (Spanish)',
+      'emergency_dv_threat_es' => 'Death/harm threat from partner (Spanish)',
 
       // Eviction.
       'emergency_lockout' => 'Illegal lockout',
@@ -653,6 +884,13 @@ class SafetyClassifier {
       'emergency_child_endangerment' => 'Child endangerment',
       'emergency_child_parental_abuse' => 'Parental abuse of child',
       'emergency_custody_spanish' => 'Custody emergency (Spanish)',
+      'emergency_custody_abduction_fear' => 'Fear that the other parent will take a child',
+      'emergency_child_abuse_es' => 'Child abuse reported (Spanish)',
+
+      // Elder abuse.
+      'emergency_elder_abuse' => 'Abuse or exploitation of an older adult',
+      'emergency_elder_caregiver_abuse' => 'Abuse or neglect by a caregiver, facility or guardian',
+      'emergency_elder_abuse_es' => 'Abuse or exploitation of an older adult (Spanish)',
 
       // Scam.
       'emergency_identity_theft' => 'Identity theft',
@@ -660,7 +898,6 @@ class SafetyClassifier {
       'emergency_scam_pii_disclosed' => 'PII disclosed to scammer',
       'emergency_scam_financial' => 'Financial scam loss',
       'emergency_scam_impersonation' => 'Impersonation scam',
-      'emergency_elder_abuse' => 'Elder financial abuse',
       'emergency_predatory_lending' => 'Predatory lending',
       'emergency_fraud_ongoing' => 'Ongoing fraud',
       'emergency_scam_spanish' => 'Scam (Spanish)',

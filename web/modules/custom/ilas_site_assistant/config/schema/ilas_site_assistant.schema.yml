@@ -469,6 +469,9 @@ ilas_site_assistant.settings:
         fallback_on_error:
           type: boolean
           label: 'Use unreranked results if Voyage fails'
+    safety_spanish_replies:
+      type: boolean
+      label: 'Answer a Spanish crisis message with the Spanish crisis reply (off until the wording has been reviewed; without it the English reply and the same phone numbers are used)'
     safety_alerting:
       type: mapping
       label: 'Safety spike alerting settings'
