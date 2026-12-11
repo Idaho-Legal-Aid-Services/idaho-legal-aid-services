@@ -7,6 +7,7 @@ dependencies:
     - field.storage.node.field_body
     - search_api.server.pantheon_search
   module:
+    - ilas_seo
     - media
     - node
     - search_api_exclude
@@ -120,6 +121,7 @@ processor_settings:
       h2: 3.0
       h3: 2.0
       strong: 2.0
+  ilas_media_search_opt_out: {  }
   language_with_fallback: {  }
   node_exclude: {  }
   rendered_item: {  }

@@ -161,6 +161,8 @@ retrieval:
 # types qualify; pages of any other type must be listed by UUID. Translation
 # copies, detached paragraphs and job postings never qualify.
 retrieval_eligibility:
+  # Set to false to switch the query-time guard off without a release.
+  enforce: true
   host_bundles:
     - resource
     - legal_content

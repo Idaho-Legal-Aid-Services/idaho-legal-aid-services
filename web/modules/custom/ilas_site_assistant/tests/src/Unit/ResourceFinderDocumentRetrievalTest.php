@@ -226,6 +226,142 @@ final class ResourceFinderDocumentRetrievalTest extends TestCase {
     $this->assertSame('Legacy Bankruptcy Form', $results[0]['title']);
   }
 
+  /**
+   * A document ticked "keep out of search" is never offered by the assistant.
+   */
+  public function testDocumentKeptOutOfSearchIsNotOffered(): void {
+    $finder = new DocumentRetrievalTestFinder();
+
+    $this->assertNull($finder->candidateFor($this->buildDocumentMedia('ticked')));
+  }
+
+  /**
+   * Unticked documents, and sites without the checkbox, are still offered.
+   */
+  public function testDocumentNotKeptOutOfSearchIsOffered(): void {
+    $finder = new DocumentRetrievalTestFinder();
+
+    foreach (['unticked', 'never set', 'no such field'] as $state) {
+      $candidate = $finder->candidateFor($this->buildDocumentMedia($state));
+
+      $this->assertIsArray($candidate, $state);
+      $this->assertSame(517, $candidate['id'], $state);
+      $this->assertSame('Tenant Rights Guide', $candidate['title'], $state);
+      $this->assertSame('/sites/default/files/tenant-rights-guide.pdf', $candidate['url'], $state);
+      $this->assertTrue($candidate['has_file'], $state);
+    }
+  }
+
+  /**
+   * Builds a stand-in document media item with a file.
+   *
+   * @param string $state
+   *   The checkbox: 'ticked', 'unticked', 'never set' (the field exists but
+   *   holds no value) or 'no such field' (a site without the checkbox).
+   */
+  private function buildDocumentMedia(string $state): object {
+    $fields = [
+      'field_media_document' => new class() {
+
+        /**
+         * The referenced file.
+         */
+        public object $entity;
+
+        public function __construct() {
+          $this->entity = new class {
+
+            /**
+             * Returns the file's stream URI.
+             */
+            public function getFileUri(): string {
+              return 'public://2026-12/tenant-rights-guide.pdf';
+            }
+
+          };
+        }
+
+        /**
+         * A file is attached.
+         */
+        public function isEmpty(): bool {
+          return FALSE;
+        }
+
+      },
+    ];
+    if ($state !== 'no such field') {
+      $fields[ResourceFinder::EXCLUDE_FROM_SEARCH_FIELD] = new class($state) {
+
+        /**
+         * The stored boolean, as a field item list exposes it.
+         */
+        public ?bool $value;
+
+        public function __construct(private readonly string $state) {
+          $this->value = match ($state) {
+            'ticked' => TRUE,
+            'unticked' => FALSE,
+            default => NULL,
+          };
+        }
+
+        /**
+         * Whether the checkbox was never saved.
+         */
+        public function isEmpty(): bool {
+          return $this->state === 'never set';
+        }
+
+      };
+    }
+
+    return new class($fields) {
+
+      /**
+       * @param array<string, object> $fields
+       *   Field item lists keyed by field name.
+       */
+      public function __construct(private readonly array $fields) {}
+
+      /**
+       * Whether the media item has the field.
+       */
+      public function hasField(string $name): bool {
+        return isset($this->fields[$name]);
+      }
+
+      /**
+       * Returns a field item list.
+       */
+      public function get(string $name): object {
+        return $this->fields[$name];
+      }
+
+      /**
+       * Returns the media id.
+       */
+      public function id(): int {
+        return 517;
+      }
+
+      /**
+       * Returns the media label.
+       */
+      public function label(): string {
+        return 'Tenant Rights Guide';
+      }
+
+      /**
+       * Returns the last changed time.
+       */
+      public function getChangedTime(): int {
+        return 1765000000;
+      }
+
+    };
+  }
+
 }
 
 /**
@@ -328,6 +464,23 @@ final class DocumentRetrievalTestFinder extends ResourceFinder {
    */
   protected function loadPublishedDocumentCandidates(string $document_type): array {
     return $this->documents[$document_type] ?? [];
+  }
+
+  /**
+   * Builds the candidate for one document media item.
+   *
+   * @return array<string, mixed>|null
+   *   The candidate, or NULL when the document is not offered.
+   */
+  public function candidateFor(object $media, string $document_type = 'guide'): ?array {
+    return $this->buildDocumentCandidate($media, $document_type);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function generateDocumentFileUrl(string $uri): string {
+    return $uri === '' ? '' : '/sites/default/files/' . basename($uri);
   }
 
   /**

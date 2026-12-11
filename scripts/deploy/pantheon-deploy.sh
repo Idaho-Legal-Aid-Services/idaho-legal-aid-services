@@ -288,15 +288,23 @@ pending_update_count() {
     return 0
   fi
 
+  # One table row per pending update, of either kind: the Type column reads
+  # "hook_update_n" or "post-update". Counting only rows with a numeric update
+  # id reported "none pending" for an environment with three post-updates
+  # waiting (Pantheon dev, 2026-12-10).
   local count
   count="$(
     printf '%s\n' "$output" | awk '
+      $3 == "hook_update_n" || $3 == "post-update" { c++; next }
       /^[[:space:]]*[A-Za-z0-9_]+[[:space:]]+[0-9]+[[:space:]]+/ { c++ }
       END { print c+0 }
     '
   )"
 
-  if [[ -z "$count" || ! "$count" =~ ^[0-9]+$ ]]; then
+  # Without the success phrase there is at least one pending update. If no row
+  # was recognised the number is not known, and "0" would read as "none
+  # pending".
+  if [[ -z "$count" || ! "$count" =~ ^[0-9]+$ || "$count" == "0" ]]; then
     echo "unknown"
     return 0
   fi
@@ -592,6 +600,9 @@ run_alignment_check() {
     pending="$(pending_update_count "$site_env")"
     if [[ "$pending" == "0" ]]; then
       printf '  %-18s %s\n' "database updates" "none pending"
+    elif [[ "$pending" == "unknown" ]]; then
+      printf '  %-18s %s  <-- check with: terminus drush %s -- updatedb:status\n' "database updates" "could not be read" "$site_env"
+      problems=$((problems + 1))
     else
       printf '  %-18s %s  <-- not applied\n' "database updates" "$pending pending"
       problems=$((problems + 1))

@@ -122,6 +122,7 @@ retrieval:
   faq_vector_index_id: faq_accordion_vector
   resource_vector_index_id: assistant_resources_vector
 retrieval_eligibility:
+  enforce: true
   host_bundles:
     - resource
     - legal_content
