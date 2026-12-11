@@ -10,11 +10,14 @@ use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\State\StateInterface;
+use Drupal\media\MediaInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\trash\TrashManagerInterface;
 
@@ -629,11 +632,34 @@ class DetachedParagraphs {
           continue;
         }
         $uses = $this->otherUses($media_id);
-        $lines[] = sprintf('%d %s (%s)', $media_id, (string) $media->label(), $uses === [] ? 'nothing else uses it' : 'also used by ' . implode(', ', $uses));
+        $lines[] = sprintf(
+          '%d %s (%s; %s)',
+          $media_id,
+          (string) $media->label(),
+          $uses === [] ? 'nothing else uses it' : 'also used by ' . implode(', ', $uses),
+          $this->searchState($media),
+        );
       }
     }
 
     return $lines;
+  }
+
+  /**
+   * Says whether a document can still be found in site search.
+   *
+   * Site search takes every published media item unless its "Keep out of
+   * site search" box is ticked.
+   */
+  private function searchState(EntityInterface $media): string {
+    if ($media instanceof EntityPublishedInterface && !$media->isPublished()) {
+      return 'unpublished';
+    }
+    if ($media instanceof MediaInterface && SearchOptOut::isOptedOut($media)) {
+      return 'kept out of site search';
+    }
+
+    return 'in site search';
   }
 
   /**
