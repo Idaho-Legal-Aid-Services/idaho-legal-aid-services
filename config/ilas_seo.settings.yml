@@ -1,4 +1,4 @@
 detached_paragraphs:
-  sweep_enabled: false
+  sweep_enabled: true
   grace_days: 30
   max_per_run: 10
