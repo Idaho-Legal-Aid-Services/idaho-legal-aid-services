@@ -425,14 +425,16 @@ jobs:
 
   seo-functional-gate:
     # Pre-merge gate locking Phase 2's deployed JSON-LD schema properties
-    # (SEO-03) against silent regression. Runs SchemaPropertiesTest under
-    # --testsuite functional and the FaqSchemaTest canary (Phase 2 C-02)
-    # under --testsuite kernel inside DDEV. Required on PR.
+    # (SEO-03) against silent regression. Runs SchemaPropertiesTest and the
+    # other functional tests under --testsuite functional inside DDEV.
     #
-    # Side effect (D-CI-02 from Phase 3 CONTEXT): this is the first CI
-    # job that runs the kernel suite, so FaqSchemaTest is now enforced on
-    # every PR — previously it only ran locally.
-    name: SEO Functional + Kernel Tests (DDEV)
+    # The kernel suite ran in this job, after the functional suite, until
+    # 2026-12-11. Together they stopped fitting in 20 minutes on a slow
+    # runner: the job was cancelled at the limit on four first attempts
+    # between 2026-11-20 and 2026-12-11, and twice in a row on #226, each
+    # time with no test failing. The kernel suite now has its own job,
+    # kernel-suite-gate, and the two run side by side.
+    name: SEO Functional Tests (DDEV)
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 20
@@ -451,6 +453,37 @@ jobs:
 
       - name: Run PHPUnit functional suite
         run: ddev exec vendor/bin/phpunit -c phpunit.xml --testsuite functional --colors=always
+
+      - name: Capture DDEV diagnostics on failure
+        if: ${{ failure() }}
+        run: |
+          ddev describe || true
+          ddev logs --tail 200 || true
+          ddev drush watchdog:show --count=50 --severity=Error --extended || true
+
+  kernel-suite-gate:
+    # Runs every kernel test (--testsuite kernel) inside DDEV on each pull
+    # request, including the FaqSchemaTest canary (Phase 2 C-02). This is
+    # the only CI job that runs the kernel suite (D-CI-02 from Phase 3
+    # CONTEXT); before it existed the kernel tests only ran locally.
+    #
+    # Split from seo-functional-gate on 2026-12-11; see the note there.
+    name: Kernel Tests (DDEV)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+
+      - name: Set up DDEV
+        uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
+
+      - name: Ensure DDEV Composer dependencies
+        run: ddev composer install --no-interaction --no-progress --prefer-dist
 
       - name: Run PHPUnit kernel suite (FaqSchemaTest C-02 canary)
         run: ddev exec vendor/bin/phpunit -c phpunit.xml --testsuite kernel --colors=always
