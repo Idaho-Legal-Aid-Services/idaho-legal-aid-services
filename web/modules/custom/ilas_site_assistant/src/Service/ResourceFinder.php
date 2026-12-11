@@ -12,7 +12,9 @@ use Drupal\ilas_site_assistant\Service\PiiRedactor;
 use Drupal\ilas_site_assistant\Service\RetrievalContract;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
 use Drupal\search_api\Entity\Index;
+use Drupal\search_api\Query\QueryInterface;
 use Drupal\search_api\SearchApiException;
+use Psr\Log\LoggerInterface;
 
 /**
  * Service for finding forms, guides, and resources.
@@ -2011,14 +2013,15 @@ class ResourceFinder {
       $search_query->addCondition('search_api_language', $langcode);
 
       $start_time = microtime(TRUE);
-      // Covers the embedding call (its own http.client child span), the
-      // vector store query and the backend's per-match access checks.
-      $results = SentryStageSpan::run('resource.vector_query', static fn() => $search_query->execute());
+      $run = $this->executeVectorQuery($search_query);
+      $results = $run['result'];
       $elapsed_ms = round((microtime(TRUE) - $start_time) * 1000);
 
-      if ($elapsed_ms > self::MAX_VECTOR_MS) {
+      // The latency budget judges the provider on the attempt that answered,
+      // not on a failed first attempt plus its repeat.
+      if ($run['attempt_ms'] > self::MAX_VECTOR_MS) {
         $this->activateVectorBackoff();
-        \Drupal::logger('ilas_site_assistant')->warning(
+        $this->vectorLogger()->warning(
           'Vector resource search exceeded @ms ms (threshold @thresh). Entering backoff.',
           ['@ms' => $elapsed_ms, '@thresh' => self::MAX_VECTOR_MS]
         );
@@ -2125,6 +2128,40 @@ class ResourceFinder {
       $outcome['topk_requested'] = $limit;
       return $outcome;
     }
+  }
+
+  /**
+   * Runs the vector query, repeating it once after a connection failure.
+   *
+   * Covers the embedding call (its own http.client child span), the vector
+   * store query and the backend's per-match access checks. A Search API query
+   * object runs only once, so every attempt executes its own copy.
+   *
+   * @param \Drupal\search_api\Query\QueryInterface $search_query
+   *   The prepared, not yet executed vector query.
+   *
+   * @return array{result: mixed, attempts: int, attempt_ms: int}
+   *   The result set, the attempts made and the duration of the last attempt.
+   */
+  protected function executeVectorQuery(QueryInterface $search_query): array {
+    return VectorQueryRetry::run(
+      static fn() => SentryStageSpan::run('resource.vector_query', static fn() => (clone $search_query)->execute()),
+      function (\Throwable $failure): void {
+        $this->vectorLogger()->notice(
+          'Vector resource search attempt failed: @class @error_signature (trying once more)', [
+            '@class' => get_class($failure),
+            '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($failure),
+          ]
+        );
+      },
+    );
+  }
+
+  /**
+   * The module's log channel, for the vector query runner.
+   */
+  protected function vectorLogger(): LoggerInterface {
+    return \Drupal::logger('ilas_site_assistant');
   }
 
   /**
