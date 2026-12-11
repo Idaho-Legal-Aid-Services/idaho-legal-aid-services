@@ -78,6 +78,15 @@ class ResourceFinder {
   const EXPECTED_VECTOR_DIMENSIONS = 1024;
 
   /**
+   * Checkbox on document media: "Keep out of site search and the assistant".
+   *
+   * Editors tick it on documents that should not be surfaced, such as job
+   * posting PDFs. The field is read by name so this module does not depend
+   * on the module that provides it.
+   */
+  const EXCLUDE_FROM_SEARCH_FIELD = 'field_exclude_from_search';
+
+  /**
    * The entity type manager.
    *
    * @var \Drupal\Core\Entity\EntityTypeManagerInterface
@@ -722,6 +731,10 @@ class ResourceFinder {
       return NULL;
     }
 
+    if ($this->isKeptOutOfSearch($media)) {
+      return NULL;
+    }
+
     $file = $media->get('field_media_document')->entity;
     if (!$file || !method_exists($file, 'getFileUri')) {
       return NULL;
@@ -760,6 +773,20 @@ class ResourceFinder {
       'keywords' => $keywords,
       ...SourceGovernanceService::buildEntityFreshness($media),
     ];
+  }
+
+  /**
+   * Whether an editor has ticked "keep out of search" on a document.
+   *
+   * Where the checkbox field does not exist, no document is excluded.
+   */
+  protected function isKeptOutOfSearch(object $media): bool {
+    if (!$media->hasField(self::EXCLUDE_FROM_SEARCH_FIELD)) {
+      return FALSE;
+    }
+
+    $items = $media->get(self::EXCLUDE_FROM_SEARCH_FIELD);
+    return !$items->isEmpty() && (bool) $items->value;
   }
 
   /**
