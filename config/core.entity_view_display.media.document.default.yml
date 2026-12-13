@@ -25,6 +25,7 @@ hidden:
   created: true
   field_document_topics: true
   field_document_type: true
+  field_exclude_from_search: true
   langcode: true
   name: true
   search_api_excerpt: true

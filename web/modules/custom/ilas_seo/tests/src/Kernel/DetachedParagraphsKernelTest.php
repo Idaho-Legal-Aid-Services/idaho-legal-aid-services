@@ -457,7 +457,7 @@ final class DetachedParagraphsKernelTest extends KernelTestBase {
     $report = $this->service()->report();
 
     // Two removed postings share one PDF. Neither counts as a use of it.
-    $left_behind = [sprintf('%d mflu-staff-attorney-posting.pdf (nothing else uses it)', $only_here->id())];
+    $left_behind = [sprintf('%d mflu-staff-attorney-posting.pdf (nothing else uses it; in site search)', $only_here->id())];
     $this->assertSame($left_behind, $report[(int) $removed->id()]['media']);
     $this->assertSame($left_behind, $report[(int) $reposted->id()]['media']);
     $this->assertSame(
@@ -466,8 +466,16 @@ final class DetachedParagraphsKernelTest extends KernelTestBase {
       'Listing one paragraph by id gives the same answer as the full list.',
     );
     $this->assertSame(
-      [sprintf('%d application-form.pdf (also used by paragraph %d)', $shared->id(), $kept->id())],
+      [sprintf('%d application-form.pdf (also used by paragraph %d; in site search)', $shared->id(), $kept->id())],
       $report[(int) $removed_too->id()]['media'],
+    );
+
+    // An unpublished document is reported as such: it is already out of
+    // site search.
+    $only_here->setUnpublished()->save();
+    $this->assertSame(
+      [sprintf('%d mflu-staff-attorney-posting.pdf (nothing else uses it; unpublished)', $only_here->id())],
+      $this->service()->report()[(int) $removed->id()]['media'],
     );
 
     // Deleting the paragraph leaves the document alone; staff decide on it.

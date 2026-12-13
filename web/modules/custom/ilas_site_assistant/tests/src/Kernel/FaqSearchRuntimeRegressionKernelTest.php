@@ -9,10 +9,12 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
 use Drupal\ilas_site_assistant\Service\RetrievalConfigurationService;
+use Drupal\ilas_site_assistant\Service\SourceEligibility;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\path_alias\Entity\PathAlias;
@@ -63,6 +65,7 @@ final class FaqSearchRuntimeRegressionKernelTest extends KernelTestBase {
     $this->installEntitySchema('node');
     $this->installEntitySchema('paragraph');
     $this->installEntitySchema('path_alias');
+    $this->installSchema('node', ['node_access']);
 
     $this->createContentModel();
     $this->createLanguages();
@@ -116,6 +119,193 @@ final class FaqSearchRuntimeRegressionKernelTest extends KernelTestBase {
     $this->assertContains('/es/resources/desalojos#eviction-deadlines-es-parent', $result_urls);
     $this->assertContains('Preguntas frecuentes', $categories);
     $this->assertNotNull($faq_index->getById('faq_' . $this->foreignParentFaqParagraphId));
+  }
+
+  /**
+   * With the guard on, the current item is returned, not a translation copy.
+   *
+   * Each translated version of a page owns its own copy of the page's items,
+   * stored as English. A copy resolves to the English page link, so without
+   * the guard an outdated copy that ranks first is served as the answer.
+   */
+  public function testEligibilityGuardReturnsTheCurrentItemNotTheTranslationCopy(): void {
+    [$page, $current, $copy] = $this->createPageWithTranslationCopy();
+    $this->allowPages([$page]);
+    $ranked = [$copy, $current];
+
+    $unguarded = $this->buildFaqIndex(paragraphs: $ranked)->search('deposit', 5);
+    $this->assertSame('faq_' . $copy->id(), $unguarded[0]['id'], 'Without the guard the copy wins.');
+    $this->assertSame('Older wording: 30 days.', $unguarded[0]['answer']);
+    $this->assertSame('/resources/deposits#deposit-refund', $unguarded[0]['url'], 'The copy is served under the current page link.');
+
+    $faq_index = $this->buildFaqIndex(paragraphs: $ranked, eligibility: $this->eligibility());
+    $guarded = $faq_index->search('deposit', 5);
+    $this->assertSame(['faq_' . $current->id()], array_column($guarded, 'id'));
+    $this->assertSame('Current wording: 21 days.', $guarded[0]['answer']);
+    $this->assertNotNull($faq_index->getById('faq_' . $current->id()));
+    $this->assertNull($faq_index->getById('faq_' . $copy->id()), 'A copy cannot be fetched by ID either.');
+  }
+
+  /**
+   * The guard drops removed items and items on unpublished or unlisted pages.
+   */
+  public function testEligibilityGuardDropsDetachedUnpublishedAndUnlistedPages(): void {
+    $kept = $this->createFaqItem('Deposit refund', 'Kept item.', 'kept');
+    $removed = $this->createFaqItem('Deposit rules', 'Removed from the page.', 'removed');
+    $section = $this->createFaqSection([$kept, $removed]);
+    $listed = $this->createPage('Deposits', [$section], '/resources/deposits');
+    $this->reload($section)->set('field_faq_items', [$this->reference($kept)])->save();
+
+    $on_unpublished = $this->createFaqItem('Deposit draft', 'On an unpublished page.', 'draft');
+    $unpublished = $this->createPage('Draft', [$this->createFaqSection([$on_unpublished])], '/resources/draft', published: FALSE);
+
+    $on_unlisted = $this->createFaqItem('Deposit donors', 'On a page that is not listed.', 'donors');
+    $this->createPage('Donors', [$this->createFaqSection([$on_unlisted])], '/donors');
+
+    $this->allowPages([$listed, $unpublished]);
+    $faq_index = $this->buildFaqIndex(
+      paragraphs: array_map(fn(Paragraph $paragraph): Paragraph => $this->reload($paragraph), [$removed, $on_unpublished, $on_unlisted, $kept]),
+      eligibility: $this->eligibility(),
+    );
+
+    $this->assertSame(['faq_' . $kept->id()], array_column($faq_index->search('deposit', 5), 'id'));
+    foreach ([$removed, $on_unpublished, $on_unlisted] as $excluded) {
+      $this->assertNull($faq_index->getById('faq_' . $excluded->id()));
+    }
+  }
+
+  /**
+   * The guard does nothing until retrieval_eligibility.enforce is on.
+   */
+  public function testEligibilityGuardIsOffUntilEnforced(): void {
+    [$page, $current, $copy] = $this->createPageWithTranslationCopy();
+    $this->allowPages([$page], enforce: FALSE);
+
+    $results = $this->buildFaqIndex(paragraphs: [$copy, $current], eligibility: $this->eligibility())->search('deposit', 5);
+
+    $this->assertSame('faq_' . $copy->id(), $results[0]['id'], 'Switching enforce off restores the previous behaviour.');
+  }
+
+  /**
+   * Creates an English page whose Spanish version owns an older English copy.
+   *
+   * @return array{0: \Drupal\node\NodeInterface, 1: \Drupal\paragraphs\Entity\Paragraph, 2: \Drupal\paragraphs\Entity\Paragraph}
+   *   The page, its current item and the copy on the translated version.
+   */
+  private function createPageWithTranslationCopy(): array {
+    $current = $this->createFaqItem('Deposit refund', 'Current wording: 21 days.', 'deposit-refund');
+    $copy = $this->createFaqItem('Deposit refund', 'Older wording: 30 days.', 'deposit-refund');
+    $page = $this->createPage('Deposits', [$this->createFaqSection([$current])], '/resources/deposits');
+    $page->addTranslation('es', [
+      'title' => 'Depositos',
+      'field_faq_section' => [$this->reference($this->createFaqSection([$copy], 'es'))],
+    ])->save();
+
+    return [$page, $this->reload($current), $this->reload($copy)];
+  }
+
+  /**
+   * Creates an FAQ item stored as English, as every item on the site is.
+   */
+  private function createFaqItem(string $question, string $answer, string $anchor): Paragraph {
+    $item = Paragraph::create([
+      'type' => 'faq_item',
+      'langcode' => 'en',
+      'field_faq_question' => $question,
+      'field_faq_answer' => $answer,
+      'field_anchor_id' => $anchor,
+    ]);
+    $item->save();
+    return $item;
+  }
+
+  /**
+   * Creates an FAQ section holding the given items.
+   *
+   * @param \Drupal\paragraphs\Entity\Paragraph[] $items
+   *   The items.
+   * @param string $langcode
+   *   The section language.
+   */
+  private function createFaqSection(array $items, string $langcode = 'en'): Paragraph {
+    $section = Paragraph::create([
+      'type' => 'faq_smart_section',
+      'langcode' => $langcode,
+      'field_faq_items' => array_map(fn(Paragraph $item): array => $this->reference($item), $items),
+    ]);
+    $section->save();
+    return $section;
+  }
+
+  /**
+   * Creates an English page holding the given sections.
+   *
+   * @param string $title
+   *   The page title.
+   * @param \Drupal\paragraphs\Entity\Paragraph[] $sections
+   *   The sections.
+   * @param string $alias
+   *   The page path.
+   * @param bool $published
+   *   Whether the page is published.
+   */
+  private function createPage(string $title, array $sections, string $alias, bool $published = TRUE): NodeInterface {
+    $page = Node::create([
+      'type' => 'standard_page',
+      'title' => $title,
+      'langcode' => 'en',
+      'status' => $published ? Node::PUBLISHED : Node::NOT_PUBLISHED,
+      'field_faq_section' => array_map(fn(Paragraph $section): array => $this->reference($section), $sections),
+    ]);
+    $page->save();
+    PathAlias::create(['path' => '/node/' . $page->id(), 'alias' => $alias, 'langcode' => 'en'])->save();
+    return $page;
+  }
+
+  /**
+   * Builds a revision reference value.
+   *
+   * @return array{target_id: int|string|null, target_revision_id: int|string|null}
+   *   The field value.
+   */
+  private function reference(Paragraph $paragraph): array {
+    return ['target_id' => $paragraph->id(), 'target_revision_id' => $paragraph->getRevisionId()];
+  }
+
+  /**
+   * Loads a paragraph as a search result would carry it.
+   */
+  private function reload(Paragraph $paragraph): Paragraph {
+    $storage = $this->container->get('entity_type.manager')->getStorage('paragraph');
+    $storage->resetCache([$paragraph->id()]);
+    $loaded = $storage->load($paragraph->id());
+    $this->assertInstanceOf(Paragraph::class, $loaded);
+    return $loaded;
+  }
+
+  /**
+   * Lists the given pages as assistant sources.
+   *
+   * @param \Drupal\node\NodeInterface[] $pages
+   *   The pages to allow.
+   * @param bool $enforce
+   *   Whether the guard is switched on.
+   */
+  private function allowPages(array $pages, bool $enforce = TRUE): void {
+    $this->config('ilas_site_assistant.settings')
+      ->set('retrieval_eligibility', [
+        'enforce' => $enforce,
+        'host_bundles' => [],
+        'host_uuids' => array_map(static fn(NodeInterface $page): string => (string) $page->uuid(), $pages),
+      ])
+      ->save();
+  }
+
+  /**
+   * Returns the eligibility rules service.
+   */
+  private function eligibility(): SourceEligibility {
+    return $this->container->get('ilas_site_assistant.source_eligibility');
   }
 
   /**
@@ -259,7 +449,7 @@ final class FaqSearchRuntimeRegressionKernelTest extends KernelTestBase {
   /**
    * Builds the FAQ service with an isolated cache backend.
    */
-  private function buildFaqIndex(bool $disable_language_gate = FALSE): FaqIndex {
+  private function buildFaqIndex(bool $disable_language_gate = FALSE, ?array $paragraphs = NULL, ?SourceEligibility $eligibility = NULL): FaqIndex {
     $retrieval_configuration = new RetrievalConfigurationService(
       $this->container->get('config.factory'),
       $this->container->get('entity_type.manager'),
@@ -275,7 +465,10 @@ final class FaqSearchRuntimeRegressionKernelTest extends KernelTestBase {
       $this->container->get('config.factory'),
       $this->container->get('language_manager'),
       $retrieval_configuration,
-      new KernelFaqSearchRuntimeRegressionIndex($this->loadLexicalHitParagraphs()),
+      NULL,
+      NULL,
+      $eligibility,
+      new KernelFaqSearchRuntimeRegressionIndex($paragraphs ?? $this->loadLexicalHitParagraphs()),
     );
   }
 

@@ -5,6 +5,7 @@ dependencies:
   config:
     - field.field.media.document.field_document_topics
     - field.field.media.document.field_document_type
+    - field.field.media.document.field_exclude_from_search
     - field.field.media.document.field_media_document
     - media.type.document
   module:
@@ -39,6 +40,13 @@ content:
     weight: 1
     region: content
     settings: {  }
+    third_party_settings: {  }
+  field_exclude_from_search:
+    type: boolean_checkbox
+    weight: 3
+    region: content
+    settings:
+      display_label: true
     third_party_settings: {  }
   field_media_document:
     type: file_generic

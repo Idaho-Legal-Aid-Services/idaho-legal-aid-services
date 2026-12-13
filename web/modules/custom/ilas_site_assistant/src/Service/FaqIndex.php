@@ -11,7 +11,10 @@ use Drupal\ilas_site_assistant\Exception\RetrievalDependencyUnavailableException
 use Drupal\ilas_site_assistant\Service\PiiRedactor;
 use Drupal\ilas_site_assistant\Service\RetrievalContract;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
+use Drupal\paragraphs\ParagraphInterface;
 use Drupal\search_api\Entity\Index;
+use Drupal\search_api\Query\QueryInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Service for searching FAQ and accordion content via Search API.
@@ -130,6 +133,13 @@ class FaqIndex {
   protected $sourceGovernance;
 
   /**
+   * Decides which pages and paragraphs may be assistant sources.
+   *
+   * @var \Drupal\ilas_site_assistant\Service\SourceEligibility|null
+   */
+  protected ?SourceEligibility $sourceEligibility = NULL;
+
+  /**
    * The Search API index.
    *
    * @var \Drupal\search_api\IndexInterface|null
@@ -159,6 +169,7 @@ class FaqIndex {
     RetrievalConfigurationService $retrieval_configuration,
     ?RankingEnhancer $ranking_enhancer = NULL,
     ?SourceGovernanceService $source_governance = NULL,
+    ?SourceEligibility $source_eligibility = NULL,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->cache = $cache;
@@ -167,6 +178,45 @@ class FaqIndex {
     $this->retrievalConfiguration = $retrieval_configuration;
     $this->rankingEnhancer = $ranking_enhancer;
     $this->sourceGovernance = $source_governance;
+    $this->sourceEligibility = $source_eligibility;
+  }
+
+  /**
+   * Returns TRUE when a paragraph may be returned as an assistant source.
+   *
+   * The FAQ indexes hold every published FAQ and accordion paragraph, and
+   * most of those rows are not sources: copies owned by translated versions
+   * of a page (stored as English, often older than the page), paragraphs
+   * removed from their page, job postings, and items on pages that are not
+   * on the reviewed list. This is the query-time guard against them; see
+   * SourceEligibility for the rules.
+   *
+   * Enforced only when retrieval_eligibility.enforce is on, so it can be
+   * switched off without a release:
+   * drush cset ilas_site_assistant.settings retrieval_eligibility.enforce 0.
+   *
+   * @param \Drupal\paragraphs\ParagraphInterface|mixed $paragraph
+   *   The paragraph a result is built from.
+   */
+  protected function isEligibleSource($paragraph): bool {
+    if (!$this->sourceEligibility instanceof SourceEligibility || !$paragraph instanceof ParagraphInterface) {
+      return TRUE;
+    }
+    if (!isset($this->configFactory) || !is_object($this->configFactory)) {
+      return TRUE;
+    }
+    $enforce = $this->configFactory->get('ilas_site_assistant.settings')->get('retrieval_eligibility.enforce');
+    if (!$enforce) {
+      return TRUE;
+    }
+
+    try {
+      return SourceEligibility::isEligible($this->sourceEligibility->paragraphVerdict($paragraph));
+    }
+    catch (\Throwable $throwable) {
+      // A paragraph whose page cannot be worked out is not a known source.
+      return FALSE;
+    }
   }
 
   /**
@@ -886,6 +936,19 @@ class FaqIndex {
    *   Array with 'title' and 'url' keys.
    */
   protected function getParentInfo($paragraph) {
+    if (!$this->isEligibleSource($paragraph)) {
+      // Same shape as "no page found": every caller already drops a result
+      // whose page has no URL.
+      return [
+        'title' => NULL,
+        'url' => '',
+        'changed' => NULL,
+        'reviewed_at' => NULL,
+        'langcode' => NULL,
+        'topics' => [],
+      ];
+    }
+
     $parent = $paragraph->getParentEntity();
 
     // Walk up if nested in another paragraph.
@@ -1465,6 +1528,9 @@ class FaqIndex {
       $vector_outcome['items'] ?? [],
       fn(array $item): bool => $this->itemMatchesCurrentLanguage($item),
     ));
+    // The vector fetch is wider than $limit, so collapse copies of one answer
+    // before the merge: otherwise they could take every slot of the slice.
+    $vector_items = $this->collapseLanguageCopies($vector_items);
     $vector_outcome['items'] = $vector_items;
     if (empty($vector_items)) {
       return [
@@ -1655,9 +1721,14 @@ class FaqIndex {
         return $this->buildVectorOutcome(TRUE, 'degraded', 'metric_validation_failed', [], NULL, FALSE);
       }
 
+      // Ask for more matches than will be returned. Most rows in the vector
+      // index are copies of an item owned by translated versions of its page;
+      // they are dropped below, and a fetch of exactly $limit would leave
+      // their slots empty.
+      $fetch = $limit * self::LANGUAGE_COPY_OVERFETCH;
       $search_query = $vector_index->query();
       $search_query->keys($query);
-      $search_query->range(0, $limit);
+      $search_query->range(0, $fetch);
 
       // Filter by current language.
       $langcode = $this->getCurrentLanguage();
@@ -1669,14 +1740,15 @@ class FaqIndex {
       }
 
       $start_time = microtime(TRUE);
-      // Covers the embedding call (its own http.client child span), the
-      // vector store query and the backend's per-match access checks.
-      $results = SentryStageSpan::run('faq.vector_query', static fn() => $search_query->execute());
+      $run = $this->executeVectorQuery($search_query);
+      $results = $run['result'];
       $elapsed_ms = round((microtime(TRUE) - $start_time) * 1000);
 
-      if ($elapsed_ms > self::MAX_VECTOR_MS) {
+      // The latency budget judges the provider on the attempt that answered,
+      // not on a failed first attempt plus its repeat.
+      if ($run['attempt_ms'] > self::MAX_VECTOR_MS) {
         $this->activateVectorBackoff();
-        \Drupal::logger('ilas_site_assistant')->warning(
+        $this->vectorLogger()->warning(
           'Vector FAQ search exceeded @ms ms (threshold @thresh). Entering backoff.',
           ['@ms' => $elapsed_ms, '@thresh' => self::MAX_VECTOR_MS]
         );
@@ -1735,7 +1807,7 @@ class FaqIndex {
         TRUE,
       );
       $outcome['vector_index_id'] = $index_id;
-      $outcome['topk_requested'] = $limit;
+      $outcome['topk_requested'] = $fetch;
       return $outcome;
     }
     catch (\Exception $e) {
@@ -1766,9 +1838,43 @@ class FaqIndex {
       );
       $outcome = $this->buildVectorOutcome(TRUE, 'degraded', $category, [], NULL, FALSE);
       $outcome['vector_index_id'] = $index_id;
-      $outcome['topk_requested'] = $limit;
+      $outcome['topk_requested'] = $limit * self::LANGUAGE_COPY_OVERFETCH;
       return $outcome;
     }
+  }
+
+  /**
+   * Runs the vector query, repeating it once after a connection failure.
+   *
+   * Covers the embedding call (its own http.client child span), the vector
+   * store query and the backend's per-match access checks. A Search API query
+   * object runs only once, so every attempt executes its own copy.
+   *
+   * @param \Drupal\search_api\Query\QueryInterface $search_query
+   *   The prepared, not yet executed vector query.
+   *
+   * @return array{result: mixed, attempts: int, attempt_ms: int}
+   *   The result set, the attempts made and the duration of the last attempt.
+   */
+  protected function executeVectorQuery(QueryInterface $search_query): array {
+    return VectorQueryRetry::run(
+      static fn() => SentryStageSpan::run('faq.vector_query', static fn() => (clone $search_query)->execute()),
+      function (\Throwable $failure): void {
+        $this->vectorLogger()->notice(
+          'Vector FAQ search attempt failed: @class @error_signature (trying once more)', [
+            '@class' => get_class($failure),
+            '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($failure),
+          ]
+        );
+      },
+    );
+  }
+
+  /**
+   * The module's log channel, for the vector query runner.
+   */
+  protected function vectorLogger(): LoggerInterface {
+    return \Drupal::logger('ilas_site_assistant');
   }
 
   // =========================================================================

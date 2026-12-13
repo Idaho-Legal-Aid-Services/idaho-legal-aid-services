@@ -180,9 +180,14 @@
         "ci_only_reason": "About 10 minutes on a fresh DDEV install. Owner decision 2026-12-02: keep CI-only rather than add it to every theme push. Local: npm run gate:a11y-local when Twig, JS or SCSS changes."
       },
       {
-        "name": "SEO Functional + Kernel Tests (DDEV)",
+        "name": "SEO Functional Tests (DDEV)",
         "required": false,
-        "ci_only_reason": "About 19 minutes. Owner decision 2026-12-02: out of scope for the push gate; run the relevant test by hand with scripts/ci/run-host-phpunit.sh."
+        "ci_only_reason": "About 10 minutes, up to 17 on a slow runner. Owner decision 2026-12-02: out of scope for the push gate; run the relevant test by hand with scripts/ci/run-host-phpunit.sh."
+      },
+      {
+        "name": "Kernel Tests (DDEV)",
+        "required": false,
+        "ci_only_reason": "About 4 minutes, up to 8 on a slow runner. Ran inside the SEO functional job until 2026-12-11 and falls under the same owner decision of 2026-12-02: out of scope for the push gate; run the relevant test by hand with scripts/ci/run-host-phpunit.sh."
       },
       {
         "name": "Assistant PR Quality Gate",

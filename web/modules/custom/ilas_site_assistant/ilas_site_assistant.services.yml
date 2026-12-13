@@ -87,7 +87,7 @@ services:
 
   ilas_site_assistant.faq_index:
     class: Drupal\ilas_site_assistant\Service\FaqIndex
-    arguments: ['@entity_type.manager', '@cache.default', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance']
+    arguments: ['@entity_type.manager', '@cache.default', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility']
 
   ilas_site_assistant.resource_finder:
     class: Drupal\ilas_site_assistant\Service\ResourceFinder
@@ -348,7 +348,7 @@ services:
 
   ilas_site_assistant.retrieval_probe.faq_index:
     class: Drupal\ilas_site_assistant\Service\Probe\ProbeFaqIndex
-    arguments: ['@entity_type.manager', '@ilas_site_assistant.retrieval_probe.cache', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance']
+    arguments: ['@entity_type.manager', '@ilas_site_assistant.retrieval_probe.cache', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility']
     public: false
 
   ilas_site_assistant.retrieval_probe.resource_finder:

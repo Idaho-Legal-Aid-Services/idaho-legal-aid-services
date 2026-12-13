@@ -1,0 +1,23 @@
+uuid: 3c932a8e-1ec8-4ca0-a966-39e3eeb3809f
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_exclude_from_search
+    - media.type.document
+id: media.document.field_exclude_from_search
+field_name: field_exclude_from_search
+entity_type: media
+bundle: document
+label: 'Keep out of site search and the assistant'
+description: 'Tick this for a temporary document, such as a job posting or a request for proposals. The document still works on its page and by its link, but it is not shown in site search or offered by the site assistant.'
+required: false
+translatable: false
+default_value:
+  -
+    value: 0
+default_value_callback: ''
+settings:
+  on_label: 'Yes'
+  off_label: 'No'
+field_type: boolean

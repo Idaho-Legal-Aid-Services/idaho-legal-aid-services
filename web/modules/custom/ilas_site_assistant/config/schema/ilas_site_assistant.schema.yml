@@ -353,6 +353,9 @@ ilas_site_assistant.settings:
       type: mapping
       label: 'Which pages may be assistant sources'
       mapping:
+        enforce:
+          type: boolean
+          label: 'Drop results that are not eligible sources (translation copies, detached paragraphs, job postings, pages not listed)'
         host_bundles:
           type: sequence
           label: 'Node types whose published pages are assistant sources'

@@ -7,6 +7,7 @@ dependencies:
     - field.storage.node.field_body
     - search_api.server.database
   module:
+    - ilas_seo
     - media
     - node
     - search_api_exclude
@@ -128,6 +129,7 @@ processor_settings:
       - rendered_item
       - title
       - type
+  ilas_media_search_opt_out: {  }
   language_with_fallback: {  }
   node_exclude: {  }
   rendered_item: {  }

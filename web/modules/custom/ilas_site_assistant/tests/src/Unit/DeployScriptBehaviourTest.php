@@ -81,6 +81,7 @@ final class DeployScriptBehaviourTest extends TestCase {
     $this->scenario('deployment', substr($this->head(), 0, 7) . "\n");
     $this->scenario('running_polls', "0\n");
     $this->scenario('config_status', " [notice] No differences between DB and sync directory.\n");
+    $this->scenario('update_status', " [success] No database updates required.\n");
     $this->scenario('deploy_output', " [success] The configuration was imported successfully.\n");
   }
 
@@ -135,7 +136,7 @@ case "$1" in
         fi
         PANTHEON_ENVIRONMENT="$FAKE_ENV" PANTHEON_DEPLOYMENT_IDENTIFIER="$deployment" php "$FAKE_SERVER/$script"
         ;;
-      updatedb:status) echo " [success] No database updates required." ;;
+      updatedb:status) cat "$FAKE/update_status" ;;
       config:status) cat "$FAKE/config_status" ;;
       deploy) cat "$FAKE/deploy_output" ;;
       config:import) ;;
@@ -483,6 +484,101 @@ BASH;
 
     $this->assertSame(0, $status, $output);
     $this->assertSame([], $this->calls());
+  }
+
+  /**
+   * What Pantheon dev answered on 2026-12-10 with three post-updates waiting.
+   *
+   * Copied from the real output, including the notices and the way Terminus
+   * wraps the update id across lines.
+   */
+  private function pendingPostUpdates(): string {
+    return <<<'TXT'
+ [notice] Module jquery_ui has an entry in the system.schema key/value storage, but is missing from your site.
+ [warning] Message: Module /jquery_ui/ has an entry in the system.schema key/value storage, but
+is missing from your site. More information about this error [1].
+[1] https://www.drupal.org/node/3137656
+ ------------- ------------------ ------------- ------------------------------
+  Module        Update ID          Type          Description
+ ------------- ------------------ ------------- ------------------------------
+  field_group   remove_stale_for   post-update   Remove stale format settings
+                mat_settings_for                 from field groups in entity
+                m_displays                       form displays.
+  field_group   remove_stale_for   post-update   Remove stale format settings
+                mat_settings_vie                 from field groups in entity
+                w_displays                       view displays.
+  system        mark_installatio   post-update   Mark the installation as
+                n_finished                       finished on sites with
+                                                 incomplete install state.
+ ------------- ------------------ ------------- ------------------------------
+
+TXT;
+  }
+
+  /**
+   * The alignment check reports pending post-updates.
+   *
+   * It used to count only updates with a numeric id, so it printed "none
+   * pending" for dev while three post-updates were waiting there.
+   */
+  public function testAlignmentCheckCountsPendingPostUpdates(): void {
+    $this->scenario('update_status', $this->pendingPostUpdates());
+
+    [$status, $output] = $this->deploy('--check');
+
+    $this->assertSame(1, $status, $output);
+    $this->assertMatchesRegularExpression('/database updates\s+3 pending\s+<-- not applied/', $output);
+    $this->assertStringNotContainsString('none pending', $output);
+    $this->assertStringContainsString('Not aligned', $output);
+  }
+
+  /**
+   * A deploy that leaves post-updates pending fails.
+   */
+  public function testDeployFailsWhilePostUpdatesRemain(): void {
+    $this->scenario('update_status', $this->pendingPostUpdates());
+
+    [$status, $output] = $this->deploy('--env dev --skip-smoke');
+
+    $this->assertSame(1, $status, $output);
+    $this->assertStringContainsString('Post-deploy pending database updates remain: 3', $output);
+    $this->assertStringNotContainsString('Deployment workflow completed', $output);
+  }
+
+  /**
+   * Numbered updates and post-updates are counted together.
+   */
+  public function testNumberedUpdatesAndPostUpdatesAreCountedTogether(): void {
+    $this->scenario('update_status', <<<'TXT'
+ -------- ----------- --------------- -------------------------------------
+  Module   Update ID   Type            Description
+ -------- ----------- --------------- -------------------------------------
+  klaro    10017       hook_update_n   10017 - Add callback configuration.
+  raven    aggregate   post-update     Rebuild the aggregate bundle.
+ -------- ----------- --------------- -------------------------------------
+
+TXT);
+
+    [$status, $output] = $this->deploy('--check');
+
+    $this->assertSame(1, $status, $output);
+    $this->assertMatchesRegularExpression('/database updates\s+2 pending\s+<-- not applied/', $output);
+  }
+
+  /**
+   * An answer that cannot be read is never reported as "none pending".
+   */
+  public function testUnreadableUpdateStatusIsNotReportedAsNonePending(): void {
+    $this->scenario('update_status', " [error]  Drush command terminated abnormally.\n");
+
+    [$status, $output] = $this->deploy('--check');
+    $this->assertSame(1, $status, $output);
+    $this->assertMatchesRegularExpression('/database updates\s+could not be read/', $output);
+    $this->assertStringNotContainsString('none pending', $output);
+
+    [$status, $output] = $this->deploy('--env dev --skip-smoke');
+    $this->assertSame(1, $status, $output);
+    $this->assertStringContainsString('Could not determine post-deploy pending update count', $output);
   }
 
   /**
