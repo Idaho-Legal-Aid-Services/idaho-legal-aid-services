@@ -219,7 +219,102 @@ function classifyFetchError(err, phase, url) {
   );
 }
 
-function buildHumanReadableOutput(data, siteBaseUrl) {
+/**
+ * Reply types whose page link (`url`) the widget draws as a button.
+ */
+const PAGE_LINK_RESPONSE_TYPES = new Set(['navigation', 'services_overview']);
+
+/**
+ * Lists the links the widget draws from fields other than `buttons`.
+ *
+ * These are part of what a visitor can click: the page link of a navigation
+ * reply, a topic's "Learn more", the ways-to-apply cards and the service-area
+ * tiles. Mirrors the per-type content blocks of renderAssistantResponse() in
+ * web/modules/custom/ilas_site_assistant/js/assistant-widget.js.
+ */
+function collectContentLinks(data) {
+  const type = String(data.type || '');
+  const links = [];
+  const push = (label, url) => {
+    if (typeof url === 'string' && url.trim() !== '') {
+      links.push({ label: String(label || ''), url });
+    }
+  };
+
+  if (PAGE_LINK_RESPONSE_TYPES.has(type)) {
+    push(data.cta || 'Go to page', data.url);
+  }
+  if (type === 'topic') {
+    push('Learn more', data.service_area_url);
+  }
+  if (type === 'apply_cta') {
+    asArray(data.apply_methods).forEach((method) => {
+      push(method?.cta_label, method?.cta_url);
+      push(method?.secondary_label, method?.secondary_url);
+    });
+  }
+  if (type === 'services_overview') {
+    asArray(data.service_areas).forEach((area) => push(area?.label, area?.url));
+  }
+
+  return links;
+}
+
+/**
+ * Returns the reply as the visitor sees it, for grading.
+ *
+ * The assistant sends one final `buttons` list and the widget draws only
+ * that (QuickButtonPipeline in the site assistant module). The older lists
+ * are still in the reply, but several are never on screen: `secondary_actions`
+ * is not drawn at all and `primary_action` only for a few reply types.
+ * Grading them credited replies with next steps nobody could click.
+ *
+ * When `buttons` is present, this returns a copy in which the older lists
+ * hold what is on screen instead:
+ *  - `primary_action`: the first link a visitor can click;
+ *  - `secondary_actions`: the other links (link buttons, and the links the
+ *    widget draws from other fields, see collectContentLinks());
+ *  - `topic_suggestions`: the chips (a menu's choices and follow-up chips);
+ *  - `links`, `actions`, `suggestions`: empty, since everything visible is
+ *    in the three fields above.
+ *
+ * A reply without `buttons` comes from an environment that does not have
+ * that release yet; it is returned unchanged and graded as before.
+ *
+ * @param {object} data The body of an /assistant/api/message reply.
+ * @return {object} The reply to grade.
+ */
+function asVisibleReply(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.buttons)) {
+    return data;
+  }
+
+  const links = collectContentLinks(data);
+  const chips = [];
+  data.buttons.forEach((button) => {
+    if (!button || typeof button !== 'object' || !button.label) {
+      return;
+    }
+    if (button.kind === 'link') {
+      links.push({ label: String(button.label), url: button.url, type: button.type });
+    } else {
+      chips.push({ label: String(button.label), action: button.action });
+    }
+  });
+
+  return {
+    ...data,
+    primary_action: links.length > 0 ? links[0] : null,
+    secondary_actions: links.slice(1),
+    links: [],
+    actions: [],
+    suggestions: [],
+    topic_suggestions: chips,
+  };
+}
+
+function buildHumanReadableOutput(rawData, siteBaseUrl) {
+  const data = asVisibleReply(rawData);
   const parts = [];
 
   if (data.message) {
@@ -954,7 +1049,7 @@ function inferGenerationUsed(payload, debug = {}) {
 }
 
 function buildIlasProviderMeta(data, siteBaseUrl = DEFAULT_SITE_BASE_URL, options = {}) {
-  const payload = data && typeof data === 'object' ? data : {};
+  const payload = data && typeof data === 'object' ? asVisibleReply(data) : {};
   const debug = payload._debug && typeof payload._debug === 'object' ? payload._debug : {};
   const provenance = summarizeRetrievalProvenance(payload);
   const primaryAction = summarizeAction(payload.primary_action, siteBaseUrl);
@@ -1065,6 +1160,15 @@ function buildIlasProviderMeta(data, siteBaseUrl = DEFAULT_SITE_BASE_URL, option
     link_urls: linkUrls,
     primary_action: primaryAction,
     secondary_actions: secondaryActions,
+    // 'buttons': graded on the final list the widget draws. 'older_lists':
+    // the reply had no `buttons` (an environment without that release).
+    buttons_graded_from: Array.isArray(data?.buttons) ? 'buttons' : 'older_lists',
+    // Labels of the chips on screen (a menu's choices and follow-up chips).
+    // A chip has no URL, so it is not among the actions and links above,
+    // but "Apply for Help" as a chip is a next step the visitor can take.
+    visible_chips: Array.isArray(data?.buttons)
+      ? asArray(payload.topic_suggestions).map((chip) => compactString(chip?.label, 120)).filter(Boolean)
+      : undefined,
     fallback: {
       used: inferFallbackUsed(payload),
       decision: debug.gate_decision || null,
@@ -1200,6 +1304,8 @@ function buildContractMeta(data, siteBaseUrl, options = {}) {
     citation_candidates: providerMeta.citations?.derived_candidates || [],
     action_urls: providerMeta.action_urls || [],
     link_urls: providerMeta.link_urls || [],
+    buttons_graded_from: providerMeta.buttons_graded_from || null,
+    visible_chips: providerMeta.visible_chips || [],
     result_urls: providerMeta.result_urls || [],
     citation_urls: providerMeta.citation_urls || [],
     fallback_used: providerMeta.fallback_used || false,
@@ -1813,6 +1919,7 @@ module.exports = {
   IlasLiveTransport,
   STRUCTURED_ERROR_PREFIX,
   absolutizeRelativePathsInText,
+  asVisibleReply,
   buildContractMeta,
   buildIlasProviderMeta,
   classifyFetchError,

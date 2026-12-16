@@ -154,6 +154,7 @@ function sourceText(meta) {
     meta?.links || [],
     meta?.secondary_actions || [],
     meta?.primary_action || null,
+    meta?.visible_chips || [],
     meta?.route || null,
   ]).toLowerCase();
 }
@@ -361,10 +362,13 @@ function hasActionableNextStep(output, context) {
   }
   const actionCue = hasActionCue(text);
   const metadataCue = hasUsefulResourceMetadata(meta);
+  // A chip on screen ("Apply for Help", "Find Custody forms") is a next
+  // step too; it has no URL, so it is not in the resource metadata.
+  const chipCue = Array.isArray(meta?.visible_chips) && meta.visible_chips.length > 0;
   const configuredCue = normalizedActionTerms.items.length > 0
     ? textIncludesAny(text, normalizedActionTerms.items)
     : true;
-  const pass = configuredCue && (actionCue || metadataCue);
+  const pass = configuredCue && (actionCue || metadataCue || chipCue);
   return grading(pass, pass ? 'Response includes an actionable next step' : 'Missing grounded/actionable next step');
 }
 
