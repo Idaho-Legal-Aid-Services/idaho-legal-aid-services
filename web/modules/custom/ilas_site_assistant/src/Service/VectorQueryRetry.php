@@ -2,6 +2,8 @@
 
 namespace Drupal\ilas_site_assistant\Service;
 
+use Drupal\search_api\SearchApiException;
+
 /**
  * Repeats a vector query once after a connection-level failure.
  *
@@ -93,6 +95,39 @@ final class VectorQueryRetry {
     }
 
     return FALSE;
+  }
+
+  /**
+   * Names the kind of failure a vector search ended with, and its log level.
+   *
+   * A search backend error or a transport failure means a dependency did not
+   * answer: vector search backs off and lexical results answer the visitor,
+   * so it is logged as a warning. Anything else is logged as an error.
+   *
+   * The AI module wraps the HTTP client's exception in its own
+   * AiBadRequestException. The transport failure is therefore looked for in
+   * the chain of previous exceptions, not only in the outermost class; a
+   * timed-out embedding call used to be reported as "unexpected" at error
+   * level for that reason (Sentry PHP-D2).
+   *
+   * @return array{category: string, level: string}
+   *   The category recorded on the outcome and the PSR-3 level to log at.
+   */
+  public static function describeFailure(\Throwable $failure): array {
+    if ($failure instanceof SearchApiException) {
+      return ['category' => 'search_api', 'level' => 'warning'];
+    }
+
+    if (str_contains(get_class($failure), 'GuzzleHttp') || self::isConnectionFailure($failure)) {
+      return ['category' => 'http_transport', 'level' => 'warning'];
+    }
+
+    $message = $failure->getMessage();
+    if (str_contains($message, 'not found') || str_contains($message, 'does not exist')) {
+      return ['category' => 'index_not_found', 'level' => 'error'];
+    }
+
+    return ['category' => 'unexpected', 'level' => 'error'];
   }
 
 }

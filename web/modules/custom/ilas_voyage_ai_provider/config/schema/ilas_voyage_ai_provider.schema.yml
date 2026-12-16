@@ -5,3 +5,9 @@ ilas_voyage_ai_provider.settings:
     api_key:
       type: string
       label: 'Voyage API key config entity ID'
+    request_timeout:
+      type: float
+      label: 'Seconds allowed for one embeddings request'
+    connect_timeout:
+      type: float
+      label: 'Seconds allowed to open the connection to Voyage'

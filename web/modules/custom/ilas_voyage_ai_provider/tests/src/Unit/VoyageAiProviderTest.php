@@ -18,6 +18,7 @@ use Drupal\ilas_voyage_ai_provider\Plugin\AiProvider\VoyageAiProvider;
 use Drupal\key\KeyInterface;
 use Drupal\key\KeyRepositoryInterface;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface as PsrClientInterface;
@@ -164,6 +165,96 @@ final class VoyageAiProviderTest extends TestCase {
     $this->assertSame('application/json', $captured['options']['headers']['Content-Type'] ?? NULL);
     $this->assertSame('voyage-law-2', $captured['options']['json']['model'] ?? NULL);
     $this->assertSame(['Idaho eviction defense'], $captured['options']['json']['input'] ?? NULL);
+    // Without settings the call still carries its own limits, so it never
+    // inherits the AI module's 60 s request timeout.
+    $this->assertSame(3.0, $captured['options']['timeout'] ?? NULL);
+    $this->assertSame(2.0, $captured['options']['connect_timeout'] ?? NULL);
+  }
+
+  /**
+   * Returns a client that records the request options and answers 200.
+   */
+  private function capturingClient(array &$captured): PsrClientInterface {
+    $response = new Response(200, [], '{"data":[{"embedding":[0.1,0.2,0.3]}]}');
+
+    return new class($captured, $response) implements PsrClientInterface {
+      private $captured;
+
+      public function __construct(
+        &$captured,
+        private ResponseInterface $response,
+      ) {
+        $this->captured =& $captured;
+      }
+
+      /**
+       *
+       */
+      public function sendRequest(RequestInterface $request): ResponseInterface {
+        throw new \BadMethodCallException('Not used in this test.');
+      }
+
+      /**
+       *
+       */
+      public function request(string $method, string $uri, array $options = []): ResponseInterface {
+        $this->captured = $options;
+        return $this->response;
+      }
+
+    };
+  }
+
+  /**
+   * The timeouts come from the module settings when they are set.
+   */
+  public function testEmbeddingsUsesConfiguredTimeouts(): void {
+    $captured = [];
+    $provider = $this->buildProvider($this->capturingClient($captured), NULL, [
+      'api_key' => 'voyage_ai_api_key',
+      'request_timeout' => 5.5,
+      'connect_timeout' => 1.5,
+    ]);
+
+    $provider->embeddings('Idaho eviction defense', 'voyage-law-2');
+
+    $this->assertSame(5.5, $captured['timeout'] ?? NULL);
+    $this->assertSame(1.5, $captured['connect_timeout'] ?? NULL);
+  }
+
+  /**
+   * Setting values that cannot be used as a timeout.
+   *
+   * Guzzle reads 0 as "no limit", which is the failure this guards against.
+   *
+   * @return array<string, array{0: mixed}>
+   *   Unusable values.
+   */
+  public static function unusableTimeoutProvider(): array {
+    return [
+      'zero' => [0],
+      'negative' => [-2.0],
+      'text' => ['soon'],
+      'empty string' => [''],
+    ];
+  }
+
+  /**
+   * An unusable setting falls back to the built-in limits.
+   */
+  #[DataProvider('unusableTimeoutProvider')]
+  public function testEmbeddingsIgnoresUnusableTimeoutSettings(mixed $value): void {
+    $captured = [];
+    $provider = $this->buildProvider($this->capturingClient($captured), NULL, [
+      'api_key' => 'voyage_ai_api_key',
+      'request_timeout' => $value,
+      'connect_timeout' => $value,
+    ]);
+
+    $provider->embeddings('Idaho eviction defense', 'voyage-law-2');
+
+    $this->assertSame(3.0, $captured['timeout'] ?? NULL);
+    $this->assertSame(2.0, $captured['connect_timeout'] ?? NULL);
   }
 
   /**
