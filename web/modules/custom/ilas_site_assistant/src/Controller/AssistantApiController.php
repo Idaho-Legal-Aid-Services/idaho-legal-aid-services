@@ -48,6 +48,7 @@ use Drupal\ilas_site_assistant\Service\ConversationLogger;
 use Drupal\ilas_site_assistant\Service\AbTestingService;
 use Drupal\ilas_site_assistant\Service\AssistantSessionBootstrapGuard;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
+use Drupal\ilas_site_assistant\Service\QuickButtonPipeline;
 use Drupal\ilas_site_assistant\Service\LangfuseTracer;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
 use Drupal\ilas_site_assistant\Service\RetrievalConfigurationService;
@@ -171,6 +172,16 @@ class AssistantApiController extends ControllerBase {
    * @var array<string, array>
    */
   private array $faqSearchMemo = [];
+
+  /**
+   * What the quick-button pipeline needs to know about the current turn.
+   *
+   * 'just_used' is the action id of the button the user clicked to send this
+   * message, if any. Reset at the start of every message().
+   *
+   * @var array<string, string>
+   */
+  private array $quickButtonContext = [];
 
   /**
    * The most recent Voyage rerank meta payload (per-request).
@@ -599,6 +610,11 @@ class AssistantApiController extends ControllerBase {
    *   The JSON response with security headers.
    */
   protected function jsonResponse(array $data, int $status = 200, array $extra_headers = [], string $request_id = ''): JsonResponse {
+    // Every reply leaves through here, so this is where its button lists
+    // become the one final `buttons` list (see QuickButtonPipeline). Doing it
+    // per reply builder is how duplicates kept coming back.
+    $data = $this->finalizeResponseButtons($data);
+
     // Keys starting with "_" are pipeline bookkeeping (_grounded,
     // _hard_route_enforced, _all_citations_stale, ...). Per-path unset lists
     // kept missing some (the safety-escalation path skips them entirely), so
@@ -677,6 +693,64 @@ class AssistantApiController extends ControllerBase {
     );
 
     return $this->jsonResponse($data, $status, $extra_headers, $request_id);
+  }
+
+  /**
+   * Adds the final quick-button list to an assistant reply.
+   *
+   * Payloads that are not replies (errors, other endpoints) pass through
+   * unchanged. A failure here must never cost the user the reply itself, so
+   * it is logged and the reply is returned as it was.
+   *
+   * @param array $data
+   *   The response payload.
+   *
+   * @return array
+   *   The payload, with `buttons` when it is a reply.
+   */
+  protected function finalizeResponseButtons(array $data): array {
+    if (!QuickButtonPipeline::appliesTo($data)) {
+      return $data;
+    }
+
+    try {
+      $canonical_urls = function_exists('ilas_site_assistant_get_canonical_urls')
+        ? ilas_site_assistant_get_canonical_urls()
+        : [];
+      return QuickButtonPipeline::finalize($data, is_array($canonical_urls) ? $canonical_urls : [], $this->quickButtonContext);
+    }
+    catch (\Throwable $e) {
+      $this->logger->error('Quick-button pipeline failed: @class @error_signature', $this->buildExceptionContext($e));
+      return $data;
+    }
+  }
+
+  /**
+   * Returns the action id of the button the user clicked to send this turn.
+   *
+   * @param array $context
+   *   The normalized request context.
+   *
+   * @return string
+   *   An action id (see QuickButtonPipeline::actionIdForIntent()), or '' when
+   *   the message was typed.
+   */
+  private function clickedButtonActionId(array $context): string {
+    $clicked = '';
+    if (is_array($context['selection'] ?? NULL) && is_string($context['selection']['button_id'] ?? NULL)) {
+      $clicked = $context['selection']['button_id'];
+    }
+    if ($clicked === '' && is_string($context['quickAction'] ?? NULL)) {
+      $clicked = $context['quickAction'];
+    }
+    if ($clicked === '') {
+      return '';
+    }
+
+    $canonical_urls = function_exists('ilas_site_assistant_get_canonical_urls')
+      ? ilas_site_assistant_get_canonical_urls()
+      : [];
+    return QuickButtonPipeline::actionIdForIntent($clicked, is_array($canonical_urls) ? $canonical_urls : []);
   }
 
   /**
@@ -1885,6 +1959,7 @@ class AssistantApiController extends ControllerBase {
     $request_id = $this->resolveCorrelationId($request);
     $this->primePerformanceMonitoring($request, PerformanceMonitor::ENDPOINT_MESSAGE);
     $this->faqSearchMemo = [];
+    $this->quickButtonContext = [];
     $start_time = microtime(TRUE);
     $runtime_context = $this->buildLangfuseRuntimeContext();
     $langfuse_base_metadata = $this->buildLangfuseBaseTraceMetadata($request_id, NULL, [
@@ -2766,6 +2841,7 @@ class AssistantApiController extends ControllerBase {
       }
 
       $quick_action = $context['quickAction'] ?? NULL;
+      $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($resolved_selection !== NULL) {
         $this->langfuseTracer?->addEvent('selection.short_circuit', [
           'selection_button_id' => $resolved_selection['button_id'] ?? NULL,
@@ -3547,7 +3623,12 @@ class AssistantApiController extends ControllerBase {
         $conversation_context_summary,
         $canonical_urls,
         );
-        if ($this->isClarifyLikeResponse($response)) {
+        // A reply to a clicked menu choice is that choice's own menu, not a
+        // clarification to recover. Its label is not the visitor naming a
+        // topic: "Family & Custody" clicked in the forms menu was being read
+        // as a correction to the custody topic and answered with the general
+        // custody text instead of the family forms menu.
+        if ($resolved_selection === NULL && $this->isClarifyLikeResponse($response)) {
           $response = $this->recoverClarifyFromConversationContext(
             $response,
             $conversation_context_summary,
@@ -3663,6 +3744,11 @@ class AssistantApiController extends ControllerBase {
         ]);
         $this->applyOfficeFollowupStateDecision($conversation_id, $session_fingerprint, $post_response_flow_decision);
       }
+
+      // Decide the buttons before the turn is saved, so conversation memory
+      // records what the user is actually offered. jsonResponse() decides
+      // them again from the same lists at the exit.
+      $response = $this->finalizeResponseButtons($response);
 
       // Store conversation turn in cache for multi-turn continuity.
       if ($conversation_id) {
@@ -5555,7 +5641,7 @@ class AssistantApiController extends ControllerBase {
             $response['secondary_actions'] = [
               [
                 'label' => $this->t('Call (208) 746-7541'),
-                'url' => 'tel:2087467541',
+                'url' => 'tel:208-746-7541',
               ],
               [
                 'label' => $this->t('Apply for Help'),
@@ -5953,6 +6039,8 @@ class AssistantApiController extends ControllerBase {
         break;
 
       case 'services':
+        // Names the page link the widget draws (it read "Go to page").
+        $response['cta'] = $this->t('Our Services');
         $response['message'] = $this->t('Idaho Legal Aid Services provides free civil legal help to eligible Idahoans in areas including housing, family safety, consumer issues, seniors, public benefits, and other civil legal issues. You can apply for help, call our Legal Advice Line, or browse our resources, forms, and FAQs.');
         $response['service_areas'] = [
           ['label' => $this->t('Housing'), 'url' => $canonical_urls['service_areas']['housing']],
@@ -5987,7 +6075,7 @@ class AssistantApiController extends ControllerBase {
           $response['secondary_actions'] = [
             [
               'label' => $this->t('Call (208) 746-7541'),
-              'url' => 'tel:2087467541',
+              'url' => 'tel:208-746-7541',
             ],
             [
               'label' => $this->t('Apply for Help'),
@@ -6106,15 +6194,29 @@ class AssistantApiController extends ControllerBase {
                 'label' => $this->t('Apply for Help'),
                 'url' => $canonical_urls['apply'],
               ];
+              // Apply for Help is the primary action above; it is not listed
+              // a second time here.
               $response['secondary_actions'] = [
                 ['label' => $this->t('Call Legal Advice Line'), 'url' => $canonical_urls['hotline']],
-                ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply']],
+              ];
+              // The two lists above are not drawn; `links` is. Without it
+              // this reply told the visitor not to miss a court deadline and
+              // showed no way to apply or call.
+              $response['links'] = [
+                ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'],
+                ['label' => $this->t('Call Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'],
               ];
             }
             elseif (preg_match('/\b(court|hearing|tomorrow|deadline|urgent|right away|immediately|asap)\b/i', $message)) {
               // Urgent follow-up in a known service area: acknowledge the
               // deadline and lead with direct help before the resource list.
               $response['message'] = $this->t("If your court date or deadline is coming up, don't wait — call our Legal Advice Line right away or apply for help now. Here are @area resources that may help:", ['@area' => $area_label]);
+              // The message says call or apply now; these are the buttons
+              // for it, in that order.
+              $response['links'] = [
+                ['label' => $this->t('Call Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'],
+                ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'],
+              ];
             }
             else {
               $response['message'] = $this->t('Here are @area resources that may help:', ['@area' => $area_label]);
@@ -6603,18 +6705,6 @@ class AssistantApiController extends ControllerBase {
    */
   protected function getPostGenerationSafeFallback(): string {
     return (string) $this->t(self::POST_GENERATION_SAFE_FALLBACK);
-  }
-
-  /**
-   * Returns quick suggestion buttons.
-   */
-  protected function getQuickSuggestions() {
-    return [
-      ['label' => $this->t('Find a form'), 'action' => 'forms'],
-      ['label' => $this->t('Find a guide'), 'action' => 'guides'],
-      ['label' => $this->t('Search FAQs'), 'action' => 'faq'],
-      ['label' => $this->t('Apply for help'), 'action' => 'apply'],
-    ];
   }
 
   /**

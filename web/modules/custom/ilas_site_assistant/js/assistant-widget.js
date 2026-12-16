@@ -313,6 +313,7 @@
         'suggestions',
         'topic_suggestions',
         'primary_action',
+        'buttons',
         'followup',
         'apply_methods',
         'text_fallback'
@@ -755,8 +756,10 @@
      * Get widget HTML template.
      */
     getWidgetHTML: function () {
+      // The panel offers each fixed action once: Apply is the quick-action
+      // button above the input (the most used control, and the way into the
+      // three ways to apply), so the footer carries only the hotline link.
       var hotlineUrl = this.sanitizeUrl(this.config.canonicalUrls.hotline);
-      var applyUrl = this.sanitizeUrl(this.config.canonicalUrls.apply);
       var disclaimer = this.config.disclaimer
         ? this.escapeHtml(this.config.disclaimer)
         : this.escapeHtml(Drupal.t('I search our website for you — I\'m not a lawyer and can\'t give legal advice.'));
@@ -833,10 +836,6 @@
           <footer class="assistant-panel-footer">
             <a href="${this.escapeAttr(hotlineUrl)}" class="footer-link" data-assistant-track="hotline_click">
               ${Drupal.t('Call Hotline')}
-            </a>
-            <span class="footer-divider">|</span>
-            <a href="${this.escapeAttr(applyUrl)}" class="footer-link" data-assistant-track="apply_click">
-              ${Drupal.t('Apply for Help')}
             </a>
           </footer>
         </div>
@@ -1522,6 +1521,12 @@
       var renderedTopicSuggestions = false;
       var renderedCaveat = false;
       var renderedDisclaimer = false;
+      // A reply that carries `buttons` had its quick buttons decided on the
+      // server (QuickButtonPipeline): one ordered list in which no action
+      // appears twice. It is drawn once, at the end. The per-list rows in the
+      // cases below (links, actions, topic chips, suggestions) then stay
+      // undrawn; they remain only for turns saved before that list existed.
+      var hasFinalButtons = Array.isArray(response.buttons);
 
       if (response.message) {
         this.appendMessageParagraph(fragment, response.message);
@@ -1561,6 +1566,9 @@
           break;
 
         case 'escalation':
+          if (hasFinalButtons) {
+            break;
+          }
           if (response.links && response.links.length > 0) {
             fragment.appendChild(this.renderLinks(response.links));
           }
@@ -1574,7 +1582,7 @@
             this.appendMessageParagraph(fragment, response.caveat, 'eligibility-caveat', true);
             renderedCaveat = true;
           }
-          if (response.links && response.links.length > 0) {
+          if (!hasFinalButtons && response.links && response.links.length > 0) {
             fragment.appendChild(this.renderLinks(response.links));
           }
           break;
@@ -1593,6 +1601,9 @@
         case 'services_inventory':
         case 'form_finder_clarify':
         case 'guide_finder_clarify':
+          if (hasFinalButtons) {
+            break;
+          }
           if (response.topic_suggestions) {
             try {
               var chipsNode = this.renderTopicSuggestions(response.topic_suggestions);
@@ -1634,7 +1645,7 @@
           break;
 
         case 'ui_troubleshooting':
-          if (response.links && response.links.length > 0) {
+          if (!hasFinalButtons && response.links && response.links.length > 0) {
             fragment.appendChild(this.renderLinks(response.links));
           }
           if (response.followup) {
@@ -1644,6 +1655,9 @@
           break;
 
         case 'fallback':
+          if (hasFinalButtons) {
+            break;
+          }
           if (response.topic_suggestions) {
             var topicSuggestions = this.renderTopicSuggestions(response.topic_suggestions);
             if (topicSuggestions.childElementCount) {
@@ -1657,7 +1671,7 @@
           break;
 
         case 'greeting':
-          if (response.suggestions) {
+          if (!hasFinalButtons && response.suggestions) {
             var inlineSuggestions = this.renderSuggestions(response.suggestions);
             if (inlineSuggestions.childElementCount) {
               fragment.appendChild(inlineSuggestions);
@@ -1669,7 +1683,7 @@
         default:
           // Types without a case of their own (refusal, privacy, and any type
           // the server adds later) still show the help links they carry.
-          if (response.links && response.links.length > 0) {
+          if (!hasFinalButtons && response.links && response.links.length > 0) {
             fragment.appendChild(this.renderLinks(response.links));
           }
           break;
@@ -1699,7 +1713,12 @@
         this.appendMessageParagraph(fragment, response.freshness_caveat, 'freshness-caveat', true);
       }
 
-      if (response.suggestions && !renderedInlineSuggestions && !renderedTopicSuggestions) {
+      if (hasFinalButtons) {
+        var finalButtons = this.renderFinalButtons(response);
+        if (finalButtons) {
+          fragment.appendChild(finalButtons);
+        }
+      } else if (response.suggestions && !renderedInlineSuggestions && !renderedTopicSuggestions) {
         var suggestions = this.renderSuggestions(response.suggestions);
         if (suggestions.childElementCount) {
           fragment.appendChild(suggestions);
@@ -1707,6 +1726,90 @@
       }
 
       return fragment;
+    },
+
+    /**
+     * Render the reply's one group of quick buttons.
+     *
+     * The server sends them as `buttons`, already ordered, limited and with
+     * no action twice, so this draws exactly that list and nothing from the
+     * older per-list fields. A link opens its page; a chip sends its label
+     * as the next message. Both keep the classes the rest of the widget
+     * binds clicks and tracking to.
+     *
+     * @param {Object} response - The reply, with a `buttons` array.
+     * @return {HTMLElement|null} The group, or null when there is nothing
+     *   to draw.
+     */
+    renderFinalButtons: function (response) {
+      var self = this;
+      var buttons = response.buttons;
+      if (!buttons.length) {
+        return null;
+      }
+
+      var group = this.createElement('div', 'response-buttons');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', Drupal.t('Suggested next steps'));
+
+      try {
+        buttons.forEach(function (button) {
+          if (!button || typeof button !== 'object') {
+            return;
+          }
+          var label = typeof button.label === 'string' ? button.label : '';
+          if (label === '') {
+            return;
+          }
+
+          if (button.kind === 'link') {
+            var trackType = self.normalizeTrackToken((button.type || 'link') + '_click') || 'link_click';
+            group.appendChild(self.createTrackedLink(button.url, 'response-link-btn', label, trackType));
+            return;
+          }
+
+          var chip = self.createElement(
+            'button',
+            button.group === 'menu' ? 'topic-suggestion-btn' : 'inline-suggestion-btn',
+            label
+          );
+          chip.type = 'button';
+          chip.dataset.action = String(button.action || '');
+          self.applySelectionDataAttrs(chip, button.selection, button.action, label);
+          group.appendChild(chip);
+        });
+      } catch (e) {
+        // Same recovery as a failed chip row: say so in text, keep any
+        // buttons that did draw, and report it.
+        console.warn('ILAS Assistant: button render failed, using text fallback', e);
+        var fallbackMode = this.resolveTopicSuggestionFallbackMode(response);
+        var wrapper = document.createDocumentFragment();
+        this.appendMessageParagraph(
+          wrapper,
+          response.text_fallback && String(response.text_fallback).trim()
+            ? String(response.text_fallback)
+            : Drupal.t('The topic buttons did not load. You can use the link below or refresh the page and try again.'),
+          'chip-fallback-text'
+        );
+        if (group.childElementCount) {
+          wrapper.appendChild(group);
+        }
+        this.emitAssistantError(e, 'chip_render', false, {
+          responseType: response.type || '',
+          fallbackMode: fallbackMode === 'none' ? 'generic_text' : fallbackMode,
+          renderedFallback: true,
+          path: this.currentPagePath(),
+        });
+        this.trackEvent('ui_fallback_used', response.type || '', {
+          responseType: response.type || '',
+          fallbackMode: fallbackMode === 'none' ? 'generic_text' : fallbackMode,
+          renderedFallback: true,
+          path: this.currentPagePath(),
+        });
+        return wrapper;
+      }
+
+      return group.childElementCount ? group : null;
     },
 
     /**

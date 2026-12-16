@@ -65,17 +65,7 @@
       </div>
     </form>
 
-    <footer class="assistant-footer">
-      <p class="footer-text">
-        {{ 'Need personal assistance?'|t }}
-        <a href="{{ config.canonical_urls.hotline }}" class="footer-link" data-assistant-track="hotline_click">
-          {{ 'Call our Hotline'|t }}
-        </a>
-        {{ 'or'|t }}
-        <a href="{{ config.canonical_urls.apply }}" class="footer-link" data-assistant-track="apply_click">
-          {{ 'Apply for Help'|t }}
-        </a>
-      </p>
-    </footer>
+    {# No footer links here: "Apply for Help" and "Call Hotline" are tiles in
+       the quick-actions grid above, and each fixed action is offered once. #}
   </div>
 </div>

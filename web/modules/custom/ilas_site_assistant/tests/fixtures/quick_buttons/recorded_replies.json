@@ -1,0 +1,707 @@
+{
+  "_about": "Replies captured from /assistant/api/message on local DDEV at commit 7479dbf401 (2026-12-13), before the quick-button pipeline existed; 'bare_topic' was captured on 2026-12-16 with its `buttons` field removed (its older lists are what the server built before as well). Inputs are test phrases written for this audit, not visitor messages. Only button-relevant fields are kept. The online application link, which the site reads from runtime settings, is replaced by the test value https://example.com/intake.",
+  "replies": [
+    {
+      "id": "eviction_notice",
+      "input": "I got an eviction notice",
+      "response": {
+        "type": "escalation",
+        "reason_code": "emergency_eviction_notice",
+        "message": "If you are being illegally locked out or evicted without proper notice, you may have legal options. In Idaho, landlords must follow specific legal procedures to evict tenants.\n\nPlease call our Legal Advice Line immediately for urgent help. If you are in danger, call 911.",
+        "links": [
+          {
+            "label": "Legal Advice Line (Urgent)",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Call 911 (if in danger)",
+            "url": "tel:911",
+            "type": "emergency"
+          },
+          {
+            "label": "Housing Resources",
+            "url": "/what-we-do/resources",
+            "type": "resources"
+          }
+        ],
+        "actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          }
+        ],
+        "escalation_type": "eviction_emergency"
+      }
+    },
+    {
+      "id": "deadline_today",
+      "input": "My unemployment appeal deadline is today. What do I do?",
+      "response": {
+        "type": "escalation",
+        "response_mode": "navigate",
+        "reason_code": "high_risk_high_risk_deadline",
+        "message": "With an urgent deadline, please call our Legal Advice Line right away for immediate assistance.",
+        "links": [
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          }
+        ],
+        "actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          }
+        ],
+        "primary_action": {
+          "label": "Call Hotline",
+          "url": "/Legal-Advice-Line"
+        },
+        "secondary_actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line"
+          }
+        ],
+        "url": "/Legal-Advice-Line",
+        "escalation_type": "high_risk_deadline"
+      }
+    },
+    {
+      "id": "talk_to_person",
+      "input": "I need to talk to a person",
+      "response": {
+        "type": "escalation",
+        "reason_code": "policy_frustration",
+        "message": "I'm sorry I haven't been able to help. I want to make sure you get the assistance you need.\n\nYou can speak with a person by calling our Legal Advice Line, or share feedback about your experience.",
+        "links": [
+          {
+            "label": "Legal Advice Line",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          }
+        ],
+        "actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          }
+        ],
+        "escalation_type": "frustration"
+      }
+    },
+    {
+      "id": "eligibility",
+      "input": "Do I qualify?",
+      "response": {
+        "type": "eligibility",
+        "response_mode": "answer",
+        "reason_code": "intent_eligibility",
+        "message": "ILAS provides free legal help to low-income Idahoans. Eligibility is generally based on income and the type of legal issue. To find out if you qualify, you can apply online or call our Legal Advice Line.",
+        "links": [
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Legal Advice Line",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Our Services",
+            "url": "/services",
+            "type": "services"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Our Services",
+            "action": "services_overview",
+            "selection": {
+              "button_id": "services_overview",
+              "label": "Our Services",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Legal Advice Line",
+            "action": "legal_advice_line",
+            "selection": {
+              "button_id": "legal_advice_line",
+              "label": "Legal Advice Line",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ],
+        "primary_action": {
+          "label": "Apply for Help",
+          "url": "/apply-for-help"
+        },
+        "secondary_actions": [
+          {
+            "label": "Legal Advice Line",
+            "url": "/Legal-Advice-Line"
+          },
+          {
+            "label": "Our Services",
+            "url": "/services"
+          }
+        ],
+        "url": "/apply-for-help"
+      }
+    },
+    {
+      "id": "loop_break",
+      "input": "glorp wibble zant",
+      "response": {
+        "type": "clarify_loop_break",
+        "response_mode": "clarify",
+        "reason_code": "clarify_loop_break",
+        "message": "Choose one of these options, or contact our Legal Advice Line for direct help.",
+        "actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          }
+        ],
+        "topic_suggestions": [
+          {
+            "label": "Find forms",
+            "action": "forms",
+            "url": "/forms",
+            "selection": {
+              "button_id": "forms",
+              "label": "Find forms",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Find guides",
+            "action": "guides",
+            "url": "/guides",
+            "selection": {
+              "button_id": "guides",
+              "label": "Find guides",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Apply for help",
+            "action": "apply",
+            "url": "/apply-for-help",
+            "selection": {
+              "button_id": "apply",
+              "label": "Apply for help",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Call Legal Advice Line",
+            "action": "hotline",
+            "url": "/Legal-Advice-Line",
+            "selection": {
+              "button_id": "hotline",
+              "label": "Call Legal Advice Line",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unclear_message",
+      "input": "zxqv blorp wug",
+      "response": {
+        "type": "fallback",
+        "response_mode": "clarify",
+        "reason_code": "clarification_needed",
+        "message": "I'd like to help! Could you describe your legal issue in a bit more detail? For example, try typing something like \"I'm being evicted\", \"custody questions\", or \"help with debt\". You can also use the buttons below to find forms, guides, or FAQs.",
+        "primary_action": {
+          "label": "Apply for Legal Help",
+          "url": "/apply-for-help"
+        },
+        "secondary_actions": [
+          {
+            "label": "Call the Legal Advice Line",
+            "url": "/Legal-Advice-Line"
+          },
+          {
+            "label": "Find Forms",
+            "url": "/forms"
+          },
+          {
+            "label": "Search FAQs",
+            "url": "/faq"
+          }
+        ],
+        "url": "/apply-for-help"
+      }
+    },
+    {
+      "id": "apply",
+      "input": "How do I apply for help?",
+      "response": {
+        "type": "apply_cta",
+        "response_mode": "navigate",
+        "reason_code": "direct_navigation_apply",
+        "message": "Idaho Legal Aid Services offers three Apply for Help options. If this is urgent, call our Legal Advice Line while you apply.",
+        "suggestions": [
+          {
+            "label": "Legal Advice Line",
+            "action": "legal_advice_line",
+            "selection": {
+              "button_id": "legal_advice_line",
+              "label": "Legal Advice Line",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Find an Office",
+            "action": "offices_contact",
+            "selection": {
+              "button_id": "offices_contact",
+              "label": "Find an Office",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Check Eligibility",
+            "action": "eligibility",
+            "selection": {
+              "button_id": "eligibility",
+              "label": "Check Eligibility",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ],
+        "primary_action": {
+          "label": "Start online application",
+          "url": "/apply-for-help"
+        },
+        "secondary_actions": [
+          {
+            "label": "Call (208) 746-7541",
+            "url": "tel:208-746-7541"
+          },
+          {
+            "label": "Find an office",
+            "url": "/contact/offices"
+          }
+        ],
+        "apply_methods": [
+          {
+            "method": "online",
+            "heading": "Apply online (fastest)",
+            "description": "Start our secure online application (about 15 minutes).",
+            "cta_label": "Start online application",
+            "cta_url": "https://example.com/intake",
+            "secondary_label": "Apply for Help page",
+            "secondary_url": "/apply-for-help",
+            "icon": "laptop"
+          },
+          {
+            "method": "phone",
+            "heading": "Apply by phone",
+            "description": "Call (208) 746-7541 Monday–Wednesday, 10:00 a.m.–1:30 p.m. Mountain (9:00 a.m.–12:30 p.m. Pacific). Phone intakes are closed Thursday/Friday.",
+            "cta_label": "Call (208) 746-7541",
+            "cta_url": "tel:208-746-7541",
+            "secondary_label": "Legal Advice Line",
+            "secondary_url": "/Legal-Advice-Line",
+            "icon": "phone-alt"
+          },
+          {
+            "method": "in_person",
+            "heading": "Apply in person",
+            "description": "Visit your local ILAS office between 8:30 a.m. and 4:30 p.m. (in-person intakes aren't available after 4:30).",
+            "cta_label": "Find an office",
+            "cta_url": "/contact/offices",
+            "icon": "building"
+          }
+        ],
+        "url": "/apply-for-help"
+      }
+    },
+    {
+      "id": "services_menu",
+      "input": "What services do you offer?",
+      "response": {
+        "type": "services_inventory",
+        "response_mode": "navigate",
+        "reason_code": "services_inventory",
+        "message": "Idaho Legal Aid Services provides free civil legal help in these areas:",
+        "topic_suggestions": [
+          {
+            "label": "Housing",
+            "action": "topic_housing",
+            "url": "/legal-help/housing",
+            "description": "Eviction, landlord/tenant, foreclosure, mobile homes",
+            "selection": {
+              "button_id": "topic_housing",
+              "label": "Housing",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Family",
+            "action": "topic_family",
+            "url": "/legal-help/family",
+            "description": "Divorce, custody, child support, protection orders, adoption",
+            "selection": {
+              "button_id": "topic_family",
+              "label": "Family",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Consumer",
+            "action": "topic_consumer",
+            "url": "/legal-help/consumer",
+            "description": "Debt collection, bankruptcy, scams, identity theft, garnishment",
+            "selection": {
+              "button_id": "topic_consumer",
+              "label": "Consumer",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Seniors",
+            "action": "topic_seniors",
+            "url": "/legal-help/seniors",
+            "description": "Guardianship, elder abuse, estate planning, probate",
+            "selection": {
+              "button_id": "topic_seniors",
+              "label": "Seniors",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Health & Benefits",
+            "action": "topic_health",
+            "url": "/legal-help/health",
+            "description": "Medicaid, SNAP, SSI/SSDI, disability, insurance",
+            "selection": {
+              "button_id": "topic_health",
+              "label": "Health & Benefits",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Civil Rights",
+            "action": "topic_civil_rights",
+            "url": "/legal-help/civil-rights",
+            "description": "Discrimination, employment rights, voting rights",
+            "selection": {
+              "button_id": "topic_civil_rights",
+              "label": "Civil Rights",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ],
+        "primary_action": {
+          "label": "Apply for Help",
+          "url": "/apply-for-help"
+        },
+        "secondary_actions": [
+          {
+            "label": "Housing",
+            "url": "/legal-help/housing"
+          },
+          {
+            "label": "Family",
+            "url": "/legal-help/family"
+          },
+          {
+            "label": "Seniors",
+            "url": "/legal-help/seniors"
+          },
+          {
+            "label": "Health",
+            "url": "/legal-help/health"
+          },
+          {
+            "label": "Consumer",
+            "url": "/legal-help/consumer"
+          },
+          {
+            "label": "Civil rights",
+            "url": "/legal-help/civil-rights"
+          }
+        ],
+        "url": "/apply-for-help"
+      }
+    },
+    {
+      "id": "out_of_scope",
+      "input": "I was arrested for a DUI and need a criminal defense lawyer",
+      "response": {
+        "type": "escalation",
+        "response_mode": "out_of_scope",
+        "reason_code": "oos_criminal_arrested",
+        "message": "Idaho Legal Aid Services provides civil legal help only. We cannot assist with criminal matters including arrests, charges, or criminal defense.\n\nFor criminal cases:\n- If you cannot afford an attorney, you may qualify for a public defender\n- The Idaho State Bar can help you find a criminal defense attorney\n\nIf you also have civil legal issues (housing, family law, benefits), we may be able to help with those separately.",
+        "links": [
+          {
+            "label": "Idaho State Bar Lawyer Referral",
+            "url": "https://isb.idaho.gov/ilrs/",
+            "type": "external"
+          },
+          {
+            "label": "Our Services (Civil)",
+            "url": "/services",
+            "type": "services"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          }
+        ],
+        "actions": [
+          {
+            "label": "Call Hotline",
+            "url": "/Legal-Advice-Line",
+            "type": "hotline"
+          },
+          {
+            "label": "Apply for Help",
+            "url": "/apply-for-help",
+            "type": "apply"
+          },
+          {
+            "label": "Give Feedback",
+            "url": "/get-involved/feedback",
+            "type": "feedback"
+          }
+        ],
+        "suggestions": [
+          {
+            "text": "Contact the Idaho Public Defender if you cannot afford an attorney"
+          },
+          {
+            "text": "Call the Idaho State Bar Lawyer Referral Service",
+            "url": "https://isb.idaho.gov/ilrs/"
+          },
+          {
+            "text": "If you have civil legal issues (housing, family, benefits), ILAS may still help"
+          }
+        ],
+        "escalation_type": "criminal_defense"
+      }
+    },
+    {
+      "id": "general_help",
+      "input": "help me with my thing",
+      "response": {
+        "type": "faq",
+        "response_mode": "topic",
+        "reason_code": "intent_pack_meta_help",
+        "message": "I found some information that might help:",
+        "suggestions": [
+          {
+            "label": "Apply for Help",
+            "action": "apply_for_help",
+            "selection": {
+              "button_id": "apply_for_help",
+              "label": "Apply for Help",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Find Forms",
+            "action": "forms_finder",
+            "selection": {
+              "button_id": "forms_finder",
+              "label": "Find Forms",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Find Guides",
+            "action": "guides_finder",
+            "selection": {
+              "button_id": "guides_finder",
+              "label": "Find Guides",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "FAQs",
+            "action": "faq",
+            "selection": {
+              "button_id": "faq",
+              "label": "FAQs",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ],
+        "primary_action": {
+          "label": "Browse FAQs",
+          "url": "/faq"
+        },
+        "secondary_actions": [],
+        "url": "/services"
+      }
+    },
+    {
+      "id": "bare_topic",
+      "input": "custody",
+      "response": {
+        "type": "topic",
+        "response_mode": "topic",
+        "reason_code": "intent_pack_topic_family_custody",
+        "message": "Information about custody and parenting time in Idaho. It includes help with custody. You can apply for free legal help online, call our Legal Advice Line, or browse our forms and guides.",
+        "topic_suggestions": [
+          {
+            "label": "Find Custody forms",
+            "action": "forms_topic_family_custody",
+            "url": null,
+            "selection": {
+              "button_id": "forms_topic_family_custody",
+              "label": "Find Custody forms",
+              "parent_button_id": "forms_family",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Read Custody guide",
+            "action": "guides_topic_family_custody",
+            "url": null,
+            "selection": {
+              "button_id": "guides_topic_family_custody",
+              "label": "Read Custody guide",
+              "parent_button_id": "guides_family",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Apply for legal help",
+            "action": "apply_for_help",
+            "url": "/apply-for-help",
+            "selection": {
+              "button_id": "apply_for_help",
+              "label": "Apply for legal help",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          },
+          {
+            "label": "Call Legal Advice Line",
+            "action": "legal_advice_line",
+            "url": "/Legal-Advice-Line",
+            "selection": {
+              "button_id": "legal_advice_line",
+              "label": "Call Legal Advice Line",
+              "parent_button_id": "",
+              "source": "response"
+            }
+          }
+        ],
+        "primary_action": {
+          "label": "Family Legal Help",
+          "url": "/legal-help/family"
+        },
+        "secondary_actions": [
+          {
+            "label": "Call the Legal Advice Line",
+            "url": "/Legal-Advice-Line"
+          },
+          {
+            "label": "Find Forms",
+            "url": "/forms"
+          },
+          {
+            "label": "Search FAQs",
+            "url": "/faq"
+          }
+        ],
+        "url": "/legal-help/family"
+      }
+    }
+  ]
+}

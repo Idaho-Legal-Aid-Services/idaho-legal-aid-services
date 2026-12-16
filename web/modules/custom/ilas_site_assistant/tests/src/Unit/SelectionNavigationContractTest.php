@@ -14,6 +14,7 @@ use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\ilas_site_assistant\Controller\AssistantApiController;
 use Drupal\ilas_site_assistant\Service\AnalyticsLogger;
 use Drupal\ilas_site_assistant\Service\AssistantFlowRunner;
+use Drupal\ilas_site_assistant\Service\ConversationContextSummary;
 use Drupal\ilas_site_assistant\Service\FallbackGate;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
 use Drupal\ilas_site_assistant\Service\IntentRouter;
@@ -249,6 +250,60 @@ final class SelectionNavigationContractTest extends TestCase {
     $this->assertSame('forms_topic_family_divorce', $body['active_selection']['button_id'] ?? NULL);
     $this->assertNotEmpty($body['results'] ?? []);
     $this->assertStringContainsString('Divorce or separation', $body['message'] ?? '');
+  }
+
+  /**
+   * A clicked menu choice gets its own menu, even if its label names a topic.
+   *
+   * With conversation memory on (as on the site) and a turn already behind
+   * it, the reply to a clicked "Family & Custody" was treated as a
+   * clarification to recover, its label was read as the visitor naming the
+   * custody topic, and the family forms menu was replaced by the general
+   * custody text. The same happened to "Housing & Eviction", "Consumer &
+   * Debt" and "Seniors & Guardianship".
+   */
+  public function testClickedMenuChoiceIsNotReadAsATopicCorrection(): void {
+    $observed = [];
+    $controller = $this->buildController($observed, withConversationContext: TRUE);
+    $conversationId = '55555555-5555-4555-8555-555555555555';
+
+    $controller->message($this->buildJsonRequest([
+      'message' => 'Forms',
+      'conversation_id' => $conversationId,
+      'context' => [
+        'quickAction' => 'forms',
+        'selection' => [
+          'button_id' => 'forms',
+          'label' => 'Forms',
+          'parent_button_id' => '',
+          'source' => 'widget_button',
+        ],
+      ],
+    ]));
+
+    $response = $controller->message($this->buildJsonRequest([
+      'message' => 'Family & Custody',
+      'conversation_id' => $conversationId,
+      'context' => [
+        'selection' => [
+          'button_id' => 'forms_family',
+          'label' => 'Family & Custody',
+          'parent_button_id' => 'forms',
+          'source' => 'response',
+        ],
+      ],
+    ]));
+
+    $body = json_decode((string) $response->getContent(), TRUE);
+
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertSame('form_finder_clarify', $body['type'] ?? NULL, 'The reply is the family forms menu, not a topic answer.');
+    $this->assertStringNotContainsString('Information about custody', $body['message'] ?? '');
+    $this->assertSame('forms_family', $body['active_selection']['button_id'] ?? NULL);
+    $this->assertSame(
+      ['Custody or parenting time', 'Divorce or separation', 'Child support', 'Protection order'],
+      array_column(array_filter($body['buttons'] ?? [], static fn(array $button): bool => $button['group'] === 'menu'), 'label')
+    );
   }
 
   /**
@@ -505,6 +560,7 @@ final class SelectionNavigationContractTest extends TestCase {
     ?callable $routeCallback = NULL,
     ?callable $resourceSearchCallback = NULL,
     ?callable $faqSearchCallback = NULL,
+    bool $withConversationContext = FALSE,
   ): AssistantApiController {
     $observed = ['route_calls' => 0];
 
@@ -622,6 +678,7 @@ final class SelectionNavigationContractTest extends TestCase {
       pre_routing_decision_engine: new PreRoutingDecisionEngine($policyFilter),
       top_intents_pack: $topIntentsPack,
       source_governance: $sourceGovernance,
+      conversation_context_summary: $withConversationContext ? new ConversationContextSummary() : NULL,
     );
   }
 

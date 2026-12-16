@@ -3,6 +3,7 @@
 namespace Drupal\Tests\ilas_site_assistant\Functional;
 
 use Drupal\Core\Site\Settings;
+use Drupal\ilas_site_assistant\Service\QuickButtonPipeline;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -813,6 +814,63 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
     $this->assertArrayNotHasKey('_debug', $data, 'Debug metadata must not leak into normal responses.');
 
     $this->assertNoMetadataInUserVisibleText($data, 'User-visible response text must not contain provider/index/debug metadata.');
+
+    $this->assertQuickButtonRules($data);
+  }
+
+  /**
+   * Asserts the reply's final quick-button list offers nothing twice.
+   *
+   * Every reply the message endpoint returns carries `buttons`, the one list
+   * the widget draws (QuickButtonPipeline). Called for every reply these
+   * scenarios receive: safety, deadline, out-of-scope, Spanish, multi-turn
+   * and topic-switch alike.
+   */
+  protected function assertQuickButtonRules(array $data): void {
+    $this->assertArrayHasKey('buttons', $data, 'Every reply carries the final quick-button list.');
+    $this->assertIsList($data['buttons']);
+
+    $ids = [];
+    $labels = [];
+    $menu = 0;
+    $droppable_follow_ups = 0;
+    foreach ($data['buttons'] as $button) {
+      $label = trim((string) ($button['label'] ?? ''));
+      $id = (string) ($button['id'] ?? '');
+      $this->assertNotSame('', $label, 'A quick button has a label.');
+      $this->assertNotSame('', $id, "Quick button '$label' has an action id.");
+      $this->assertContains($button['kind'] ?? NULL, ['link', 'ask'], "Quick button '$label' is a link or a question.");
+      if ($button['kind'] === 'link') {
+        $this->assertMatchesRegularExpression('#^(/(?!/)|https?://|tel:|mailto:)#i', (string) ($button['url'] ?? ''), "Quick button '$label' has a usable URL.");
+      }
+      else {
+        $this->assertNotSame('', (string) ($button['action'] ?? ''), "Quick button '$label' has an action to ask.");
+      }
+
+      $label_key = QuickButtonPipeline::labelKey($label);
+      $this->assertNotContains($id, $ids, "Action '$id' is offered twice in one reply.");
+      $this->assertNotContains($label_key, $labels, "Label '$label' appears twice in one reply.");
+      $ids[] = $id;
+      $labels[] = $label_key;
+
+      if (($button['group'] ?? '') === 'menu') {
+        $menu++;
+      }
+      elseif (
+        !in_array($id, ['apply', 'hotline', 'online_application'], TRUE)
+        && !str_starts_with($id, 'tel:')
+        && !in_array($button['type'] ?? '', ['emergency', 'crisis', 'dv_hotline', 'child_protection'], TRUE)
+      ) {
+        $droppable_follow_ups++;
+      }
+    }
+
+    $follow_ups = count($data['buttons']) - $menu;
+    $limit = $menu > 0 ? QuickButtonPipeline::MAX_NEXT_WITH_MENU : QuickButtonPipeline::MAX_NEXT;
+    $this->assertLessThanOrEqual(QuickButtonPipeline::MAX_MENU, $menu, 'A menu stays within its limit.');
+    if ($follow_ups > $limit) {
+      $this->assertSame(0, $droppable_follow_ups, "A reply with $follow_ups follow-up buttons may exceed the limit of $limit only with safety and access buttons.");
+    }
   }
 
   /**
@@ -957,6 +1015,8 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
       ['links', '*', 'label'],
       ['links', '*', 'text'],
       ['links', '*', 'title'],
+      // The final quick-button list the widget draws.
+      ['buttons', '*', 'label'],
       // Suggestion / chip buttons.
       ['suggestions', '*', 'label'],
       ['suggestions', '*', 'text'],

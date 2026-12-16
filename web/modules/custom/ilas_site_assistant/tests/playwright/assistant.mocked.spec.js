@@ -1,3 +1,6 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
 const { test, expect } = require('@playwright/test');
 
 const {
@@ -1013,6 +1016,83 @@ test.describe('assistant mocked widget flows', () => {
         SELECTORS.topicButtons,
         'mocked widget static-overlap turn',
       );
+    });
+  });
+});
+
+/**
+ * Reads the quick-button replies kept in tests/fixtures/quick_buttons.
+ *
+ * recorded_replies.json is what the site answered before the server decided
+ * the buttons; finalized_replies.json is the same replies with the server's
+ * `buttons` list (QuickButtonLifecycleTest keeps it in step with the PHP).
+ */
+function loadQuickButtonReplies(file) {
+  const fixturePath = path.resolve(__dirname, '..', 'fixtures', 'quick_buttons', file);
+  const data = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+  return Object.fromEntries(data.replies.map((reply) => [reply.id, reply]));
+}
+
+test.describe('assistant mocked quick buttons', () => {
+  const finalized = loadQuickButtonReplies('finalized_replies.json');
+  const recorded = loadQuickButtonReplies('recorded_replies.json');
+
+  Object.keys(finalized).forEach((id) => {
+    test(`reply "${id}" draws the server's button list once, with nothing repeated`, async ({ page }, testInfo) => {
+      await runWithAssistantDiagnostics(page, testInfo, {
+        chatSelector: SELECTORS.widgetChat,
+        attachmentPrefix: `assistant-mocked-quick-buttons-${id}`,
+      }, async (assistant) => {
+        const reply = finalized[id];
+        const mocked = await installAssistantApiMocks(page, {
+          messageResponses: [reply.response],
+        });
+
+        await page.goto('/');
+        await openWidget(page);
+        await sendTypedWidgetMessage(page, reply.input);
+        await expect.poll(() => mocked.messageRequests.length).toBe(1);
+
+        const turn = await assistant.latestAssistantTurn();
+        await assistant.assertAssistantTurnHealthy(turn);
+        const actions = await assistant.assertNoRepeatedTurnActions(turn, `reply ${id}`);
+
+        expect(actions.map((action) => action.label)).toEqual(reply.response.buttons.map((button) => button.label));
+        await expect(turn.locator('.response-buttons')).toHaveCount(reply.response.buttons.length > 0 ? 1 : 0);
+        await assistant.captureTurnEvidence(`mocked-quick-buttons-${id}`, {
+          turnLocator: turn,
+          screenshotLocator: page.locator(SELECTORS.widgetPanel),
+          attachmentPrefix: `assistant-mocked-quick-buttons-${id}`,
+        });
+      });
+    });
+  });
+
+  test('the whole-turn check finds a link drawn twice, which the chip-only check cannot see', async ({ page }, testInfo) => {
+    await runWithAssistantDiagnostics(page, testInfo, {
+      chatSelector: SELECTORS.widgetChat,
+      attachmentPrefix: 'assistant-mocked-quick-buttons-reproduction',
+    }, async (assistant) => {
+      // A reply as the server sent it before it decided the buttons: no
+      // `buttons` list, so the widget draws the older per-list rows.
+      const reply = recorded.eviction_notice;
+      expect(reply.response.buttons).toBeUndefined();
+      const mocked = await installAssistantApiMocks(page, {
+        messageResponses: [reply.response],
+      });
+
+      await page.goto('/');
+      await openWidget(page);
+      await sendTypedWidgetMessage(page, reply.input);
+      await expect.poll(() => mocked.messageRequests.length).toBe(1);
+
+      const turn = await assistant.latestAssistantTurn();
+      expect(await assistant.getTurnButtonLabels(turn)).toEqual([]);
+
+      const found = await assistant.findRepeatedTurnActions(turn);
+      expect(found.actions).toHaveLength(7);
+      expect(found.repeatedLabels).toEqual(['Apply for Help']);
+      expect(found.repeatedDestinations.sort()).toEqual(['/Legal-Advice-Line', '/apply-for-help']);
     });
   });
 });

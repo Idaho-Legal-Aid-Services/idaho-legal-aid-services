@@ -17,6 +17,18 @@ const KNOWN_THIRD_PARTY_NOISE_PATTERNS = [
 ];
 
 const BUTTON_SELECTOR = '.topic-suggestion-btn, .inline-suggestion-btn';
+// Every control in a reply that a visitor would call a button: the chips
+// above plus link buttons, wherever they are drawn (the single
+// .response-buttons group, or the older per-list rows). The chip-only
+// selector could not see a link drawn twice, which is where "Apply for
+// Help" was repeated.
+const ALL_TURN_BUTTON_SELECTOR = [
+  '.topic-suggestion-btn',
+  '.inline-suggestion-btn',
+  '.response-link-btn',
+  '.escalation-btn',
+  '.form-finder-fallback .result-link',
+].join(', ');
 const ASSISTANT_WIDGET_SCRIPT_PATH = path.resolve(__dirname, '..', '..', '..', 'js', 'assistant-widget.js');
 const DEFAULT_FIXTURE_ORIGIN = 'https://playwright.ilas.test';
 
@@ -457,6 +469,48 @@ async function createAssistantHarness(page, testInfo, options = {}) {
     };
   }
 
+  /**
+   * Lists every button-like control in a turn with its label and, for a
+   * link, where it leads.
+   */
+  async function getTurnActions(turnLocator) {
+    return turnLocator.locator(ALL_TURN_BUTTON_SELECTOR).evaluateAll((elements) => elements.map((element) => ({
+      label: (element.textContent || '').replace(/\s+/g, ' ').trim(),
+      href: element.tagName === 'A' ? element.getAttribute('href') : null,
+    })));
+  }
+
+  /**
+   * Finds what a turn offers more than once: a label, or a link destination.
+   *
+   * Blank labels are reported as '(blank)'.
+   */
+  async function findRepeatedTurnActions(turnLocator) {
+    const actions = await getTurnActions(turnLocator);
+    const labels = actions.map((action) => action.label || '(blank)');
+    const hrefs = actions.map((action) => action.href).filter((href) => href && href !== '#');
+
+    return {
+      actions,
+      repeatedLabels: findDuplicateLabels(labels),
+      blankLabels: actions.filter((action) => action.label === '').length,
+      repeatedDestinations: findDuplicateLabels(hrefs),
+    };
+  }
+
+  /**
+   * Asserts a turn offers no action twice, across chips and links alike.
+   */
+  async function assertNoRepeatedTurnActions(turnLocator, label = 'assistant turn') {
+    const found = await findRepeatedTurnActions(turnLocator);
+
+    expect(found.blankLabels, `${label} rendered a button with no label`).toBe(0);
+    expect(found.repeatedLabels, `${label} rendered the same button label twice`).toEqual([]);
+    expect(found.repeatedDestinations, `${label} rendered two link buttons to the same destination`).toEqual([]);
+
+    return found.actions;
+  }
+
   async function assertUniqueTurnButtonLabels(turnLocator, selector = BUTTON_SELECTOR, label = 'assistant turn') {
     const labels = await getTurnButtonLabels(turnLocator, selector);
     const duplicates = findDuplicateLabels(labels);
@@ -506,6 +560,9 @@ async function createAssistantHarness(page, testInfo, options = {}) {
     expect(content, 'assistant turn should not render [object Object]').not.toContain('[object Object]');
     expect(content, 'assistant turn should not render undefined').not.toContain('undefined');
     expect(content, 'assistant turn should not render bare null').not.toMatch(/\bnull\b/i);
+
+    // Every turn, whatever it shows: nothing offered twice.
+    await assertNoRepeatedTurnActions(turnLocator, 'assistant turn');
 
     if (requireButtons) {
       await assertUniqueTurnButtonLabels(turnLocator, BUTTON_SELECTOR, 'assistant turn');
@@ -765,6 +822,9 @@ async function createAssistantHarness(page, testInfo, options = {}) {
     getVisibleWidgetQuickActionLabels,
     getTurnOverlapWithWidgetQuickActions,
     assertUniqueTurnButtonLabels,
+    getTurnActions,
+    findRepeatedTurnActions,
+    assertNoRepeatedTurnActions,
     assertTurnButtonLabelsExactly,
     assertTurnButtonLabelsExclude,
     assertNoWidgetQuickActionOverlap,
@@ -917,6 +977,7 @@ async function installAssistantApiMocks(page, options = {}) {
 }
 
 module.exports = {
+  ALL_TURN_BUTTON_SELECTOR,
   BUTTON_SELECTOR,
   SELECTORS,
   attachJson,
