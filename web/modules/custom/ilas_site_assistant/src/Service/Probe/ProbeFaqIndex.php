@@ -26,6 +26,31 @@ class ProbeFaqIndex extends FaqIndex {
   }
 
   /**
+   * Passage retrieval for this instance: NULL follows the site's setting.
+   */
+  private ?bool $passageForced = NULL;
+
+  /**
+   * Forces passage retrieval on or off, or (NULL) back to the site's setting.
+   */
+  public function setPassageRetrieval(?bool $forced): void {
+    $this->passageForced = $forced;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function passageRetrievalActive(): bool {
+    if ($this->passageForced === NULL) {
+      return parent::passageRetrievalActive();
+    }
+
+    return $this->passageForced
+      && $this->passageRetriever !== NULL
+      && !empty($this->getVectorSearchConfig()['enabled']);
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function getVectorSearchConfig(): array {

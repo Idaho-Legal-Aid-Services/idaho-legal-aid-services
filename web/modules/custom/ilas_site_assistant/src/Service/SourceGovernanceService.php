@@ -524,6 +524,7 @@ class SourceGovernanceService {
         'faq_vector' => $default_class + ['provenance_label' => 'search_api.index.faq_accordion_vector'],
         'resource_lexical' => $default_class + ['provenance_label' => 'search_api.index.assistant_resources'],
         'resource_vector' => $default_class + ['provenance_label' => 'search_api.index.assistant_resources_vector'],
+        'passage_vector' => $default_class + ['provenance_label' => 'search_api.index.assistant_passages_vector'],
       ],
     ];
   }

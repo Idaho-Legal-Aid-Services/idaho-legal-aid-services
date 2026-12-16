@@ -675,6 +675,8 @@ if ($pinecone_key) {
  * After changing environments (or on first use) rebuild the local namespaces:
  *   drush ilas:vector-backfill faq_vector --clear-first --until-complete
  *   drush ilas:vector-backfill resource_vector --clear-first --until-complete
+ *   drush ilas:passages-rebuild
+ *   drush ilas:vector-backfill passage_vector --clear-first --until-complete
  * Verify the effective value with
  *   drush config:get search_api.server.pinecone_vector_faq backend_config.database_settings.collection --include-overridden
  */
@@ -687,6 +689,7 @@ if ($ilas_vector_namespace_env !== '' && $ilas_vector_namespace_env !== 'live') 
   $ilas_vector_namespace_suffix = '-' . trim(preg_replace('/[^a-z0-9-]+/', '-', $ilas_vector_namespace_env), '-');
   $config['search_api.server.pinecone_vector_faq']['backend_config']['database_settings']['collection'] = 'faq_accordion_vector' . $ilas_vector_namespace_suffix;
   $config['search_api.server.pinecone_vector_resources']['backend_config']['database_settings']['collection'] = 'assistant_resources_vector' . $ilas_vector_namespace_suffix;
+  $config['search_api.server.pinecone_vector_passages']['backend_config']['database_settings']['collection'] = 'assistant_passages_vector' . $ilas_vector_namespace_suffix;
 }
 unset($ilas_vector_namespace_env, $ilas_vector_namespace_suffix);
 
@@ -778,6 +781,22 @@ if (
 ) {
   $config['ilas_site_assistant.settings']['vector_search']['enabled'] = TRUE;
   $settings['ilas_vector_search_override_channel'] = $ilas_vector_search_override_channel;
+}
+
+/**
+ * ILAS Site Assistant passage retrieval rollout toggle.
+ *
+ * Exported config keeps passage_retrieval.mode "off". An environment opts in
+ * with ILAS_PASSAGE_RETRIEVAL_MODE=on; "off" there switches it off whatever
+ * the config says. Passage retrieval also needs vector search to be on.
+ */
+$ilas_passage_retrieval_mode = mb_strtolower(trim((string) _ilas_get_secret('ILAS_PASSAGE_RETRIEVAL_MODE')));
+if (
+  in_array($ilas_passage_retrieval_mode, ['on', 'off'], TRUE)
+  && in_array($ilas_vector_search_environment, ['local', 'dev', 'test', 'live'], TRUE)
+) {
+  $config['ilas_site_assistant.settings']['passage_retrieval']['mode'] = $ilas_passage_retrieval_mode;
+  $settings['ilas_passage_retrieval_override_channel'] = 'settings.php runtime toggle ILAS_PASSAGE_RETRIEVAL_MODE -> getenv/pantheon_get_secret';
 }
 
 /**

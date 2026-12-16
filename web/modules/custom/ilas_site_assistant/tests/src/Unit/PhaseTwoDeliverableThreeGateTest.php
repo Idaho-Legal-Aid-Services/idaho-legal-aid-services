@@ -155,7 +155,8 @@ final class PhaseTwoDeliverableThreeGateTest extends TestCase {
       $this->assertSame(60, $policy['alert_cooldown_minutes']);
 
       $managed = $policy['managed_indexes'];
-      $this->assertSame(['faq_vector', 'resource_vector'], array_keys($managed));
+      $this->assertSame(['faq_vector', 'resource_vector', 'passage_vector'], array_keys($managed));
+      $this->assertArrayNotHasKey('index_id', $managed['passage_vector']);
       $this->assertArrayNotHasKey('index_id', $managed['faq_vector']);
       $this->assertArrayNotHasKey('index_id', $managed['resource_vector']);
 
@@ -183,7 +184,8 @@ final class PhaseTwoDeliverableThreeGateTest extends TestCase {
     $this->assertArrayHasKey('max_items_per_run', $schemaMapping);
     $this->assertArrayHasKey('alert_cooldown_minutes', $schemaMapping);
     $managedMapping = $schemaMapping['managed_indexes']['mapping'] ?? [];
-    $this->assertSame(['faq_vector', 'resource_vector'], array_keys($managedMapping));
+    $this->assertSame(['faq_vector', 'resource_vector', 'passage_vector'], array_keys($managedMapping));
+    $this->assertArrayHasKey('expected_embeddings_engine', $managedMapping['passage_vector']['mapping'] ?? []);
     $this->assertArrayHasKey('expected_embeddings_engine', $managedMapping['faq_vector']['mapping'] ?? []);
     $this->assertArrayHasKey('expected_embeddings_engine', $managedMapping['resource_vector']['mapping'] ?? []);
 

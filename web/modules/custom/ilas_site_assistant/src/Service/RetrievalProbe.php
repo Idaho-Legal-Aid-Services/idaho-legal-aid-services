@@ -33,6 +33,16 @@ class RetrievalProbe {
   public const MODE_LEXICAL = 'lexical';
 
   /**
+   * Passage retrieval answers first, whatever the site's setting says.
+   */
+  public const MODE_PASSAGE = 'passage';
+
+  /**
+   * FAQ and resource retrieval without passages, whatever the setting says.
+   */
+  public const MODE_NO_PASSAGE = 'no-passage';
+
+  /**
    * Constructs a RetrievalProbe object.
    */
   public function __construct(
@@ -50,7 +60,7 @@ class RetrievalProbe {
    *   Mode names.
    */
   public static function modes(): array {
-    return [self::MODE_CONFIGURED, self::MODE_LEXICAL];
+    return [self::MODE_CONFIGURED, self::MODE_LEXICAL, self::MODE_PASSAGE, self::MODE_NO_PASSAGE];
   }
 
   /**
@@ -78,6 +88,13 @@ class RetrievalProbe {
     $lexical_only = $mode === self::MODE_LEXICAL;
     $this->faqIndex->setVectorDisabled($lexical_only);
     $this->resourceFinder->setVectorDisabled($lexical_only);
+    // "passage" and "no-passage" compare the two paths on one environment;
+    // every other mode follows the site's setting.
+    $this->faqIndex->setPassageRetrieval(match ($mode) {
+      self::MODE_PASSAGE => TRUE,
+      self::MODE_NO_PASSAGE => FALSE,
+      default => NULL,
+    });
 
     $errors = [];
     $timing = [];
@@ -112,7 +129,7 @@ class RetrievalProbe {
     return [
       'query' => $query,
       'k' => $k,
-      'mode' => $lexical_only ? self::MODE_LEXICAL : self::MODE_CONFIGURED,
+      'mode' => in_array($mode, self::modes(), TRUE) ? $mode : self::MODE_CONFIGURED,
       'lists' => [
         'faq' => $faq,
         'resources' => $resources,
@@ -244,7 +261,13 @@ class RetrievalProbe {
     try {
       if ($corpus === 'faq') {
         $id = (int) ($item['paragraph_id'] ?? 0);
-        return $id > 0 ? $this->entityTypeManager->getStorage('paragraph')->load($id) : NULL;
+        if ($id > 0) {
+          return $this->entityTypeManager->getStorage('paragraph')->load($id);
+        }
+        // A passage of a page's own text has no paragraph: it stands for the
+        // page.
+        $page_id = ($item['source_class'] ?? '') === PassageRetriever::SOURCE_CLASS ? (int) ($item['parent_id'] ?? 0) : 0;
+        return $page_id > 0 ? $this->entityTypeManager->getStorage('node')->load($page_id) : NULL;
       }
       $id = (int) ($item['id'] ?? 0);
       if ($id <= 0) {

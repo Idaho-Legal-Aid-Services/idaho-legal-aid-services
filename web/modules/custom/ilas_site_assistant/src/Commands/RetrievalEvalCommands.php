@@ -59,7 +59,7 @@ final class RetrievalEvalCommands extends DrushCommands {
    * @command ilas:retrieval-probe
    * @aliases retrieval-probe
    * @option k How many results to request from each search (1-50).
-   * @option mode "configured" (as this environment runs) or "lexical" (keyword search only).
+   * @option mode "configured" (as this environment runs), "lexical" (keyword search only), "passage" (passages first) or "no-passage" (without passages).
    * @option list Which list to show: combined, faq, resources or all.
    * @option format "table" or "json".
    * @usage ilas:retrieval-probe "how do I get my deposit back"
@@ -131,7 +131,7 @@ final class RetrievalEvalCommands extends DrushCommands {
    * @aliases retrieval-eval
    * @option set Path to the labelled set (JSON). Defaults to the module fixture. Relative paths start at the project root.
    * @option k How many results to request from each search (1-50).
-   * @option mode "configured" (as this environment runs) or "lexical" (keyword search only).
+   * @option mode "configured" (as this environment runs), "lexical" (keyword search only), "passage" (passages first) or "no-passage" (without passages).
    * @option out Write full results (JSON) to this path.
    * @option compare Path to earlier results (JSON) to show changes against.
    * @option limit Only run the first N questions.

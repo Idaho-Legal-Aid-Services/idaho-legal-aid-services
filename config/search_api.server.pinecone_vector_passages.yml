@@ -1,0 +1,30 @@
+uuid: f685f46b-ef0d-4674-85c2-16f4d6e1e09c
+langcode: en
+status: true
+dependencies:
+  module:
+    - ai_search
+    - ai_vdb_provider_pinecone
+    - ilas_voyage_ai_provider
+id: pinecone_vector_passages
+name: 'Pinecone Vector Search (Passages)'
+description: 'AI Search backend using Pinecone for semantic search over passages of approved pages.'
+backend: search_api_ai_search
+backend_config:
+  chat_model: gemini__models/gemini-2.0-flash
+  database: pinecone
+  database_settings:
+    database_name: ilas-assistant-voyage-1024
+    collection: assistant_passages_vector
+    metric: cosine_similarity
+  embeddings_engine: ilas_voyage__voyage-law-2
+  embeddings_engine_configuration:
+    set_dimensions: true
+    dimensions: 1024
+  embedding_strategy: contextual_chunks
+  embedding_strategy_configuration:
+    chunk_size: '1000'
+    chunk_min_overlap: '50'
+    contextual_content_max_percentage: '25'
+  embedding_strategy_details: ''
+  include_raw_embedding_vector: false

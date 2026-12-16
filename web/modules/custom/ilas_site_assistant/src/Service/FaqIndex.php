@@ -139,6 +139,13 @@ class FaqIndex {
   protected ?SourceEligibility $sourceEligibility = NULL;
 
   /**
+   * Passage retrieval; asked first when it is switched on.
+   *
+   * @var \Drupal\ilas_site_assistant\Service\PassageRetriever|null
+   */
+  protected ?PassageRetriever $passageRetriever = NULL;
+
+  /**
    * The Search API index.
    *
    * @var \Drupal\search_api\IndexInterface|null
@@ -169,6 +176,7 @@ class FaqIndex {
     ?RankingEnhancer $ranking_enhancer = NULL,
     ?SourceGovernanceService $source_governance = NULL,
     ?SourceEligibility $source_eligibility = NULL,
+    ?PassageRetriever $passage_retriever = NULL,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->cache = $cache;
@@ -178,6 +186,57 @@ class FaqIndex {
     $this->rankingEnhancer = $ranking_enhancer;
     $this->sourceGovernance = $source_governance;
     $this->sourceEligibility = $source_eligibility;
+    $this->passageRetriever = $passage_retriever;
+  }
+
+  /**
+   * Tells whether passage retrieval answers first for this search.
+   *
+   * It is switched on by passage_retrieval.mode and needs vector search, so
+   * switching vector search off (or measuring keyword search alone) switches
+   * it off as well.
+   */
+  protected function passageRetrievalActive(): bool {
+    return $this->passageRetriever instanceof PassageRetriever
+      && $this->passageRetriever->mode() === PassageRetriever::MODE_ON
+      && !empty($this->getVectorSearchConfig()['enabled']);
+  }
+
+  /**
+   * Answers a search from the passage store, when it can.
+   *
+   * @return array<int, array<string, mixed>>|null
+   *   The result list, or NULL when passage retrieval is off, was asked for
+   *   one paragraph type only, found nothing or is unavailable. The caller
+   *   then searches the way it did before passages existed.
+   */
+  protected function searchPassages(string $query, int $limit, ?string $type, ?string $cache_key): ?array {
+    if ($type !== NULL || !$this->passageRetrievalActive()) {
+      return NULL;
+    }
+
+    $outcome = $this->passageRetriever->search($query, $limit, $this->getCurrentLanguage());
+    if (($outcome['status'] ?? '') !== 'healthy' || empty($outcome['items'])) {
+      return NULL;
+    }
+
+    $items = array_values($outcome['items']);
+    if ($cache_key) {
+      $this->cache->set($cache_key, $items, time() + self::QUERY_CACHE_TTL, [
+        'node_list',
+        'config:ilas_site_assistant.settings',
+      ]);
+    }
+    $this->recordRetrievalTelemetry(
+      $query,
+      $type,
+      $items,
+      ['enabled' => TRUE, 'should_attempt' => TRUE, 'reason' => 'passage_retrieval'],
+      $outcome,
+      'passage_vector',
+    );
+
+    return $items;
   }
 
   /**
@@ -509,6 +568,13 @@ class FaqIndex {
 
     if (!$index || !$index->status()) {
       throw $this->buildFaqDependencyUnavailableException('search');
+    }
+
+    // Passages first, when switched on. Anything short of a healthy answer
+    // falls through to the search below, which is today's behaviour.
+    $passage_items = $this->searchPassages($query, $limit, $type, $cache_key);
+    if ($passage_items !== NULL) {
+      return $passage_items;
     }
 
     try {

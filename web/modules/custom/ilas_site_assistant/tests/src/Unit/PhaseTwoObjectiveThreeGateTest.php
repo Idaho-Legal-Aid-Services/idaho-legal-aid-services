@@ -151,7 +151,7 @@ final class PhaseTwoObjectiveThreeGateTest extends TestCase {
       $this->assertSame(60, $config['source_governance']['alert_cooldown_minutes']);
 
       $classes = $config['source_governance']['source_classes'];
-      $this->assertSame(['faq_lexical', 'faq_vector', 'resource_lexical', 'resource_vector'], array_keys($classes));
+      $this->assertSame(['faq_lexical', 'faq_vector', 'resource_lexical', 'resource_vector', 'passage_vector'], array_keys($classes));
 
       foreach ($classes as $classPolicy) {
         $this->assertSame('Content Operations Lead', $classPolicy['owner_role']);
@@ -166,7 +166,7 @@ final class PhaseTwoObjectiveThreeGateTest extends TestCase {
     $this->assertArrayHasKey('unknown_ratio_degrade_pct', $schemaMapping);
     $this->assertArrayHasKey('missing_source_url_ratio_degrade_pct', $schemaMapping);
     $classMapping = $schemaMapping['source_classes']['mapping'] ?? [];
-    $this->assertSame(['faq_lexical', 'faq_vector', 'resource_lexical', 'resource_vector'], array_keys($classMapping));
+    $this->assertSame(['faq_lexical', 'faq_vector', 'resource_lexical', 'resource_vector', 'passage_vector'], array_keys($classMapping));
 
     $this->assertStringContainsString('ilas_site_assistant.source_governance:', $services);
     $this->assertStringContainsString("'@ilas_site_assistant.source_governance'", $services);

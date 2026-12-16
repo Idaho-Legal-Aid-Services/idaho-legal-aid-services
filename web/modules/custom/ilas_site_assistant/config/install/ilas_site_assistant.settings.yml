@@ -156,6 +156,7 @@ retrieval:
   resource_fallback_index_id: 'content'
   faq_vector_index_id: 'faq_accordion_vector'
   resource_vector_index_id: 'assistant_resources_vector'
+  passage_vector_index_id: 'assistant_passages_vector'
 
 # Pages the assistant may use as sources. Published pages of the listed node
 # types qualify; pages of any other type must be listed by UUID. Translation
@@ -168,6 +169,22 @@ retrieval_eligibility:
     - legal_content
     - legal_topic
   host_uuids: {  }
+
+# Passage store: one row per quotable piece of an approved page, kept in line
+# with the pages on save and on cron. Fill it once with
+# "drush ilas:passages-rebuild".
+passage_store:
+  # Set to false to stop writing passages, without a release.
+  enabled: true
+
+# Passage retrieval: one vector search over the passage store, asked before
+# the FAQ search. "off" keeps today's behaviour; "on" also needs vector search
+# to be enabled. Environments switch it with ILAS_PASSAGE_RETRIEVAL_MODE.
+passage_retrieval:
+  mode: 'off'
+  # Lowest similarity a passage match may have (0-1). Separate from
+  # vector_search.min_vector_score, which belongs to the FAQ index.
+  min_score: 0.2
 
 vector_search:
   enabled: false
@@ -219,12 +236,14 @@ retrieval_contract:
     - 'faq_vector'
     - 'resource_lexical'
     - 'resource_vector'
+    - 'passage_vector'
   primary_source_classes:
     - 'faq_lexical'
     - 'resource_lexical'
   supplement_source_classes:
     - 'faq_vector'
     - 'resource_vector'
+    - 'passage_vector'
 
 # Retrieve-first augmentation
 # Template-only response types (navigation, topic, service_area, escalation,
@@ -377,6 +396,11 @@ source_governance:
       owner_role: 'Content Operations Lead'
       max_age_days: 180
       require_source_url: true
+    passage_vector:
+      provenance_label: 'search_api.index.assistant_passages_vector'
+      owner_role: 'Content Operations Lead'
+      max_age_days: 180
+      require_source_url: true
   freshness_enforcement:
     enabled: true
 
@@ -411,6 +435,19 @@ vector_index_hygiene:
       queryability_probes:
         -
           label: 'resource_eviction_canary'
+          query: 'eviction'
+          langcode: 'en'
+          top_k: 1
+          min_results: 1
+    passage_vector:
+      owner_role: 'Content Operations Lead'
+      expected_server_id: 'pinecone_vector_passages'
+      expected_metric: 'cosine_similarity'
+      expected_embeddings_engine: 'ilas_voyage__voyage-law-2'
+      expected_dimensions: 1024
+      queryability_probes:
+        -
+          label: 'passage_eviction_canary'
           query: 'eviction'
           langcode: 'en'
           top_k: 1

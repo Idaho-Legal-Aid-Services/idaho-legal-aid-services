@@ -819,9 +819,14 @@ final class VectorIndexHygieneService {
    * Resolves the configured Search API index ID for a managed vector key.
    */
   protected function resolveManagedIndexId(string $index_key): ?string {
+    // The passage index is managed only where the site's configuration lists
+    // it (vector_index_hygiene.managed_indexes.passage_vector); it is not in
+    // the built-in default policy, so code that arrives before its
+    // configuration changes nothing.
     return match ($index_key) {
       'faq_vector' => $this->retrievalConfiguration->getFaqVectorIndexId(),
       'resource_vector' => $this->retrievalConfiguration->getResourceVectorIndexId(),
+      'passage_vector' => $this->retrievalConfiguration->getPassageVectorIndexId(),
       default => NULL,
     };
   }

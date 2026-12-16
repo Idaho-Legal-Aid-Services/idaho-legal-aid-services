@@ -349,6 +349,9 @@ ilas_site_assistant.settings:
         resource_vector_index_id:
           type: string
           label: 'Resource vector Search API index ID'
+        passage_vector_index_id:
+          type: string
+          label: 'Passage vector Search API index ID'
     retrieval_eligibility:
       type: mapping
       label: 'Which pages may be assistant sources'
@@ -368,6 +371,23 @@ ilas_site_assistant.settings:
           sequence:
             type: string
             label: 'Node UUID'
+    passage_store:
+      type: mapping
+      label: 'Passage store'
+      mapping:
+        enabled:
+          type: boolean
+          label: 'Keep passages in line with approved pages on save and on cron'
+    passage_retrieval:
+      type: mapping
+      label: 'Passage retrieval'
+      mapping:
+        mode:
+          type: string
+          label: 'Mode: "off" (not used) or "on" (asked before the FAQ search)'
+        min_score:
+          type: float
+          label: 'Lowest similarity (0-1) a passage match may have'
     retrieval_contract:
       type: mapping
       label: 'Drupal-primary retrieval contract settings (PHARD-06)'
@@ -707,6 +727,22 @@ ilas_site_assistant.settings:
                 require_source_url:
                   type: boolean
                   label: 'Whether resource vector source must include source URL'
+            passage_vector:
+              type: mapping
+              label: 'Passage vector source policy'
+              mapping:
+                provenance_label:
+                  type: string
+                  label: 'Provenance label for passage vector source'
+                owner_role:
+                  type: string
+                  label: 'Governance owner role for passage vector source'
+                max_age_days:
+                  type: integer
+                  label: 'Maximum freshness age in days for passage vector source'
+                require_source_url:
+                  type: boolean
+                  label: 'Whether passage vector source must include source URL'
         freshness_enforcement:
           type: mapping
           label: 'AFRP-20 citation freshness enforcement policy'
@@ -812,6 +848,47 @@ ilas_site_assistant.settings:
                   sequence:
                     type: mapping
                     label: 'Resource vector queryability probe'
+                    mapping:
+                      label:
+                        type: string
+                        label: 'Probe label'
+                      query:
+                        type: string
+                        label: 'Semantic canary query'
+                      langcode:
+                        type: string
+                        label: 'Optional language filter'
+                      top_k:
+                        type: integer
+                        label: 'Maximum query results to fetch'
+                      min_results:
+                        type: integer
+                        label: 'Minimum result count required to pass'
+            passage_vector:
+              type: mapping
+              label: 'Passage vector index hygiene policy'
+              mapping:
+                owner_role:
+                  type: string
+                  label: 'Owner role for passage vector index hygiene'
+                expected_server_id:
+                  type: string
+                  label: 'Expected Search API server id'
+                expected_metric:
+                  type: string
+                  label: 'Expected vector similarity metric'
+                expected_embeddings_engine:
+                  type: string
+                  label: 'Expected embeddings engine id'
+                expected_dimensions:
+                  type: integer
+                  label: 'Expected embedding dimensions'
+                queryability_probes:
+                  type: sequence
+                  label: 'Cheap semantic queryability canaries for passage vectors'
+                  sequence:
+                    type: mapping
+                    label: 'Passage vector queryability probe'
                     mapping:
                       label:
                         type: string

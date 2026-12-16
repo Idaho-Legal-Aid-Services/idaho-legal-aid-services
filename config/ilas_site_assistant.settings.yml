@@ -121,6 +121,7 @@ retrieval:
   resource_fallback_index_id: content
   faq_vector_index_id: faq_accordion_vector
   resource_vector_index_id: assistant_resources_vector
+  passage_vector_index_id: assistant_passages_vector
 retrieval_eligibility:
   enforce: true
   host_bundles:
@@ -149,6 +150,11 @@ retrieval_eligibility:
     - ee7ff800-064c-4042-a788-d8786912d116
     - f2129f0a-2499-45ad-b2f0-0c7bf5b11f4e
     - f7228b9e-56ce-4a87-95ee-64299e028d8e
+passage_store:
+  enabled: true
+passage_retrieval:
+  mode: 'off'
+  min_score: 0.2
 retrieval_contract:
   policy_version: phard_06_v1
   enforcement_mode: advisory
@@ -159,12 +165,14 @@ retrieval_contract:
     - faq_vector
     - resource_lexical
     - resource_vector
+    - passage_vector
   primary_source_classes:
     - faq_lexical
     - resource_lexical
   supplement_source_classes:
     - faq_vector
     - resource_vector
+    - passage_vector
 retrieve_first:
   # Retrieve-first augmentation: attaches retrieval results (and therefore
   # citations + retrieval contract provenance) to template-only response
@@ -285,6 +293,11 @@ source_governance:
       owner_role: 'Content Operations Lead'
       max_age_days: 180
       require_source_url: true
+    passage_vector:
+      provenance_label: search_api.index.assistant_passages_vector
+      owner_role: 'Content Operations Lead'
+      max_age_days: 180
+      require_source_url: true
   freshness_enforcement:
     enabled: true
 vector_index_hygiene:
@@ -318,6 +331,19 @@ vector_index_hygiene:
       queryability_probes:
         -
           label: resource_eviction_canary
+          query: eviction
+          langcode: en
+          top_k: 1
+          min_results: 1
+    passage_vector:
+      owner_role: 'Content Operations Lead'
+      expected_server_id: pinecone_vector_passages
+      expected_metric: cosine_similarity
+      expected_embeddings_engine: ilas_voyage__voyage-law-2
+      expected_dimensions: 1024
+      queryability_probes:
+        -
+          label: passage_eviction_canary
           query: eviction
           langcode: en
           top_k: 1

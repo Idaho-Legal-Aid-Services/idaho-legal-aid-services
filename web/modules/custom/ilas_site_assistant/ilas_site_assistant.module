@@ -204,6 +204,20 @@ function ilas_site_assistant_cron() {
       \Drupal::service('ilas_site_assistant.safety_alert')->checkThresholds();
     }
 
+    // Rebuild the passage store when the list of source pages has changed
+    // (a config import changes it without any page being saved).
+    if (\Drupal::hasService('ilas_site_assistant.passage_builder')) {
+      try {
+        \Drupal::service('ilas_site_assistant.passage_builder')->rebuildIfSourceListChanged();
+      }
+      catch (\Throwable $e) {
+        \Drupal::logger('ilas_site_assistant')->warning('Passage store rebuild failed: @class @error_signature', [
+          '@class' => get_class($e),
+          '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($e),
+        ]);
+      }
+    }
+
     // Run scheduled vector-index hygiene refresh and monitoring snapshots.
     // This is the heaviest cron task — guard with time budget.
     $elapsed = microtime(TRUE) - $start;
@@ -313,6 +327,7 @@ function ilas_site_assistant_form_node_form_alter(array &$form, FormStateInterfa
  */
 function ilas_site_assistant_node_insert(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
+  _ilas_site_assistant_sync_passages($node);
 }
 
 /**
@@ -320,6 +335,7 @@ function ilas_site_assistant_node_insert(NodeInterface $node) {
  */
 function ilas_site_assistant_node_update(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
+  _ilas_site_assistant_sync_passages($node);
 }
 
 /**
@@ -327,6 +343,34 @@ function ilas_site_assistant_node_update(NodeInterface $node) {
  */
 function ilas_site_assistant_node_delete(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
+  _ilas_site_assistant_sync_passages($node, TRUE);
+}
+
+/**
+ * Keeps the passage rows of a saved or deleted page in line with the page.
+ *
+ * A passage problem must never stop a page from saving, so every failure is
+ * logged and swallowed. Does nothing while the store is switched off or its
+ * table does not exist yet.
+ */
+function _ilas_site_assistant_sync_passages(NodeInterface $node, bool $deleted = FALSE): void {
+  if (!\Drupal::hasService('ilas_site_assistant.passage_builder')) {
+    return;
+  }
+  try {
+    $builder = \Drupal::service('ilas_site_assistant.passage_builder');
+    if (!$builder->isStoreReady()) {
+      return;
+    }
+    $deleted ? $builder->removeHost((int) $node->id()) : $builder->syncHost($node);
+  }
+  catch (\Throwable $e) {
+    \Drupal::logger('ilas_site_assistant')->warning('Passage sync failed for node @nid: @class @error_signature', [
+      '@nid' => $node->id(),
+      '@class' => get_class($e),
+      '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($e),
+    ]);
+  }
 }
 
 /**
