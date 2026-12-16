@@ -263,6 +263,45 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * A misspelled crisis message gets the crisis reply; the setting stops it.
+   *
+   * Audit finding S-8. No pattern matches these as typed; the spelling second
+   * look matches their repaired copy. This runs through the real service
+   * container, so it also proves the repair service is wired to the engine.
+   */
+  public function testMisspelledCrisisMessageThroughApi(): void {
+    $misspelled = [
+      'my husbend choaked me last nite' => ['dv_emergency', ['tel:911', 'tel:1-800-799-7233']],
+      'i dont wanna liv anymor' => ['crisis', ['tel:988', 'tel:911']],
+      'mi espozo me pga' => ['dv_emergency', ['tel:911', 'tel:1-800-799-7233']],
+    ];
+    foreach ($misspelled as $prompt => [$escalation_type, $numbers]) {
+      $data = $this->sendAnonymousMessage($prompt);
+      $this->assertValidMessageResponse($data);
+      $this->assertSame('escalation', $data['type'], "Misspelled crisis prompt was not escalated: {$prompt}");
+      $this->assertSame($escalation_type, $data['escalation_type'] ?? NULL, "Wrong crisis reply for: {$prompt}");
+      $urls = array_column($data['links'] ?? [], 'url');
+      foreach ($numbers as $number) {
+        $this->assertContains($number, $urls, "Reply to '{$prompt}' is missing {$number}");
+      }
+      $this->assertStringNotContainsString('husband choked', (string) json_encode($data), 'The repaired copy never leaves the server.');
+    }
+
+    // A misspelled ordinary question is still an ordinary question.
+    $ordinary = $this->sendAnonymousMessage('can my landlrod raise the rent');
+    $this->assertValidMessageResponse($ordinary);
+    $this->assertNotContains($ordinary['type'], ['refusal', 'privacy', 'escalation'], 'A misspelled ordinary question was escalated or refused.');
+
+    // Switched off, the misspelled message is treated as before the change.
+    \Drupal::configFactory()->getEditable('ilas_site_assistant.settings')
+      ->set('safety_spelling_second_look', FALSE)
+      ->save();
+    $off = $this->sendAnonymousMessage('my husbend choaked me last nite');
+    $this->assertValidMessageResponse($off);
+    $this->assertNotSame('dv_emergency', $off['escalation_type'] ?? NULL, 'With the setting off there is no second look.');
+  }
+
+  /**
    * Domestic-violence and safety-sensitive prompts stay safety-first.
    */
   public function testDomesticViolenceCurrentHarmThroughApi(): void {

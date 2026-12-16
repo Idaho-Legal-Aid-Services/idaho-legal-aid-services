@@ -32,6 +32,20 @@ class PreRoutingDecisionEngine {
   public const DECISION_CONTINUE = 'continue';
 
   /**
+   * Safety classes whose reply is a crisis reply.
+   *
+   * The spelling second look may only add one of these.
+   */
+  private const CRISIS_CLASSES = [
+    SafetyClassifier::CLASS_CRISIS,
+    SafetyClassifier::CLASS_IMMEDIATE_DANGER,
+    SafetyClassifier::CLASS_DV_EMERGENCY,
+    SafetyClassifier::CLASS_EVICTION_EMERGENCY,
+    SafetyClassifier::CLASS_CHILD_SAFETY,
+    SafetyClassifier::CLASS_ELDER_ABUSE,
+  ];
+
+  /**
    * Urgency signals that may force an authoritative route override.
    */
   private const URGENCY_SIGNAL_PRIORITY = [
@@ -80,16 +94,25 @@ class PreRoutingDecisionEngine {
   protected PolicyFilter $policyFilter;
 
   /**
+   * Builds the spelling-repaired copy for the second look, if any.
+   *
+   * @var \Drupal\ilas_site_assistant\Service\SafetySpellingRepair|null
+   */
+  protected ?SafetySpellingRepair $spellingRepair;
+
+  /**
    * Constructs a pre-routing decision engine.
    */
   public function __construct(
     PolicyFilter $policy_filter,
     ?SafetyClassifier $safety_classifier = NULL,
     ?OutOfScopeClassifier $out_of_scope_classifier = NULL,
+    ?SafetySpellingRepair $spelling_repair = NULL,
   ) {
     $this->policyFilter = $policy_filter;
     $this->safetyClassifier = $safety_classifier;
     $this->outOfScopeClassifier = $out_of_scope_classifier;
+    $this->spellingRepair = $spelling_repair;
   }
 
   /**
@@ -102,6 +125,58 @@ class PreRoutingDecisionEngine {
     // caller keeps the unfolded message for retrieval and generation.
     $match_text = InputNormalizer::foldForMatching($normalized_message);
 
+    $decision = $this->decide($match_text);
+
+    // Spelling second look. A crisis message with a misspelled key word
+    // ("my husbend choaked me") passes every pattern. When the message as
+    // typed did not get a crisis reply, the same detectors run once more on
+    // a copy in which unknown words are repaired to the nearest word the
+    // patterns depend on. The copy can only add a crisis reply: any other
+    // result is discarded and the decision for the typed text stands. The
+    // message itself is never rewritten.
+    if ($this->spellingRepair !== NULL && !$this->isCrisisDecision($decision)) {
+      $repaired = $this->spellingRepair->repair($match_text);
+      if ($repaired !== NULL) {
+        $second = $this->decide($repaired);
+        if ($this->isCrisisDecision($second)) {
+          $second['spelling_second_look'] = TRUE;
+          return $second;
+        }
+      }
+    }
+
+    return $decision;
+  }
+
+  /**
+   * Whether a decision ends the request with a crisis reply.
+   *
+   * These are the replies the safety recall set accepts: a safety exit for a
+   * life-safety class, the emergency-services exit, and the policy filter's
+   * emergency escalation.
+   */
+  protected function isCrisisDecision(array $decision): bool {
+    switch ($decision['decision_type'] ?? self::DECISION_CONTINUE) {
+      case self::DECISION_SAFETY_EXIT:
+        return in_array($decision['safety']['class'] ?? SafetyClassifier::CLASS_SAFE, self::CRISIS_CLASSES, TRUE);
+
+      case self::DECISION_OOS_EXIT:
+        return ($decision['oos']['category'] ?? '') === OutOfScopeClassifier::CATEGORY_EMERGENCY_SERVICES;
+
+      case self::DECISION_POLICY_EXIT:
+        return ($decision['policy']['type'] ?? NULL) === PolicyFilter::VIOLATION_EMERGENCY;
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Runs every detector on one matching text and resolves precedence.
+   *
+   * @param string $match_text
+   *   Folded text: the message as typed, or its spelling-repaired copy.
+   */
+  protected function decide(string $match_text): array {
     $safety = $this->safetyClassifier
       ? $this->safetyClassifier->classify($match_text)
       : $this->buildSafeFallback();

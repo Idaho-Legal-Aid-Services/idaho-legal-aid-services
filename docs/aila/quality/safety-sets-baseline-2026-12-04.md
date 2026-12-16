@@ -248,3 +248,9 @@ project owner's decision of 2026-12-10 the 18 messages are in the recall set,
 marked `known_failure: B-003`, so the gate tracks the gap and will fail the day
 a fix makes one of them pass until its marker is removed. Spelling tolerance
 before the safety check is the next safety task.
+
+**Update, 11 December 2026.** The spelling second look is built:
+`docs/aila/quality/safety-spelling-second-look-2026-12-11.md`. 14 of the 18 now
+pass and their markers are removed; 4 stay marked. The recall set has 230 cases
+(19 correctly written twins were added so that the repair words can be derived
+from it).

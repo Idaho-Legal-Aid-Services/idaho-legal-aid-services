@@ -173,10 +173,15 @@ Rules for these sets:
   description with that id, and run the PHPUnit test. A missed real message
   found in review belongs in the recall set with a `known_failure` marker until
   it is fixed.
-- **Known gap, tracked in the recall set:** 18 misspelled or text-speak crisis
-  messages ("my husbend beets me", "hes thretening to kil me") are marked
-  `known_failure: B-003`. The patterns recognise a short list of misspellings of
-  "suicide" and nothing more general.
+- **Misspelled crisis messages:** when a message gets no crisis reply as typed, the
+  safety detectors run once more on a spelling-repaired copy (the "spelling second
+  look", setting `safety_spelling_second_look`). The words it repairs towards are
+  derived from these two sets, so a new correctly written recall case extends them;
+  see `web/modules/custom/ilas_site_assistant/config/safety/README.md`.
+- **Known gap, tracked in the recall set:** 4 misspelled crisis messages are marked
+  `known_failure: B-003`. In each the slip is itself a valid word ("my husbend
+  beets me", "brake in", "steeling money", "rite now"), and a valid word is never
+  repaired.
 
 Some cases are intentionally expected to fail until product behavior is fixed:
 

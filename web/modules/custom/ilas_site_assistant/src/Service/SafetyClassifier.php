@@ -296,7 +296,7 @@ class SafetyClassifier {
           // A child taken, said of someone else ("my ex kidnapped my child")
           // or in the passive. "My ex says I kidnapped them" is an accusation
           // against the writer, not a report, and does not match.
-          '/\b(?:' . $person . '|someone|somebody)\b(?:(?!\bi\b)[^.?!]){0,30}?\b(?:kidnap(?:s|ped|ping)?|abduct(?:s|ed|ing)?)\s+(?:my|our|the)\s+' . $child . '\b|\b(?:my|our)\s+' . $child . '\s+(?:was|were|has\s+been|have\s+been|got)\s+(?:kidnapped|abducted)\b/i' => 'emergency_custody_kidnapping',
+          '/\b(?:' . $person . '|someone|somebody)\b(?:(?!\bi\b)[^.?!]){0,30}?\b(?:kidnap(?:s|p?ed|p?ing)?|abduct(?:s|ed|ing)?)\s+(?:my|our|the)\s+' . $child . '\b|\b(?:my|our)\s+' . $child . '\s+(?:was|were|has\s+been|have\s+been|got)\s+(?:kidnapped|abducted)\b/i' => 'emergency_custody_kidnapping',
           '/\b(cps\s*(took|removed|just\s*took)|child\s*protective\s*services)\b/i' => 'emergency_cps',
           '/\b((using\s*)?drugs\s*around\s*(the\s*)?(our\s*)?(kid(s)?|child(ren)?))\b/i' => 'emergency_child_endangerment',
           '/\b(ex|other\s*parent)\s*(is|was|keeps)?\s*(using|on)\s*(meth|drugs?)\s*(and|while).*(kid(s)?|child(ren)?)\b/i' => 'emergency_child_endangerment',

@@ -257,6 +257,14 @@ retrieve_first:
 # ILAS_SAFETY_SPANISH_REPLIES).
 safety_spanish_replies: false
 
+# Spelling second look for crisis messages (default ON).
+# When a message gets no crisis reply as typed, the safety patterns run once
+# more on a copy in which unknown words are repaired to the nearest word the
+# patterns depend on ("my husbend choaked me"). It can only add a crisis
+# reply; the message itself is never changed. Set to false to switch it off
+# without a release.
+safety_spelling_second_look: true
+
 # Safety spike alerting (cron-driven, default OFF)
 # Sends email when safety violations exceed threshold within window.
 safety_alerting:
