@@ -544,4 +544,47 @@ class HardRouteRegistryTest extends TestCase {
     $this->assertNull($action);
   }
 
+  /**
+   * A corrected URL takes the label of the page it now points to.
+   *
+   * The reply builder's services reply offers "Apply for Help" → the apply
+   * page; enforcement sends that button to the services page. It used to
+   * keep the old label, leaving "Apply for Help" pointing at /services.
+   */
+  public function testCorrectedUrlTakesTheMatchingLabel(): void {
+    $enforced = $this->registry->enforceCanonicalUrl([
+      'type' => 'services_overview',
+      'primary_action' => ['label' => 'Apply for Help', 'url' => '/apply-for-help'],
+    ], ['type' => 'services_overview']);
+
+    $this->assertSame(['label' => 'Our Services', 'url' => '/services'], $enforced['primary_action']);
+
+    $apply = $this->registry->enforceCanonicalUrl([
+      'type' => 'apply_cta',
+      'primary_action' => ['label' => 'Start online application', 'url' => 'https://example.com/intake'],
+    ], ['type' => 'apply']);
+
+    $this->assertSame(['label' => 'Apply for Help', 'url' => '/apply-for-help'], $apply['primary_action']);
+  }
+
+  /**
+   * A label whose URL was already right is kept as written.
+   */
+  public function testLabelIsKeptWhenTheUrlWasAlreadyCanonical(): void {
+    $enforced = $this->registry->enforceCanonicalUrl([
+      'type' => 'navigation',
+      'primary_action' => ['label' => 'Apply for Help (Secure)', 'url' => '/apply-for-help'],
+    ], ['type' => 'apply']);
+
+    $this->assertSame(['label' => 'Apply for Help (Secure)', 'url' => '/apply-for-help'], $enforced['primary_action']);
+  }
+
+  /**
+   * The label for services_overview names the page its URL leads to.
+   */
+  public function testServicesOverviewLabelNamesItsOwnPage(): void {
+    $this->assertSame('/services', $this->registry->getCanonicalUrl('services_overview'));
+    $this->assertSame('Our Services', $this->registry->getCanonicalLabel('services_overview'));
+  }
+
 }

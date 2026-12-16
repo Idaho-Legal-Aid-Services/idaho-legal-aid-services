@@ -248,7 +248,9 @@ class HardRouteRegistry {
       'guides_finder' => 'Find Guides',
       'faq' => 'Browse FAQs',
       'services' => 'Our Services',
-      'services_overview' => 'Apply for Help',
+      // The canonical URL for services_overview is the services page (see
+      // HARD_ROUTE_MAP), so its label names that page.
+      'services_overview' => 'Our Services',
       'eligibility' => 'Apply for Help',
       'risk_detector' => 'Take the Assessment',
       'senior_risk_detector' => 'Take the Assessment',
@@ -296,14 +298,22 @@ class HardRouteRegistry {
     }
 
     // Enforce the canonical URL.
-    $canonical_label = $this->getCanonicalLabel($intent_type) ?? 'View Page';
+    $own_label = $this->getCanonicalLabel($intent_type);
+    $canonical_label = $own_label ?? 'View Page';
 
     // Only enforce if primary_action exists.
     if (isset($response['primary_action'])) {
+      $url_was_corrected = (string) ($response['primary_action']['url'] ?? '') !== $canonical_url;
       $response['primary_action']['url'] = $canonical_url;
-      // Preserve label if already set, otherwise use canonical label.
       if (empty($response['primary_action']['label'])) {
         $response['primary_action']['label'] = $canonical_label;
+      }
+      elseif ($url_was_corrected && $own_label !== NULL) {
+        // A label names its destination. The URL had to be corrected, so
+        // the old label named somewhere else ("Apply for Help" was left
+        // pointing at the services page this way). A label whose URL was
+        // already right is kept as written.
+        $response['primary_action']['label'] = $own_label;
       }
     }
     else {

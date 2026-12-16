@@ -334,13 +334,17 @@ class ResponseBuilder {
       case 'services':
         $response['response_mode'] = self::MODE_NAVIGATE;
         $response['type'] = 'services_overview';
+        // The reply's own link is the services page: the same page the hard
+        // route for this intent enforces and resolveIntentUrl() returns.
+        // Apply and the advice line follow it. (This used to name Apply as
+        // the main button while the registry sent that button to /services.)
         $response['primary_action'] = [
-          'label' => 'Apply for Help',
-          'url' => $this->canonicalUrls['apply'],
+          'label' => 'Our Services',
+          'url' => $this->canonicalUrls['services'],
         ];
         $response['secondary_actions'] = array_merge(
           [
-            ['label' => 'Our Services', 'url' => $this->canonicalUrls['services']],
+            ['label' => 'Apply for Help', 'url' => $this->canonicalUrls['apply']],
             ['label' => 'Legal Advice Line', 'url' => $this->canonicalUrls['hotline']],
           ],
           $this->buildServiceAreaActions()

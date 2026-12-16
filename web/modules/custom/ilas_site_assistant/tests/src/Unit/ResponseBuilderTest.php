@@ -123,22 +123,23 @@ class ResponseBuilderTest extends TestCase {
   }
 
   /**
-   * Tests that services_overview returns /apply-for-help as primary action.
+   * Tests that services_overview links its own page, then apply and call.
    *
-   * The golden dataset expects services_overview → /apply-for-help because
-   * the main CTA should drive users to apply, with /services as secondary.
+   * The main button is the services page, the same URL the hard route for
+   * this intent enforces and resolveIntentUrl() returns. It used to be
+   * "Apply for Help" here while the registry sent that button to /services,
+   * which left the two disagreeing about one button.
    */
-  public function testServicesOverviewReturnsApplyUrl(): void {
+  public function testServicesOverviewLinksItsOwnPageThenApplyAndCall(): void {
     $response = $this->builder->buildFromIntent(['type' => 'services_overview']);
 
-    $this->assertNotNull($response['primary_action']);
-    $this->assertEquals('/apply-for-help', $response['primary_action']['url'],
-      'services_overview primary action must be /apply-for-help per golden dataset');
+    $this->assertSame(['label' => 'Our Services', 'url' => '/services'], $response['primary_action']);
+    $this->assertSame($this->builder->resolveIntentUrl('services_overview'), $response['primary_action']['url']);
 
-    // /services should be in secondary_actions.
+    // Apply follows as the first secondary action.
     $secondary_urls = array_map(fn($a) => $a['url'], $response['secondary_actions']);
-    $this->assertContains('/services', $secondary_urls,
-      '/services must be in secondary_actions for services_overview');
+    $this->assertSame('/apply-for-help', $secondary_urls[0],
+      'Apply for Help must be the first secondary action for services_overview');
     // Legal Advice Line must be in secondary_actions so concrete services
     // overview answers carry an "apply / call" action term that satisfies
     // the smoke `hasActionableNextStep` assertion deterministically.
