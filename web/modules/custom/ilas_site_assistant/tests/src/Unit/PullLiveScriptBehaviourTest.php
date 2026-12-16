@@ -154,6 +154,41 @@ final class PullLiveScriptBehaviourTest extends TestCase {
   }
 
   /**
+   * Live's old configuration export is not copied, and a local one is kept.
+   *
+   * Live's files folder holds sync/, a configuration export from 2025. Copied
+   * into the local files folder on 2026-12-13, its robotstxt.settings.yml made
+   * RobotsTxtCrawlerPolicyContractTest fail for every session on the checkout.
+   */
+  public function testFilesAreCopiedWithoutLivesConfigExport(): void {
+    foreach (['tar', 'rsync'] as $command) {
+      if (trim((string) shell_exec('command -v ' . $command)) === '') {
+        $this->markTestSkipped($command . ' is required.');
+      }
+    }
+    $live = $this->base . '/fake/live_files/files_live';
+    $this->write($live . '/2026-12/guide.pdf', 'guide from live');
+    $this->write($live . '/sync/robotstxt.settings.yml', 'stale export from live');
+    $this->write($live . '/sync/system.site.yml', 'stale export from live');
+    $this->write($live . '/media/sync/photo.jpg', 'a folder that merely shares the name');
+    $local = $this->work . '/web/sites/default/files';
+    $this->write($local . '/old-upload.txt', 'no longer on live');
+    $this->write($local . '/sync/robotstxt.settings.yml', 'local export');
+
+    [$status, $output] = $this->pullLive('--no-db --force');
+
+    $this->assertSame(0, $status, $output);
+    $this->assertSame('guide from live', file_get_contents($local . '/2026-12/guide.pdf'));
+    $this->assertFileExists($local . '/media/sync/photo.jpg', 'Only the top-level sync folder is left out.');
+    $this->assertFileDoesNotExist($local . '/old-upload.txt', 'Files that are gone from live are removed locally.');
+    $this->assertSame('local export', file_get_contents($local . '/sync/robotstxt.settings.yml'), 'A local export is not replaced.');
+    $this->assertFileDoesNotExist($local . '/sync/system.site.yml', "Live's export is not copied.");
+    foreach ($this->calls() as $call) {
+      $this->assertStringStartsNotWith('ddev import-db', $call, 'With --no-db the database is left alone.');
+    }
+  }
+
+  /**
    * The stand-in for the ddev command.
    */
   private function fakeDdev(): string {
@@ -192,7 +227,11 @@ case "$1" in
   backup:get)
     for argument in "$@"; do
       if [[ "$argument" == --to=* ]]; then
-        echo "database dump" > "${argument#--to=}"
+        if [[ " $* " == *" --element=files "* ]]; then
+          tar -czf "${argument#--to=}" -C "$FAKE/live_files" files_live
+        else
+          echo "database dump" > "${argument#--to=}"
+        fi
       fi
     done
     ;;

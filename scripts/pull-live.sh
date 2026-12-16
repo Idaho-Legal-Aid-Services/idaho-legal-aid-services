@@ -30,7 +30,7 @@ readonly PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly DOWNLOADS_DIR="$PROJECT_ROOT/.ddev/.downloads"
 readonly FILES_DIR="$PROJECT_ROOT/web/sites/default/files"
 readonly STAGING_DIR="$DOWNLOADS_DIR/files_staging"
-readonly VERSION="1.0.1"
+readonly VERSION="1.0.2"
 
 # Defaults (overridable via pull-live.conf or flags)
 SITE="idaho-legal-aid-services"
@@ -383,10 +383,15 @@ pull_files() {
   # Ensure target exists
   mkdir -p "$FILES_DIR"
 
-  # Rsync into place
+  # Rsync into place.
+  # sync/ is left out in both directions: live's files folder holds an old
+  # configuration export there, which is not content, and a stale copy of
+  # robotstxt.settings.yml in it makes RobotsTxtCrawlerPolicyContractTest fail
+  # (2026-12-13). A local export of that name is neither replaced nor removed.
   rsync -a --delete \
     --exclude='php/' \
     --exclude='.htaccess' \
+    --exclude='/sync/' \
     "$STAGING_DIR/" "$FILES_DIR/"
 
   ok "Files synced to $FILES_DIR"
