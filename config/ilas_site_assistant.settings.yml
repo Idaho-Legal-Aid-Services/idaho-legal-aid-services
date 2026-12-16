@@ -210,6 +210,7 @@ voyage:
     cooldown_seconds: 300
   fallback_on_error: true
 safety_spanish_replies: false
+safety_spelling_second_look: true
 safety_alerting:
   enabled: false
   threshold: 20

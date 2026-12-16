@@ -2258,6 +2258,15 @@ class AssistantApiController extends ControllerBase {
       $safety_flags_for_gate = $pre_routing_decision['urgency_signals'] ?? [];
       $routing_override_intent = $pre_routing_decision['routing_override_intent'];
 
+      if (!empty($pre_routing_decision['spelling_second_look'])) {
+        // The typed text matched no crisis pattern; its spelling-repaired
+        // copy did. Logged without the message, to count how often it fires.
+        $this->logger->notice('[@request_id] Safety spelling second look: crisis reply from the repaired copy, reason=@reason', [
+          '@request_id' => $request_id,
+          '@reason' => $pre_routing_decision['reason_code'],
+        ]);
+      }
+
       if ($debug_mode) {
         $debug_meta['safety_flags'] = $safety_flags_for_gate;
         $debug_meta['safety_classification'] = [
@@ -2281,6 +2290,7 @@ class AssistantApiController extends ControllerBase {
           'winner_source' => $pre_routing_decision['winner_source'],
           'reason_code' => $pre_routing_decision['reason_code'],
           'routing_override_intent' => $routing_override_intent,
+          'spelling_second_look' => !empty($pre_routing_decision['spelling_second_look']),
         ];
         $debug_meta['processing_stages'][] = 'safety_classified';
         $debug_meta['processing_stages'][] = 'oos_classified';

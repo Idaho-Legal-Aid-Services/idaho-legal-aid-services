@@ -256,6 +256,11 @@ services:
       - '@ilas_site_assistant.policy_filter'
       - '@ilas_site_assistant.safety_classifier'
       - '@ilas_site_assistant.out_of_scope_classifier'
+      - '@ilas_site_assistant.safety_spelling_repair'
+
+  ilas_site_assistant.safety_spelling_repair:
+    class: Drupal\ilas_site_assistant\Service\SafetySpellingRepair
+    arguments: ['@config.factory']
 
   ilas_site_assistant.out_of_scope_response_templates:
     class: Drupal\ilas_site_assistant\Service\OutOfScopeResponseTemplates

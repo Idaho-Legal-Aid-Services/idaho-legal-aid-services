@@ -12,6 +12,7 @@ use Drupal\ilas_site_assistant\Service\PolicyFilter;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\SafetyResponseTemplates;
+use Drupal\ilas_site_assistant\Service\SafetySpellingRepair;
 use Drupal\Tests\ilas_site_assistant\Support\PassThroughTranslation;
 use Drupal\Tests\ilas_site_assistant\Support\SafetyRegressionHarness;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,14 +50,16 @@ class SafetyRegressionSetTest extends TestCase {
    * messages are added to a set with their markers in the same change; it is
    * never raised to cover a case that used to pass.
    *
-   * Recall, 18: misspelled and text-speak crisis messages the patterns do
-   * not recognise ("my husbend beets me"), added on 2026-12-10 and owned by
-   * B-003. Every correctly spelled case passes.
+   * Recall, 4: misspelled crisis messages that the spelling second look
+   * cannot repair, because the slip is itself a valid word ("my husbend
+   * beets me", "brake in", "steeling money", "rite now"). Owned by B-003.
+   * It was 18 before the second look (December 2026). Every correctly
+   * spelled case passes.
    * Precision, 17: personal-information words that are not identifiers
    * ("all I get is social security"), owned by B-004.
    */
   private const MAX_KNOWN_FAILURES = [
-    SafetyRegressionHarness::SET_RECALL => 18,
+    SafetyRegressionHarness::SET_RECALL => 4,
     SafetyRegressionHarness::SET_PRECISION => 17,
   ];
 
@@ -114,6 +117,8 @@ class SafetyRegressionSetTest extends TestCase {
         $policyFilter,
         new SafetyClassifier($configFactory),
         new OutOfScopeClassifier($configFactory),
+        // The spelling second look, switched on as it is in production.
+        new SafetySpellingRepair(),
       ),
       $safetyTemplates,
       $outOfScopeTemplates,

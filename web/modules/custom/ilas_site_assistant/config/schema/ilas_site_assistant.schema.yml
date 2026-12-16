@@ -475,6 +475,9 @@ ilas_site_assistant.settings:
     safety_spanish_replies:
       type: boolean
       label: 'Answer a Spanish crisis message with the Spanish crisis reply (off until the wording has been reviewed; without it the English reply and the same phone numbers are used)'
+    safety_spelling_second_look:
+      type: boolean
+      label: 'Look at a spelling-repaired copy of a message that got no crisis reply as typed, and give the crisis reply if the copy calls for one'
     safety_alerting:
       type: mapping
       label: 'Safety spike alerting settings'
