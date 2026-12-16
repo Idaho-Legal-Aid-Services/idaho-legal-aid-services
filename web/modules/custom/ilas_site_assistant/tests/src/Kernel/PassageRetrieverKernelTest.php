@@ -300,6 +300,67 @@ final class PassageRetrieverKernelTest extends KernelTestBase {
   }
 
   /**
+   * While vector search is down, keyword search also accepts any content word.
+   */
+  public function testKeywordSearchIsWidenedOnlyWhileVectorSearchIsDown(): void {
+    $down = ['attempted' => TRUE, 'status' => 'degraded', 'reason' => 'http_transport', 'elapsed_ms' => NULL, 'cacheable' => FALSE, 'items' => []];
+    $question = 'Can my landlord keep my security deposit?';
+    // Search results carry the stored paragraphs, which know their page.
+    $this->short = $this->reload($this->short);
+    $this->long = $this->reload($this->long);
+
+    // Vector search degraded: the strict search found nothing, the wider one
+    // finds the item.
+    $lexical = new PassageRetrieverTestLexicalIndex();
+    $lexical->wideHits = [$this->short];
+    $faq = $this->faqIndex($this->stubRetriever('off', []), $lexical);
+    $faq->vectorOutcome = $down;
+
+    $results = $faq->search($question, 3);
+
+    $this->assertSame(['/resources/security-deposits#getting-your-deposit-back'], array_column($results, 'url'));
+    $this->assertSame('faq_lexical', $results[0]['source_class']);
+    $this->assertSame(
+      [['AND', $question], ['OR', 'landlord keep security deposit']],
+      $lexical->log,
+      'The typed question is searched as typed first; the wider query holds its content words.',
+    );
+
+    // In backoff it is the same.
+    $lexical = new PassageRetrieverTestLexicalIndex();
+    $lexical->wideHits = [$this->short];
+    $faq = $this->faqIndex($this->stubRetriever('off', []), $lexical);
+    $faq->vectorOutcome = ['status' => 'backoff', 'reason' => 'backoff_active'] + $down;
+    $this->assertCount(1, $faq->search($question, 3));
+
+    // Vector search answered (here: nothing relevant): no wider search.
+    $lexical = new PassageRetrieverTestLexicalIndex();
+    $lexical->wideHits = [$this->short];
+    $faq = $this->faqIndex($this->stubRetriever('off', []), $lexical);
+    $this->assertSame([], $faq->search($question, 3));
+    $this->assertSame([['AND', $question]], $lexical->log);
+
+    // One content word: the wider search would be the same search.
+    $lexical = new PassageRetrieverTestLexicalIndex();
+    $lexical->wideHits = [$this->short];
+    $faq = $this->faqIndex($this->stubRetriever('off', []), $lexical);
+    $faq->vectorOutcome = $down;
+    $this->assertSame([], $faq->search('What about my deposit?', 3));
+    $this->assertSame([['AND', 'What about my deposit?']], $lexical->log);
+
+    // Strict matches stay first; wider matches fill the list behind them.
+    $lexical = new PassageRetrieverTestLexicalIndex();
+    $lexical->strictHits = [$this->long];
+    $lexical->wideHits = [$this->long, $this->short];
+    $faq = $this->faqIndex($this->stubRetriever('off', []), $lexical);
+    $faq->vectorOutcome = $down;
+    $this->assertSame(
+      ['/resources/security-deposits#everything-about-deposits', '/resources/security-deposits#getting-your-deposit-back'],
+      array_column($faq->search($question, 3), 'url'),
+    );
+  }
+
+  /**
    * Builds a retriever whose item building can be called directly.
    */
   private function retriever(): PassageRetrieverTestDouble {

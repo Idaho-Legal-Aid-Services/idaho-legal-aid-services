@@ -619,6 +619,7 @@ class FaqIndex {
       // Supplement with vector search if lexical results are sparse.
       $supplement = $this->supplementWithVectorResultsDetailed($items, $query, $limit, $type);
       $items = $this->collapseLanguageCopies($supplement['items']);
+      $items = $this->widenKeywordsWhileVectorIsDown($items, $supplement['vector_outcome'] ?? [], $index, $query, $limit, $type);
 
       if ($cache_key && $this->isVectorOutcomeCacheable($supplement['vector_outcome'])) {
         $this->cache->set($cache_key, $items, time() + self::QUERY_CACHE_TTL, [
@@ -664,6 +665,80 @@ class FaqIndex {
         'legacy',
       );
       return $results;
+    }
+  }
+
+  /**
+   * Adds wider keyword matches while vector search is down.
+   *
+   * Keyword search needs every word of a question to match, so for a whole
+   * sentence it finds little; vector search normally fills that gap. When the
+   * vector search reports "degraded" or "backoff", the keyword search is run
+   * again with the question's meaning-carrying words, any of which may match,
+   * and what it finds is added after the strict matches. Nothing changes while
+   * vector search works, or while it is switched off by configuration.
+   *
+   * @param array $items
+   *   The results so far.
+   * @param array $vector_outcome
+   *   What the vector search reported.
+   * @param object $index
+   *   The keyword index.
+   * @param string $query
+   *   The question as typed; it is not changed.
+   * @param int $limit
+   *   How many results to return.
+   * @param string|null $type
+   *   Optional paragraph type filter.
+   *
+   * @return array
+   *   The results, with wider matches appended up to the limit.
+   */
+  protected function widenKeywordsWhileVectorIsDown(array $items, array $vector_outcome, $index, string $query, int $limit, ?string $type): array {
+    if (!in_array((string) ($vector_outcome['status'] ?? ''), ['degraded', 'backoff'], TRUE) || count($items) >= $limit) {
+      return $items;
+    }
+    $words = RetrievalQueryBuilder::contentWords($query);
+    if (count($words) < 2) {
+      // One word: "any word" and "every word" are the same search.
+      return $items;
+    }
+
+    try {
+      $wide_query = $index->query();
+      $wide_query->getParseMode()->setConjunction('OR');
+      $wide_query->keys(implode(' ', $words));
+      $wide_query->range(0, $limit * self::LANGUAGE_COPY_OVERFETCH);
+      $wide_query->addCondition('search_api_language', $this->getCurrentLanguage());
+      if ($type) {
+        $wide_query->addCondition('paragraph_type', $type);
+      }
+      $results = SentryStageSpan::run('faq.lexical_wide_query', static fn() => $wide_query->execute());
+
+      $seen = [];
+      foreach ($items as $item) {
+        $seen[$item['paragraph_id'] ?? $item['id']] = TRUE;
+      }
+      $wide = [];
+      foreach ($results->getResultItems() as $result_item) {
+        try {
+          $item = $this->buildResultItem($result_item);
+        }
+        catch (\Exception $e) {
+          continue;
+        }
+        if ($item && !isset($seen[$item['paragraph_id'] ?? $item['id']])) {
+          $wide[] = $item;
+        }
+      }
+      $wide = array_values($this->filterItemsByCurrentLanguage($wide));
+
+      return array_slice($this->collapseLanguageCopies(array_merge($items, $wide)), 0, $limit);
+    }
+    catch (\Throwable $e) {
+      // The wider search is a best effort on top of an outage: whatever goes
+      // wrong in it, the strict results stand.
+      return $items;
     }
   }
 
