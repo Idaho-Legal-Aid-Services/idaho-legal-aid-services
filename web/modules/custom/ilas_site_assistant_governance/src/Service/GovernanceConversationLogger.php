@@ -15,7 +15,15 @@ use Psr\Log\LoggerInterface;
  */
 class GovernanceConversationLogger {
 
-  public const RETENTION_DAYS = 90;
+  /**
+   * Days a stored conversation is kept after its last message.
+   *
+   * 30 since December 2026 (90 before), decided by the site lead; the notice
+   * shown to visitors and the privacy policy state this number. Each new
+   * message in a conversation moves its purge date forward. Conversations on
+   * a legal hold are not purged.
+   */
+  public const RETENTION_DAYS = 30;
   public const REDACTION_VERSION = 'v1';
 
   public const FEEDBACK_HELPFUL = 'helpful';
