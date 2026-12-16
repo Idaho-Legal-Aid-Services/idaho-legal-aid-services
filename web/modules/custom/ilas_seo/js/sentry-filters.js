@@ -43,6 +43,16 @@
     /^(La|Ba)$/,
     // Outlook SafeLinks / Edge read-aloud injected script. PHP-A0.
     /Object Not Found Matching Id/,
+    // Safari extension messaging to a closed tab. The rejection carries no
+    // stack frames, so the safari-web-extension denyUrls entry above can
+    // never match it. PHP-9F.
+    /runtime\.sendMessage/,
+    // Cloudflare Turnstile reporting that the visitor's browser failed the
+    // challenge: 300xxx (client execution error) and 600xxx (challenge
+    // execution failure), which Cloudflare attributes to automated visitors.
+    // Seen on /user/login. Other families stay reported, because 1xxxxx and
+    // 4xxxxx mean our own widget is misconfigured. PHP-CZ, PHP-BR.
+    /\[Cloudflare Turnstile\] Error: [36]00\d{3}\b/,
   ];
 
   denyUrls.forEach((pattern) => ds.raven.options.denyUrls.push(pattern));

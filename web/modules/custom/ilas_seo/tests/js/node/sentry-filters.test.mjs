@@ -83,4 +83,41 @@ describe('sentry-filters.js', () => {
       assert.ok(!matches(ignoreErrors, msg), `should keep "${msg}"`);
     }
   });
+
+  test('ignores extension messaging rejections that carry no stack (PHP-9F)', () => {
+    const { ignoreErrors } = load({ raven: { options: {} } }).raven.options;
+    for (const msg of [
+      'Invalid call to runtime.sendMessage(). Tab not found.',
+      'Error: Invalid call to runtime.sendMessage(). Tab not found.',
+    ]) {
+      assert.ok(matches(ignoreErrors, msg), `should ignore "${msg}"`);
+    }
+  });
+
+  test('ignores Turnstile challenge failures in the visitor browser (PHP-CZ, PHP-BR)', () => {
+    const { ignoreErrors } = load({ raven: { options: {} } }).raven.options;
+    for (const msg of [
+      '[Cloudflare Turnstile] Error: 300010.',
+      'TurnstileError: [Cloudflare Turnstile] Error: 300010.',
+      'TurnstileError: [Cloudflare Turnstile] Error: 600010.',
+      '[Cloudflare Turnstile] Error: 300030',
+    ]) {
+      assert.ok(matches(ignoreErrors, msg), `should ignore "${msg}"`);
+    }
+  });
+
+  test('keeps Turnstile errors that mean the widget is misconfigured', () => {
+    const { ignoreErrors } = load({ raven: { options: {} } }).raven.options;
+    for (const msg of [
+      // Invalid sitekey, unknown domain, invalid parameters, bad sitekey format.
+      'TurnstileError: [Cloudflare Turnstile] Error: 110100.',
+      'TurnstileError: [Cloudflare Turnstile] Error: 110200.',
+      'TurnstileError: [Cloudflare Turnstile] Error: 102000.',
+      'TurnstileError: [Cloudflare Turnstile] Error: 400020.',
+      // A seven-digit code is not one of the two ignored families.
+      'TurnstileError: [Cloudflare Turnstile] Error: 3000100.',
+    ]) {
+      assert.ok(!matches(ignoreErrors, msg), `should keep "${msg}"`);
+    }
+  });
 });
