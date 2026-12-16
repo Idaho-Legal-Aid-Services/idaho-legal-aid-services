@@ -1,0 +1,271 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\ilas_site_assistant\Unit;
+
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\StringTranslation\TranslationInterface;
+use Drupal\ilas_site_assistant\Service\AdviceLineSchedule;
+use Drupal\ilas_site_assistant\Service\ContactReplyBuilder;
+use Drupal\ilas_site_assistant\Service\OfficeDirectory;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The four contact replies read exactly as the site lead approved them.
+ */
+#[Group('ilas_site_assistant')]
+final class ContactReplyBuilderTest extends TestCase {
+
+  /**
+   * Office records as OfficeDirectory returns them.
+   */
+  private const OFFICES = [
+    'boise' => [
+      'slug' => 'boise',
+      'name' => 'Boise',
+      'phone' => '208-746-7541',
+      'email' => 'contact@idaholegalaid.org',
+      'hours' => 'Monday, Tuesday, and Thursday: 8:30 a.m. to 4:30 p.m.; Wednesday: by appointment only; Friday: 8:30 a.m. to 3:00 p.m.',
+      'url' => '/contact/offices/boise',
+      'poisoned' => FALSE,
+    ],
+    'coeur_dalene' => [
+      'slug' => 'coeur_dalene',
+      'name' => "Coeur d'Alene",
+      'phone' => '208-746-7541',
+      'email' => 'contact@idaholegalaid.org',
+      'hours' => 'This office is currently closed to the public for in-person visits. We can still help by phone.',
+      'url' => '/contact/offices/coeur-dalene',
+      'poisoned' => FALSE,
+    ],
+    'lewiston' => [
+      'slug' => 'lewiston',
+      'name' => 'Lewiston',
+      'phone' => '208-413-9437',
+      'email' => 'contact@idaholegalaid.org',
+      'hours' => 'Monday, Tuesday, Thursday: 8:30 a.m. to 4:30 p.m. and Friday: 8:30 a.m. to 3:00 p.m.',
+      'url' => '/contact/offices/lewiston',
+      'poisoned' => FALSE,
+    ],
+    'nampa' => [
+      'slug' => 'nampa',
+      'name' => 'Nampa',
+      // A record whose details were withheld by the directory's stale-data
+      // guard: no number, so it cannot be offered.
+      'phone' => '',
+      'email' => 'someone-else@example.org',
+      'hours' => '',
+      'url' => '/contact/offices',
+      'poisoned' => TRUE,
+    ],
+  ];
+
+  /**
+   * Builds the service over a fixed office list.
+   */
+  private function builder(array $offices = self::OFFICES): ContactReplyBuilder {
+    $directory = new class($offices) extends OfficeDirectory {
+
+      public function __construct(private array $records) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function all(): array {
+        return $this->records;
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      public function get(string $slug): ?array {
+        return $this->records[$slug] ?? NULL;
+      }
+
+    };
+
+    return new ContactReplyBuilder($directory, new AdviceLineSchedule(), $this->translation());
+  }
+
+  /**
+   * A translator that returns the English source string unchanged.
+   *
+   * Placeholders are left for TranslatableMarkup to fill in, so a value is
+   * escaped for HTML exactly as it is on the site. A stand-in that filled
+   * them in itself would hide an escaped apostrophe in an office name.
+   */
+  private function translation(): TranslationInterface {
+    return new class implements TranslationInterface {
+
+      /**
+       * {@inheritdoc}
+       */
+      public function translate($string, array $args = [], array $options = []) {
+        // phpcs:ignore Drupal.Semantics.FunctionT.NotLiteralString
+        return new TranslatableMarkup($string, $args, $options, $this);
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      public function translateString(TranslatableMarkup $translated_string) {
+        return $translated_string->getUntranslatedString();
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      public function formatPlural($count, $singular, $plural, array $args = [], array $options = []) {
+        return $count == 1 ? $singular : $plural;
+      }
+
+    };
+  }
+
+  /**
+   * A moment in Mountain time.
+   */
+  private static function at(string $when): \DateTimeImmutable {
+    return new \DateTimeImmutable($when, new \DateTimeZone('America/Boise'));
+  }
+
+  /**
+   * While the line takes calls the reply says so and until when.
+   */
+  public function testAdviceLineOpen(): void {
+    $reply = $this->builder()->adviceLineOpenNow(self::at('2026-12-15 11:20'));
+
+    $this->assertSame('open', $reply['state']);
+    $this->assertSame('Yes, the Legal Advice Line is open right now. It takes calls until 1:30 p.m. Mountain time (12:30 p.m. Pacific). Call 208-746-7541. The line is closed on holidays.', $reply['message']);
+    $this->assertSame('/Legal-Advice-Line', $reply['source_url']);
+  }
+
+  /**
+   * Before opening on a day the line takes calls.
+   */
+  public function testAdviceLineOpensLaterToday(): void {
+    $reply = $this->builder()->adviceLineOpenNow(self::at('2026-12-14 08:05'));
+
+    $this->assertSame('opens_today', $reply['state']);
+    $this->assertSame('The Legal Advice Line opens today at 10:00 a.m. Mountain time (9:00 a.m. Pacific) and takes calls until 1:30 p.m. Call 208-746-7541. The line is closed on holidays.', $reply['message']);
+  }
+
+  /**
+   * Closed: the reply names the next day the line opens.
+   */
+  public function testAdviceLineClosed(): void {
+    $thursday = $this->builder()->adviceLineOpenNow(self::at('2026-12-17 11:00'));
+    $this->assertSame('closed', $thursday['state']);
+    $this->assertSame('The Legal Advice Line is closed right now. It next opens Monday at 10:00 a.m. Mountain time (9:00 a.m. Pacific). Its hours are Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time. You can apply online at any time.', $thursday['message']);
+
+    $monday_afternoon = $this->builder()->adviceLineOpenNow(self::at('2026-12-14 15:00'));
+    $this->assertStringContainsString('It next opens Tuesday at 10:00 a.m. Mountain time', $monday_afternoon['message']);
+    $this->assertStringNotContainsString('open right now', $monday_afternoon['message']);
+  }
+
+  /**
+   * The email reply gives the office pages' address and how to apply.
+   */
+  public function testEmail(): void {
+    $reply = $this->builder()->email();
+
+    $this->assertSame(
+      "Yes. You can email Idaho Legal Aid Services at contact@idaholegalaid.org.\n\n"
+      . 'An email is not an application for legal help. To ask for help, apply online or call the Legal Advice Line at 208-746-7541 (Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time).',
+      $reply['message']
+    );
+    $this->assertSame('contact@idaholegalaid.org', $reply['email']);
+  }
+
+  /**
+   * No address on the office pages: no email reply, and none is made up.
+   */
+  public function testEmailIsNotInvented(): void {
+    $without = array_map(static fn(array $office): array => ['email' => ''] + $office, self::OFFICES);
+    $this->assertNull($this->builder($without)->email());
+
+    // A withheld record's address does not count either.
+    $only_withheld = ['nampa' => self::OFFICES['nampa']];
+    $this->assertNull($this->builder($only_withheld)->email());
+    $this->assertSame('', $this->builder($only_withheld)->contactEmail());
+  }
+
+  /**
+   * After a dropped call the assistant asks which office, with one choice each.
+   */
+  public function testDroppedCallAsksWhichOffice(): void {
+    $reply = $this->builder()->droppedCallAsk();
+
+    $this->assertSame('Sorry your call was cut off. Which office did you call?', $reply['message']);
+    $this->assertSame(
+      [
+        ['id' => 'boise', 'label' => 'Boise'],
+        ['id' => 'coeur_dalene', 'label' => "Coeur d'Alene"],
+        ['id' => 'lewiston', 'label' => 'Lewiston'],
+        ['id' => 'legal_advice_line', 'label' => 'Legal Advice Line'],
+      ],
+      $reply['choices'],
+      'An office without a published number is not offered.'
+    );
+  }
+
+  /**
+   * The second step gives that office's own number and hours.
+   */
+  public function testDroppedCallGivesTheOfficeNumber(): void {
+    $builder = $this->builder();
+
+    $lewiston = $builder->droppedCallAnswer('lewiston');
+    $this->assertSame('Please call the Lewiston office again at (208) 413-9437. Its hours are Monday, Tuesday, Thursday: 8:30 a.m. to 4:30 p.m. and Friday: 8:30 a.m. to 3:00 p.m. This chat cannot arrange a call back.', $lewiston['message']);
+    $this->assertSame('/contact/offices/lewiston', $lewiston['source_url']);
+
+    $boise = $builder->droppedCallAnswer('boise');
+    $this->assertStringStartsWith('Please call the Boise office again at (208) 746-7541. Its hours are Monday, Tuesday, and Thursday: 8:30 a.m.', $boise['message']);
+    $this->assertStringEndsWith('Friday: 8:30 a.m. to 3:00 p.m. This chat cannot arrange a call back.', $boise['message']);
+
+    // An office page that holds a sentence instead of hours keeps its sentence.
+    $closed_to_visitors = $builder->droppedCallAnswer('coeur_dalene');
+    $this->assertSame("Please call the Coeur d'Alene office again at (208) 746-7541. This office is currently closed to the public for in-person visits. We can still help by phone. This chat cannot arrange a call back.", $closed_to_visitors['message']);
+
+    $line = $builder->droppedCallAnswer(ContactReplyBuilder::ADVICE_LINE_CHOICE);
+    $this->assertSame('Please call the Legal Advice Line again at 208-746-7541. Its hours are Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time. This chat cannot arrange a call back.', $line['message']);
+  }
+
+  /**
+   * No number is given for an unknown office or one whose details are withheld.
+   */
+  public function testDroppedCallNeverGuessesNumber(): void {
+    $builder = $this->builder();
+
+    $this->assertNull($builder->droppedCallAnswer('nampa'));
+    $this->assertNull($builder->droppedCallAnswer('spokane'));
+    $this->assertNull($builder->droppedCallAnswer(''));
+  }
+
+  /**
+   * The eligibility reply states the FAQ's rule and decides nothing.
+   */
+  public function testEligibility(): void {
+    $reply = $this->builder()->eligibility();
+
+    $this->assertSame(
+      "I can't tell you from this chat whether you qualify. That is decided when you apply.\n\n"
+      . 'In general, Idaho Legal Aid Services helps people whose household income is at or below 125% of the federal poverty level. That limit depends on how many people live in your household. Your assets, the type of legal problem and our priorities also count, so not everyone under the income limit gets help.' . "\n\n"
+      . 'Applying is free. Apply online, or call the Legal Advice Line at 208-746-7541.',
+      $reply['message']
+    );
+    $this->assertDoesNotMatchRegularExpression('/\byou (do|do not|don\'t|would|will) qualify\b/i', $reply['message']);
+  }
+
+  /**
+   * Directory numbers are shown the way the office pages write them.
+   */
+  public function testDisplayPhone(): void {
+    $this->assertSame('(208) 413-9437', ContactReplyBuilder::displayPhone('208-413-9437'));
+    $this->assertSame('(208) 746-7541', ContactReplyBuilder::displayPhone('2087467541'));
+    $this->assertSame('746-7541', ContactReplyBuilder::displayPhone('746-7541'));
+  }
+
+}

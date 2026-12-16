@@ -349,6 +349,12 @@ class OfficeDirectory {
     $hours = $this->fieldValue($node, 'field_office_hours');
     $counties = $this->fieldValue($node, 'field_county');
     $phone_raw = $this->fieldValue($node, 'field_phone_number');
+    // The office's public contact address. Anything that is not one plain
+    // address is left out: a reply must never show a half-parsed one.
+    $email = mb_strtolower($this->fieldValue($node, 'field_office_email'));
+    if (filter_var($email, FILTER_VALIDATE_EMAIL) === FALSE) {
+      $email = '';
+    }
 
     [$phone_primary, $phone_secondary] = $this->extractPhones($phone_raw);
 
@@ -373,6 +379,7 @@ class OfficeDirectory {
       'address' => $address,
       'phone' => $phone_primary,
       'phone_secondary' => $phone_secondary,
+      'email' => $email,
       'hours' => $hours,
       'url' => $url,
       'counties' => $counties,
