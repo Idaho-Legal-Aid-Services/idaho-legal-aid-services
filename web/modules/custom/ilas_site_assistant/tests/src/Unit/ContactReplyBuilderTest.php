@@ -323,6 +323,61 @@ final class ContactReplyBuilderTest extends TestCase {
   }
 
   /**
+   * The two replies about an application read as the site lead approved them.
+   */
+  public function testApplicationReplies(): void {
+    $builder = $this->builder();
+
+    $this->assertSame(
+      'Thank you for applying. Once your application has been reviewed, an intake specialist will contact you. This chat cannot see your application or say how long that will take.' . "\n\n"
+      . 'If your problem is urgent, or you want to check on your application, call the Legal Advice Line at 208-746-7541 (Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time).',
+      $builder->applicationStatus()['message']
+    );
+    $this->assertSame(
+      'Sorry the online application is giving you trouble. You can apply by phone instead: call 208-746-7541, Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time, or visit your local office.' . "\n\n"
+      . 'Please tell the person you speak to which county you could not pick, so we can fix the form.',
+      $builder->applicationTrouble()['message']
+    );
+    // No waiting time is promised: the site gives none.
+    $this->assertDoesNotMatchRegularExpression('/\\b\\d+\\s+(business\\s+)?(day|week|hour)s?\\b/i', $builder->applicationStatus()['message']);
+  }
+
+  /**
+   * Only questions about an application for legal help are taken.
+   */
+  #[DataProvider('applicationMessages')]
+  public function testWhichApplicationQuestionIsAsked(string $message, ?string $expected): void {
+    $this->assertSame($expected, ContactReplyBuilder::applicationRequest($message), $message);
+  }
+
+  /**
+   * Messages and the application question each asks, if any.
+   */
+  public static function applicationMessages(): array {
+    $status = ContactReplyBuilder::REQUEST_APPLICATION_STATUS;
+    $trouble = ContactReplyBuilder::REQUEST_APPLICATION_TROUBLE;
+    return [
+      ['I already applied. How long until someone calls me?', $status],
+      ['I applied online last week and nobody has called', $status],
+      ['what is the status of my application', $status],
+      ['I submitted my application, what happens next', $status],
+      ['The online application will not let me pick my county. What should I do?', $trouble],
+      ['your form is broken, it keeps giving an error', $trouble],
+      ['I cant submit the application form', $trouble],
+      // Somebody else's application.
+      ['I already applied for SSI, how long until I hear back', NULL],
+      ['I applied for a job with you, when will I hear back', NULL],
+      ['what is the status of my unemployment application', NULL],
+      ['my landlord will not accept my rental application', NULL],
+      ['I applied for a protection order, how long does it take', NULL],
+      ['the court form wont let me save', NULL],
+      // Not yet applied, or nothing wrong.
+      ['how do I apply for help', NULL],
+      ['can I apply online', NULL],
+    ];
+  }
+
+  /**
    * A choice button's id is read strictly: an office slug and nothing else.
    */
   public function testChoiceFromButtonId(): void {

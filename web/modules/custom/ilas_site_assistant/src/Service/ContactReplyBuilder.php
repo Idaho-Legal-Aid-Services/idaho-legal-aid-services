@@ -42,10 +42,31 @@ class ContactReplyBuilder {
   public const REASON_EMAIL = 'contact_email';
   public const REASON_DROPPED_CALL_ASK = 'dropped_call_ask';
   public const REASON_DROPPED_CALL_ANSWER = 'dropped_call_answer';
+  public const REASON_APPLICATION_STATUS = 'application_status';
+  public const REASON_APPLICATION_TROUBLE = 'application_form_trouble';
+
+  /**
+   * A visitor who has applied and asks when they will hear.
+   */
+  public const REQUEST_APPLICATION_STATUS = 'application_status';
+
+  /**
+   * A visitor whom the online application will not let through.
+   */
+  public const REQUEST_APPLICATION_TROUBLE = 'application_form_trouble';
+
+  /**
+   * Applications that are somebody else's: benefits, jobs, courts.
+   *
+   * A message that names one of these is about that application, not about
+   * an application for legal help, and is left to ordinary routing.
+   */
+  private const OTHER_APPLICATIONS = '/\\b(ssi|ssdi|social\\s+security|disability|medicaid|medicare|snap|food\\s*stamps?|ebt|tanf|unemployment|benefits?|section\\s*8|voucher|housing\\s+authority|citizenship|visa|green\\s*card|passport|immigration|job|jobs|position|employment|hired|hiring|resume|internship|career|loan|mortgage|credit|apartment|rental|lease|school|college|license|permit|court|waiver)\\b/i';
 
   public const ADVICE_LINE_URL = '/Legal-Advice-Line';
   public const OFFICES_URL = '/contact/offices';
   public const FAQ_URL = '/faq';
+  public const APPLY_URL = '/apply-for-help';
 
   public function __construct(
     protected ?OfficeDirectory $offices,
@@ -124,6 +145,38 @@ class ContactReplyBuilder {
       return TRUE;
     }
     return $names_us && preg_match('/\bhung\s*up\b/i', $message) === 1;
+  }
+
+  /**
+   * Which question about applying for legal help a message asks, if any.
+   *
+   * Asked of every message before it is routed, so it has to be sure: the
+   * message must be about the organisation's own application, and not name
+   * a benefit, a job or anything else people apply for.
+   *
+   * @return string|null
+   *   REQUEST_APPLICATION_STATUS, REQUEST_APPLICATION_TROUBLE or NULL.
+   */
+  public static function applicationRequest(string $message): ?string {
+    if (preg_match(self::OTHER_APPLICATIONS, $message) === 1) {
+      return NULL;
+    }
+
+    // The online application does not work for them.
+    $names_the_form = preg_match('/\\b(online\\s+(application|intake|form)|apply(ing)?\\s+online|application\\s+form|intake\\s+form|your\\s+(application|form|website|site))\\b/i', $message) === 1;
+    $says_it_fails = preg_match('/\\b(won\'?t|will\\s+not|wouldn\'?t|doesn\'?t|does\\s+not|didn\'?t|can\'?t|cannot|could\\s*n\'?t|unable|not\\s+(working|loading|letting|accepting)|error|broken|stuck|froze|frozen|crash(ed|es)?|keeps?\\s+(failing|rejecting))\\b/i', $message) === 1;
+    if ($names_the_form && $says_it_fails) {
+      return self::REQUEST_APPLICATION_TROUBLE;
+    }
+
+    // They have applied and ask when they will hear.
+    $has_applied = preg_match('/\\b((already|just)\\s+(applied|submitted|filled\\s+(it\\s+)?out|sent\\s+(it\\s+)?in)|applied\\s+(online|already|yesterday|today|last\\s+\\w+|\\w+\\s+(days?|weeks?)\\s+ago|for\\s+(legal\\s+)?help)|submitted\\s+(my|an|the)\\s+application|my\\s+application)\\b/i', $message) === 1;
+    $asks_when = preg_match('/\\b(how\\s+long|when\\s+(will|do|does|can|should)|how\\s+soon|status|hear(d)?\\s+(back|anything|from)|(call|contact|get\\s+back\\s+to)\\s+me|still\\s+waiting|waiting|no\\s+one\\s+(has\\s+)?(called|contacted)|nobody\\s+(has\\s+)?(called|contacted)|what\\s+happens\\s+(next|now))\\b/i', $message) === 1;
+    if ($has_applied && $asks_when) {
+      return self::REQUEST_APPLICATION_STATUS;
+    }
+
+    return NULL;
   }
 
   /**
@@ -281,6 +334,59 @@ class ContactReplyBuilder {
       'message' => implode(' ', $sentences),
       'phone' => $phone,
       'source_url' => (string) ($office['url'] ?? self::OFFICES_URL),
+    ];
+  }
+
+  /**
+   * Answers "I already applied. How long until someone calls me?".
+   *
+   * The site says an intake specialist makes contact once the application
+   * has been reviewed and gives no waiting time, so this gives none.
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function applicationStatus(): array {
+    $paragraphs = [
+      self::plain($this->t('Thank you for applying. Once your application has been reviewed, an intake specialist will contact you. This chat cannot see your application or say how long that will take.')),
+      self::plain($this->t('If your problem is urgent, or you want to check on your application, call the Legal Advice Line at @phone (@hours).', [
+        '@phone' => $this->adviceLinePhone(),
+        '@hours' => $this->adviceLineHours(),
+      ])),
+    ];
+
+    return [
+      'message' => implode("\n\n", $paragraphs),
+      'source_url' => self::APPLY_URL,
+    ];
+  }
+
+  /**
+   * Answers "The online application will not let me pick my county".
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function applicationTrouble(): array {
+    [$first, $last] = AdviceLineSchedule::dayRange();
+    $zone = new \DateTimeZone(AdviceLineSchedule::TIMEZONE);
+    $opens = new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::OPENS, $zone);
+    $closes = new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::CLOSES, $zone);
+
+    $paragraphs = [
+      self::plain($this->t('Sorry the online application is giving you trouble. You can apply by phone instead: call @phone, @first to @last, @opens to @closes Mountain time, or visit your local office.', [
+        '@phone' => $this->adviceLinePhone(),
+        '@first' => $this->dayName($first),
+        '@last' => $this->dayName($last),
+        '@opens' => AdviceLineSchedule::clock($opens, AdviceLineSchedule::TIMEZONE),
+        '@closes' => AdviceLineSchedule::clock($closes, AdviceLineSchedule::TIMEZONE),
+      ])),
+      self::plain($this->t('Please tell the person you speak to which county you could not pick, so we can fix the form.')),
+    ];
+
+    return [
+      'message' => implode("\n\n", $paragraphs),
+      'source_url' => self::APPLY_URL,
     ];
   }
 

@@ -487,6 +487,8 @@ wording the site lead approved on 16 December 2026. The text is in
 | Is there an email address? | The contact address, and that an email is not an application | `field_office_email` on the office pages |
 | My call was cut off | Asks which office, one button each; then that office's number and hours | The office pages (`OfficeDirectory`) |
 | Do I qualify? | The rule the FAQ gives; never a yes or no | The FAQ item on eligibility requirements |
+| I already applied, how long until someone calls? | An intake specialist makes contact once the application is reviewed; no waiting time is given | The Apply for Help page, which gives none |
+| The online application will not let me (pick my county) | Apply by phone or at an office, and tell staff which county failed | The Apply for Help page |
 
 - The replies are chosen in `AssistantApiController::contactReply()`, from the
   `legal_advice_line`, `offices_contact` and `eligibility` intents.

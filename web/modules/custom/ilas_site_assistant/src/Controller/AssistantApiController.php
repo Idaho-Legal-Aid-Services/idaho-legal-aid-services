@@ -1322,6 +1322,7 @@ class AssistantApiController extends ControllerBase {
       'typed_child_selection',
       'dropped_call_choice',
       'dropped_call_report',
+      'application_request',
     ], TRUE);
   }
 
@@ -2892,6 +2893,14 @@ class AssistantApiController extends ControllerBase {
         && ContactReplyBuilder::reportsDroppedCall($user_message)
         && $this->contactReplyBuilder()->droppedCallAsk() !== NULL;
 
+      // The same for the two questions about an application for legal help
+      // already made, or one the online form will not accept: both were
+      // answered by whatever else their words led to (the careers page's
+      // timeline for job applicants, a legal-advice refusal).
+      $application_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
+        ? ContactReplyBuilder::applicationRequest($user_message)
+        : NULL;
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($dropped_call_choice !== NULL) {
@@ -2923,6 +2932,22 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'dropped_call_report';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'dropped_call_report_shortcircuit';
+        }
+      }
+      elseif ($application_request !== NULL) {
+        $intent = [
+          'type' => 'legal_advice_line',
+          'confidence' => 1.0,
+          'source' => 'application_request',
+          'extraction' => [],
+          'application_request' => $application_request,
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'application_request';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'application_request_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -3080,7 +3105,7 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report'], TRUE);
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request'], TRUE);
       if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
@@ -6656,7 +6681,9 @@ class AssistantApiController extends ControllerBase {
 
     // Chip enrichment: if the response doesn't already have topic_suggestions,
     // look up chips from the Top Intents Pack and add as suggestions.
-    if (empty($response['topic_suggestions']) && $this->topIntentsPack) {
+    // Someone who has already applied is not offered "Apply for Help" again.
+    $has_applied = ($response['reason_code'] ?? '') === ContactReplyBuilder::REASON_APPLICATION_STATUS;
+    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$has_applied) {
       $chip_key = $intent['type'] ?? 'unknown';
       $chips = $this->topIntentsPack->getChips($chip_key);
       // Fallback to original_intent when primary key yields no chips.
@@ -7562,6 +7589,29 @@ class AssistantApiController extends ControllerBase {
       'url' => 'tel:' . preg_replace('/\D+/', '', $advice_line_phone),
     ];
     $reply = ['type' => 'navigation', 'response_mode' => 'navigate'];
+
+    $application_request = (string) ($intent['application_request'] ?? '');
+    if ($application_request === ContactReplyBuilder::REQUEST_APPLICATION_STATUS) {
+      return $reply + [
+        'message' => $builder->applicationStatus()['message'],
+        'reason_code' => ContactReplyBuilder::REASON_APPLICATION_STATUS,
+        'links' => [
+          $call_advice_line,
+          ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
+        ],
+      ];
+    }
+    if ($application_request === ContactReplyBuilder::REQUEST_APPLICATION_TROUBLE) {
+      return $reply + [
+        'message' => $builder->applicationTrouble()['message'],
+        'reason_code' => ContactReplyBuilder::REASON_APPLICATION_TROUBLE,
+        'links' => [
+          $call_advice_line,
+          $advice_line,
+          ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
+        ],
+      ];
+    }
 
     if ($branch === 'offices') {
       $choice = (string) ($intent['dropped_call_choice'] ?? '');
