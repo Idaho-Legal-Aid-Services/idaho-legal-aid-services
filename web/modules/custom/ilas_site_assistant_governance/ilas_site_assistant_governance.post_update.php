@@ -789,3 +789,31 @@ function ilas_site_assistant_governance_truncate_nullable_string(mixed $value, i
   $normalized = mb_substr(trim((string) $value), 0, $length);
   return $normalized !== '' ? $normalized : NULL;
 }
+
+/**
+ * Shortens stored conversations to 30 days after their last message.
+ *
+ * Conversation text was kept for 90 days after the last message. The period
+ * is now GovernanceConversationLogger::RETENTION_DAYS (30), and visitors are
+ * told so. This applies the new period to conversations stored before the
+ * change: their purge date moves to 30 days after their last message. The
+ * next cleanup run on cron then deletes those past that date. Conversations
+ * on a legal hold get the new date too and are still kept while held.
+ */
+function ilas_site_assistant_governance_post_update_conversation_retention_30_days(): string {
+  $database = \Drupal::database();
+  if (!$database->schema()->tableExists('ilas_site_assistant_conversation_session')) {
+    return (string) t('No conversation store; nothing to shorten.');
+  }
+
+  $seconds = GovernanceConversationLogger::RETENTION_DAYS * 86400;
+  $updated = $database->update('ilas_site_assistant_conversation_session')
+    ->expression('purge_after', 'last_message_at + :period', [':period' => $seconds])
+    ->where('purge_after > last_message_at + :limit', [':limit' => $seconds])
+    ->execute();
+
+  return (string) t('Moved the purge date of @count stored conversations to @days days after their last message. Those past it are deleted by the next cleanup run, unless on hold.', [
+    '@count' => (int) $updated,
+    '@days' => GovernanceConversationLogger::RETENTION_DAYS,
+  ]);
+}

@@ -1,0 +1,393 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\ilas_site_assistant\Service;
+
+use Drupal\Component\Utility\Html;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslationInterface;
+
+/**
+ * Replies to questions about reaching Idaho Legal Aid Services.
+ *
+ * The wording of every reply here was approved by the site lead on
+ * 16 December 2026. Facts come from the site itself: advice line hours from
+ * AdviceLineSchedule, office numbers, hours and the contact address from the
+ * office pages (OfficeDirectory), the eligibility rule from the FAQ item
+ * "What are Idaho Legal Aid Services' eligibility requirements?".
+ *
+ * Each method returns the message and the page it rests on. Buttons and
+ * links are added where the reply is assembled.
+ *
+ * Without an office directory the replies that need office details (email
+ * address, number after a dropped call) are not given; the advice line and
+ * eligibility replies do not depend on it.
+ */
+class ContactReplyBuilder {
+
+  use StringTranslationTrait;
+
+  /**
+   * The choice offered beside the offices after a dropped call.
+   */
+  public const ADVICE_LINE_CHOICE = 'legal_advice_line';
+
+  /**
+   * What a choice button's action starts with: "dropped_call:lewiston".
+   */
+  public const CHOICE_PREFIX = 'dropped_call:';
+
+  public const REASON_ADVICE_LINE_OPEN = 'advice_line_open_now';
+  public const REASON_EMAIL = 'contact_email';
+  public const REASON_DROPPED_CALL_ASK = 'dropped_call_ask';
+  public const REASON_DROPPED_CALL_ANSWER = 'dropped_call_answer';
+
+  public const ADVICE_LINE_URL = '/Legal-Advice-Line';
+  public const OFFICES_URL = '/contact/offices';
+  public const FAQ_URL = '/faq';
+
+  public function __construct(
+    protected ?OfficeDirectory $offices,
+    protected AdviceLineSchedule $schedule,
+    TranslationInterface $string_translation,
+  ) {
+    $this->stringTranslation = $string_translation;
+  }
+
+  /**
+   * Whether a message about the advice line asks when it can be called.
+   *
+   * "Is the advice line open today?", "what are the hotline hours", "can I
+   * call now". Only meaningful once the message is known to be about the
+   * advice line.
+   */
+  public static function asksWhenAdviceLineIsOpen(string $message): bool {
+    return preg_match('/\b(open|opens|closed?|closes|hours?|today|tonight|tomorrow|now|when|what\s+time|weekends?|(mon|tues|wednes|thurs|fri|satur|sun)day)\b/i', $message) === 1;
+  }
+
+  /**
+   * Whether a message names the advice line.
+   */
+  public static function namesAdviceLine(string $message): bool {
+    return preg_match('/\b(advice\s*line|hot\s*line|help\s*line|intake\s*line)\b/i', $message) === 1;
+  }
+
+  /**
+   * Whether a message asks for an email address to write to.
+   *
+   * A report of an email already sent is not a request for the address.
+   */
+  public static function asksForEmail(string $message): bool {
+    if (preg_match('/\be-?mails?\b/i', $message) !== 1) {
+      return FALSE;
+    }
+    return preg_match('/\b(e-?mailed|(i|we)\s+(already\s+)?sent)\b/i', $message) !== 1;
+  }
+
+  /**
+   * Whether a message says a phone call with the organisation was cut off.
+   *
+   * This is asked of every message, before it is routed, so it has to be
+   * sure. "Cut off" and "disconnected" are also what happens to power, to
+   * benefits and to a phone line, and a call that dropped may have been with
+   * a landlord. A message that names one of those is left to ordinary
+   * routing unless it plainly says the call was with the organisation.
+   */
+  public static function reportsDroppedCall(string $message): bool {
+    $with_us = '(?:you|them|legal\s+aid|ilas|your\s+\w+|the\s+(?:(?:legal\s+)?advice\s+line|hot\s*line|intake\s+line|office|\w+\s+office))';
+
+    // The call itself, optionally with whom it was: "my call got cut off",
+    // "my call to your office was dropped", "the line went dead".
+    $the_call_dropped = [
+      '/\b(?:phone\s*)?call\s+(?:(?:to|with|from)\s+' . $with_us . '\s+)?(?:just\s+|was\s+|got\s+|has\s+been\s+)?(?:cut\s*off|dropped|lost|disconnected)\b/i',
+      '/\bthe\s+line\s+(?:just\s+|went\s+|got\s+)?(?:dropped|dead|cut\s*out)\b/i',
+      '/\blost\s+(?:the|my)\s+(?:call|connection)\b/i',
+    ];
+    foreach ($the_call_dropped as $pattern) {
+      if (preg_match($pattern, $message) === 1) {
+        return TRUE;
+      }
+    }
+
+    $names_us = preg_match('/\b(?:you|your\s+(?:office|staff|people)|legal\s+aid|ilas|advice\s*line|hot\s*line|intake|receptionist)\b/i', $message) === 1;
+    $something_else = preg_match('/\b(?:power|electric\w*|gas|water|utilit\w+|internet|cable|shut\s*-?off|bills?|benefits?|medicaid|snap|food\s*stamps|insurance|service|landlord|collector|court|clerk|judge|police|company|bank|agency|doctor|school|employer|boss|social\s+security|irs)\b/i', $message) === 1;
+    if ($something_else && !$names_us) {
+      return FALSE;
+    }
+
+    if (preg_match('/\b(?:we|i)\s+(?:got|were|was)\s+(?:cut\s*off|disconnected)\b(?!\s+(?:from|of)\b)/i', $message) === 1) {
+      return TRUE;
+    }
+    if (preg_match('/\bdisconnect(?:ed|ion)?\b/i', $message) === 1
+      && preg_match('/\b(?:call(?:ed|s|ing)?|phone|line|talking|speaking|on\s+hold)\b/i', $message) === 1) {
+      return TRUE;
+    }
+    return $names_us && preg_match('/\bhung\s*up\b/i', $message) === 1;
+  }
+
+  /**
+   * The choice a clicked button stands for, if it is one of these choices.
+   *
+   * @return string|null
+   *   An office slug or ADVICE_LINE_CHOICE; NULL for any other button.
+   */
+  public static function choiceFromButtonId(string $button_id): ?string {
+    if (!str_starts_with($button_id, self::CHOICE_PREFIX)) {
+      return NULL;
+    }
+    $choice = substr($button_id, strlen(self::CHOICE_PREFIX));
+    return preg_match('/^[a-z0-9_]{1,64}$/', $choice) === 1 ? $choice : NULL;
+  }
+
+  /**
+   * Answers "Is the advice line open today?".
+   *
+   * @return array{message: string, state: string, source_url: string}
+   *   The message, the schedule state it was written for, and its page.
+   */
+  public function adviceLineOpenNow(\DateTimeInterface $now): array {
+    $status = $this->schedule->statusAt($now);
+    $args = [
+      '@opens' => AdviceLineSchedule::clock($status['opens'], AdviceLineSchedule::TIMEZONE),
+      '@opens_pacific' => AdviceLineSchedule::clock($status['opens'], AdviceLineSchedule::PACIFIC_TIMEZONE),
+      '@closes' => AdviceLineSchedule::clock($status['closes'], AdviceLineSchedule::TIMEZONE),
+      '@closes_pacific' => AdviceLineSchedule::clock($status['closes'], AdviceLineSchedule::PACIFIC_TIMEZONE),
+      '@phone' => $this->adviceLinePhone(),
+      '@day' => $this->dayName((int) $status['opens']->format('N')),
+      '@hours' => $this->adviceLineHours(),
+    ];
+
+    // A clock time ends in a full stop ("1:30 p.m."), which also ends the
+    // sentence it closes: "until @closes Call" is not a typing mistake.
+    $message = match ($status['state']) {
+      AdviceLineSchedule::STATE_OPEN => $this->t('Yes, the Legal Advice Line is open right now. It takes calls until @closes Mountain time (@closes_pacific Pacific). Call @phone. The line is closed on holidays.', $args),
+      AdviceLineSchedule::STATE_OPENS_TODAY => $this->t('The Legal Advice Line opens today at @opens Mountain time (@opens_pacific Pacific) and takes calls until @closes Call @phone. The line is closed on holidays.', $args),
+      default => $this->t('The Legal Advice Line is closed right now. It next opens @day at @opens Mountain time (@opens_pacific Pacific). Its hours are @hours. You can apply online at any time.', $args),
+    };
+
+    return [
+      'message' => self::plain($message),
+      'state' => $status['state'],
+      'source_url' => self::ADVICE_LINE_URL,
+    ];
+  }
+
+  /**
+   * Answers "Is there an email address where I can send questions?".
+   *
+   * @return array{message: string, email: string, source_url: string}|null
+   *   NULL when no office page carries a contact address: the assistant then
+   *   keeps its general offices reply instead of naming an address.
+   */
+  public function email(): ?array {
+    $email = $this->contactEmail();
+    if ($email === '') {
+      return NULL;
+    }
+
+    $paragraphs = [
+      self::plain($this->t('Yes. You can email Idaho Legal Aid Services at @email.', ['@email' => $email])),
+      self::plain($this->t('An email is not an application for legal help. To ask for help, apply online or call the Legal Advice Line at @phone (@hours).', [
+        '@phone' => $this->adviceLinePhone(),
+        '@hours' => $this->adviceLineHours(),
+      ])),
+    ];
+
+    return [
+      'message' => implode("\n\n", $paragraphs),
+      'email' => $email,
+      'source_url' => self::OFFICES_URL,
+    ];
+  }
+
+  /**
+   * Answers a dropped call, first step: asks which office was called.
+   *
+   * @return array{message: string, choices: array<int, array{id: string, label: string}>, source_url: string}|null
+   *   The question, one choice for each office with a published number plus
+   *   the Legal Advice Line, and the offices page. NULL when no office can
+   *   be offered: there is then nothing to choose between.
+   */
+  public function droppedCallAsk(): ?array {
+    $choices = [];
+    foreach ($this->offices?->all() ?? [] as $slug => $office) {
+      if (!empty($office['poisoned']) || ($office['phone'] ?? '') === '') {
+        continue;
+      }
+      $choices[] = ['id' => (string) $slug, 'label' => (string) $office['name']];
+    }
+    if ($choices === []) {
+      return NULL;
+    }
+    $choices[] = ['id' => self::ADVICE_LINE_CHOICE, 'label' => self::plain($this->t('Legal Advice Line'))];
+
+    return [
+      'message' => self::plain($this->t('Sorry your call was cut off. Which office did you call?')),
+      'choices' => $choices,
+      'source_url' => self::OFFICES_URL,
+    ];
+  }
+
+  /**
+   * Second step after a dropped call: the number to call again.
+   *
+   * @param string $choice
+   *   An office slug from OfficeDirectory, or ADVICE_LINE_CHOICE.
+   *
+   * @return array{message: string, phone: string, source_url: string}|null
+   *   NULL when the choice is not an office with a published number.
+   */
+  public function droppedCallAnswer(string $choice): ?array {
+    $no_call_back = self::plain($this->t('This chat cannot arrange a call back.'));
+
+    if ($choice === self::ADVICE_LINE_CHOICE) {
+      $phone = $this->adviceLinePhone();
+      return [
+        'message' => implode(' ', [
+          self::plain($this->t('Please call the Legal Advice Line again at @phone.', ['@phone' => $phone])),
+          self::plain($this->t('Its hours are @hours.', ['@hours' => $this->adviceLineHours()])),
+          $no_call_back,
+        ]),
+        'phone' => $phone,
+        'source_url' => self::ADVICE_LINE_URL,
+      ];
+    }
+
+    $office = $this->offices?->get($choice);
+    if ($office === NULL || !empty($office['poisoned']) || ($office['phone'] ?? '') === '') {
+      return NULL;
+    }
+
+    $phone = self::displayPhone((string) $office['phone']);
+    $sentences = [
+      self::plain($this->t('Please call the @office office again at @phone.', [
+        '@office' => $office['name'],
+        '@phone' => $phone,
+      ])),
+    ];
+    $hours = rtrim(trim((string) ($office['hours'] ?? '')), '.');
+    if ($hours !== '') {
+      // Office pages hold either a list of days and times or a full sentence
+      // (an office closed to visitors, for example). Only the first reads
+      // correctly after "Its hours are".
+      $sentences[] = preg_match('/^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i', $hours) === 1
+        ? self::plain($this->t('Its hours are @hours.', ['@hours' => $hours]))
+        : $hours . '.';
+    }
+    $sentences[] = $no_call_back;
+
+    return [
+      'message' => implode(' ', $sentences),
+      'phone' => $phone,
+      'source_url' => (string) ($office['url'] ?? self::OFFICES_URL),
+    ];
+  }
+
+  /**
+   * Answers "Do I qualify?".
+   *
+   * States the rule the FAQ gives and never tells a visitor that they do or
+   * do not qualify: that is decided when they apply.
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the FAQ page it rests on.
+   */
+  public function eligibility(): array {
+    $paragraphs = [
+      self::plain($this->t("I can't tell you from this chat whether you qualify. That is decided when you apply.")),
+      self::plain($this->t('In general, Idaho Legal Aid Services helps people whose household income is at or below 125% of the federal poverty level. That limit depends on how many people live in your household. Your assets, the type of legal problem and our priorities also count, so not everyone under the income limit gets help.')),
+      self::plain($this->t('Applying is free. Apply online, or call the Legal Advice Line at @phone.', ['@phone' => $this->adviceLinePhone()])),
+    ];
+
+    return [
+      'message' => implode("\n\n", $paragraphs),
+      'source_url' => self::FAQ_URL,
+    ];
+  }
+
+  /**
+   * The contact address the office pages share.
+   *
+   * Offices may in time list different addresses; the one most of them carry
+   * is the organisation's general address.
+   */
+  public function contactEmail(): string {
+    $counts = [];
+    foreach ($this->offices?->all() ?? [] as $office) {
+      $email = mb_strtolower(trim((string) ($office['email'] ?? '')));
+      if ($email !== '' && empty($office['poisoned'])) {
+        $counts[$email] = ($counts[$email] ?? 0) + 1;
+      }
+    }
+    if ($counts === []) {
+      return '';
+    }
+    arsort($counts);
+    return (string) array_key_first($counts);
+  }
+
+  /**
+   * The advice line's number, written 208-746-7541.
+   */
+  public function adviceLinePhone(): string {
+    $digits = preg_replace('/\D+/', '', (string) ResponseGrounder::OFFICIAL_CONTACTS['hotline']['number']) ?? '';
+    return sprintf('%s-%s-%s', substr($digits, 0, 3), substr($digits, 3, 3), substr($digits, 6, 4));
+  }
+
+  /**
+   * The advice line's hours in words.
+   */
+  public function adviceLineHours(): string {
+    [$first, $last] = AdviceLineSchedule::dayRange();
+    $zone = new \DateTimeZone(AdviceLineSchedule::TIMEZONE);
+    // Any date serves: only the clock times are read from it.
+    $opens = new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::OPENS, $zone);
+    $closes = new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::CLOSES, $zone);
+
+    return self::plain($this->t('@first to @last, @opens to @closes Mountain time', [
+      '@first' => $this->dayName($first),
+      '@last' => $this->dayName($last),
+      '@opens' => AdviceLineSchedule::clock($opens, AdviceLineSchedule::TIMEZONE),
+      '@closes' => AdviceLineSchedule::clock($closes, AdviceLineSchedule::TIMEZONE),
+    ]));
+  }
+
+  /**
+   * Writes a directory number (208-413-9437) as (208) 413-9437.
+   */
+  public static function displayPhone(string $phone): string {
+    $digits = preg_replace('/\D+/', '', $phone) ?? '';
+    if (strlen($digits) !== 10) {
+      return $phone;
+    }
+    return sprintf('(%s) %s-%s', substr($digits, 0, 3), substr($digits, 3, 3), substr($digits, 6, 4));
+  }
+
+  /**
+   * Returns a translated sentence as plain text.
+   *
+   * Placeholder values are escaped for HTML by t() ("Coeur d&#039;Alene"),
+   * and the assistant's messages are written to the page as text, not as
+   * HTML, so a visitor would see the entity itself.
+   */
+  protected static function plain(\Stringable|string $markup): string {
+    return Html::decodeEntities((string) $markup);
+  }
+
+  /**
+   * The name of an ISO-8601 weekday (1 = Monday).
+   */
+  protected function dayName(int $day): string {
+    return self::plain(match ($day) {
+      1 => $this->t('Monday'),
+      2 => $this->t('Tuesday'),
+      3 => $this->t('Wednesday'),
+      4 => $this->t('Thursday'),
+      5 => $this->t('Friday'),
+      6 => $this->t('Saturday'),
+      default => $this->t('Sunday'),
+    });
+  }
+
+}

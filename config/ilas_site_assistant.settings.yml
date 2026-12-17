@@ -1,6 +1,6 @@
 _core:
   default_config_hash: 4_eQdtnPp7JizBul8ADHBdQ1xXv7UedEdHv-GG3ayLA
-disclaimer_text: 'I can help you find information on the Idaho Legal Aid Services website. I cannot provide legal advice.'
+disclaimer_text: 'Aila is an automated assistant, not a person. It gives general information, not legal advice.'
 enable_global_widget: true
 enable_assistant_page: true
 enable_faq: true

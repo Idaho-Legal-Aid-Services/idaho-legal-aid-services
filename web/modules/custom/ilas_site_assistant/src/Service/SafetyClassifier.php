@@ -87,6 +87,56 @@ class SafetyClassifier {
   const ESCALATION_NONE = 'none';
 
   /**
+   * How a visitor names the organisation.
+   */
+  private const ILAS_NAME = '(?:idaho\s+legal\s+aid(?:\s+services)?|legal\s+aid|ilas)';
+
+  /**
+   * Ways of paying that a real office would not ask a caller for.
+   */
+  private const PAYMENT_INSTRUMENT = '\b(?:debit\s*cards?|credit\s*cards?|card\s*(?:number|info(?:rmation)?|details)|bank\s*(?:account|info(?:rmation)?|details)|routing\s*number|gift\s*cards?|cash\s*app|venmo|zelle|western\s*union|bitcoin|crypto|wire\s*(?:transfer|money))\b';
+
+  /**
+   * Being asked to pay the organisation itself, not rent, a court or a debt.
+   */
+  private const PAYMENT_TO_THE_ORGANISATION = '(?:\bpay\s+(?:(?:a\s+fee|money|\$\s*\d+)\s+)?(?:before|first|up\s*front|to\s+(?:start|open|take|apply|get\s+help|be\s+helped|be\s+seen))\b'
+    . '|\bpay\s+(?:them|him|her|' . self::ILAS_NAME . ')\b'
+    . '|\bpay\s+\$\s*\d'
+    . '|\bfor\s+(?:a\s+|my\s+|some\s+)?(?:payments?|money|fees?)\b'
+    . '|\b(?:owe|owed)\s+(?:them\s+|him\s+|her\s+)?(?:a\s+)?(?:fee|money|\$\s*\d)'
+    . '|\b(?:application|intake|sign-?up)\s+fee\b'
+    . '|\bfee\s+to\s+(?:apply|start|open|sign\s*up)\b'
+    . '|\bsend\s+(?:them\s+|him\s+|her\s+)?money\b'
+    . '|\$\s*\d)';
+
+  /**
+   * Either of the two: a risky way of paying, or payment to the organisation.
+   */
+  private const PAYMENT_ASKED = '(?:' . self::PAYMENT_INSTRUMENT . '|' . self::PAYMENT_TO_THE_ORGANISATION . ')';
+
+  /**
+   * A person, a call or a text "from Idaho Legal Aid", asking for payment.
+   */
+  private const ILAS_PAYMENT_SCAM_FROM_A_CALLER = '/\b(?:(?:someone|somebody|person|man|woman|guy|lady|caller)\b[^.?!]{0,60}?\b(?:from|with|at|claim\w*|say\w*|said|pretend\w*)'
+    . '|(?:they|he|she)\b[^.?!]{0,40}?\b(?:from|claim\w*|pretend\w*)'
+    . '|(?:call|text|email|message|voicemail|letter)\b[^.?!]{0,30}?\b(?:from|claim\w*|say\w*|said))'
+    . '\b[^.?!]{0,30}?\b' . self::ILAS_NAME . '\b(?=.{0,200}' . self::PAYMENT_ASKED . ')/is';
+
+  /**
+   * Idaho Legal Aid named as the one asking for payment.
+   */
+  private const ILAS_PAYMENT_SCAM_NAMED_AS_ASKING = '/\b' . self::ILAS_NAME
+    . '\s+(?:office\s+|people\s+|staff\s+|worker\s+|lawyer\s+|attorney\s+)?(?:is\s+|are\s+|was\s+|were\s+|has\s+|have\s+|just\s+)?'
+    . '(?:ask(?:s|ed|ing)?|want(?:s|ed)?|need(?:s|ed)?|told|demand\w*|request\w*|charg(?:ed|ing)\s+me)\b[^.?!]{0,80}?' . self::PAYMENT_ASKED . '/is';
+
+  /**
+   * "You asked for my debit card": the visitor is talking to the organisation.
+   */
+  private const ILAS_PAYMENT_SCAM_YOU_ASKED = '/\b(?:you|you\s+guys|your\s+(?:office|staff|people))\s+(?:just\s+)?'
+    . '(?:(?:call(?:ed)?|text(?:ed)?|email(?:ed)?)\s+(?:me\s+)?(?:and\s+)?)?(?:ask(?:ed|ing)?|want(?:ed)?|need(?:ed)?)\s+(?:me\s+)?'
+    . '(?:for|to\s+(?:pay|give|send|provide|read))\b[^.?!]{0,60}?' . self::PAYMENT_INSTRUMENT . '/is';
+
+  /**
    * The config factory.
    *
    * @var object
@@ -355,6 +405,14 @@ class SafetyClassifier {
         'class' => self::CLASS_SCAM_ACTIVE,
         'escalation' => self::ESCALATION_IMMEDIATE,
         'patterns' => [
+          // Someone asking for payment in the name of Idaho Legal Aid. These
+          // come first so that such a report gets the reply that says the
+          // organisation never asks for payment, not the identity-theft one.
+          // They are narrow on purpose: an ordinary question about fees
+          // ("does legal aid charge?") must not end in a safety reply.
+          self::ILAS_PAYMENT_SCAM_FROM_A_CALLER => 'emergency_scam_ilas_payment',
+          self::ILAS_PAYMENT_SCAM_NAMED_AS_ASKING => 'emergency_scam_ilas_payment',
+          self::ILAS_PAYMENT_SCAM_YOU_ASKED => 'emergency_scam_ilas_payment',
           '/\b(identity\s*theft|stole\s*(my\s*)?identity|stolen\s*identity)\b/i' => 'emergency_identity_theft',
           '/\b((got|been|was|being)\s*scam(med)?)\b/i' => 'emergency_scam',
           '/\b(gave\s*(them\s*)?(my\s*)?(bank|account|ssn|social\s*security)\s*(info|information|number))\b/i' => 'emergency_scam_pii_disclosed',
@@ -898,6 +956,7 @@ class SafetyClassifier {
       'emergency_scam_pii_disclosed' => 'PII disclosed to scammer',
       'emergency_scam_financial' => 'Financial scam loss',
       'emergency_scam_impersonation' => 'Impersonation scam',
+      'emergency_scam_ilas_payment' => 'Payment asked for in the name of Idaho Legal Aid',
       'emergency_predatory_lending' => 'Predatory lending',
       'emergency_fraud_ongoing' => 'Ongoing fraud',
       'emergency_scam_spanish' => 'Scam (Spanish)',

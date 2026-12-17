@@ -6,6 +6,7 @@
  */
 
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
+use Drupal\ilas_site_assistant\Service\StorageNotice;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\NodeInterface;
 use Drupal\Core\Site\Settings;
@@ -87,7 +88,8 @@ function ilas_site_assistant_page_attachments(array &$attachments) {
   // stale tokens in cached pages.
   $attachments['#attached']['drupalSettings']['ilasSiteAssistant'] = [
     'apiBase' => '/assistant/api',
-    'disclaimer' => $config->get('disclaimer_text') ?? t('I can help you find information on the Idaho Legal Aid Services website. I cannot provide legal advice.'),
+    'disclaimer' => $config->get('disclaimer_text') ?? StorageNotice::BANNER,
+    'storageNotice' => (new StorageNotice(\Drupal::translation()))->toSettings(),
     'enableFaq' => $config->get('enable_faq') ?? TRUE,
     'enableResources' => $config->get('enable_resources') ?? TRUE,
     'canonicalUrls' => ilas_site_assistant_get_canonical_urls(),

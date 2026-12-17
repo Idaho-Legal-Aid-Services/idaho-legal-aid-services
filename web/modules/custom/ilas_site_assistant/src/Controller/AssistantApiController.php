@@ -9,6 +9,8 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\ilas_site_assistant\Exception\RetrievalDependencyUnavailableException;
 use Drupal\ilas_site_assistant\RequestInput;
+use Drupal\ilas_site_assistant\Service\AdviceLineSchedule;
+use Drupal\ilas_site_assistant\Service\ContactReplyBuilder;
 use Drupal\ilas_site_assistant\Service\IntentRouter;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
@@ -29,6 +31,7 @@ use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\GapReviewDecider;
 use Drupal\ilas_site_assistant\Service\InputNormalizer;
 use Drupal\ilas_site_assistant\Service\PiiRedactor;
+use Drupal\ilas_site_assistant\Service\PlainReplyText;
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
 use Drupal\ilas_site_assistant\Service\ConversationContextSummary;
 use Drupal\ilas_site_assistant\Service\ResponseBuilder;
@@ -613,7 +616,12 @@ class AssistantApiController extends ControllerBase {
     // Every reply leaves through here, so this is where its button lists
     // become the one final `buttons` list (see QuickButtonPipeline). Doing it
     // per reply builder is how duplicates kept coming back.
-    $data = $this->finalizeResponseButtons($data);
+    //
+    // Reply text is made plain first, here for the same reason: replies are
+    // built with t(), which escapes placeholder values for HTML, and the
+    // widget writes them as text ("Coeur d&#039;Alene"). Button labels are
+    // compared by the pipeline, so they have to be final before it runs.
+    $data = $this->finalizeResponseButtons(PlainReplyText::decodeAll($data));
 
     // Keys starting with "_" are pipeline bookkeeping (_grounded,
     // _hard_route_enforced, _all_citations_stale, ...). Per-path unset lists
@@ -1296,6 +1304,8 @@ class AssistantApiController extends ControllerBase {
       'selection_back',
       'selection_recovery',
       'typed_child_selection',
+      'dropped_call_choice',
+      'dropped_call_report',
     ], TRUE);
   }
 
@@ -2836,13 +2846,60 @@ class AssistantApiController extends ControllerBase {
         $selection_back_navigation = $resolved_selection !== NULL;
       }
 
-      if ($resolved_selection === NULL) {
+      // An office picked after "Which office did you call?" is answered with
+      // that office's number. It is looked for first: one of those choices is
+      // labelled "Legal Advice Line", which is also a registered selection.
+      $dropped_call_choice = $resolved_selection === NULL
+        ? $this->droppedCallChoice($context, $user_message, $server_history)
+        : NULL;
+
+      if ($resolved_selection === NULL && $dropped_call_choice === NULL) {
         $resolved_selection = $this->resolveTurnSelection($context, $user_message, $active_selection);
       }
 
+      // A report of a dropped call is recognised here, before routing: the
+      // same report is otherwise routed by whichever other word it carries
+      // ("office", "call", "phone") and only one of those routes asks which
+      // office it was.
+      $dropped_call_report = $resolved_selection === NULL
+        && $dropped_call_choice === NULL
+        && ContactReplyBuilder::reportsDroppedCall($user_message)
+        && $this->contactReplyBuilder()->droppedCallAsk() !== NULL;
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
-      if ($resolved_selection !== NULL) {
+      if ($dropped_call_choice !== NULL) {
+        $intent = [
+          'type' => 'offices_contact',
+          'confidence' => 1.0,
+          'source' => 'dropped_call_choice',
+          'extraction' => [],
+          'dropped_call_choice' => $dropped_call_choice,
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'dropped_call_choice';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'dropped_call_choice_shortcircuit';
+        }
+      }
+      elseif ($dropped_call_report) {
+        $intent = [
+          'type' => 'offices_contact',
+          'confidence' => 1.0,
+          'source' => 'dropped_call_report',
+          'extraction' => [],
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'dropped_call_report';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'dropped_call_report_shortcircuit';
+        }
+      }
+      elseif ($resolved_selection !== NULL) {
         $this->langfuseTracer?->addEvent('selection.short_circuit', [
           'selection_button_id' => $resolved_selection['button_id'] ?? NULL,
           'selection_label' => $resolved_selection['label'] ?? NULL,
@@ -2997,7 +3054,8 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      if (!empty($server_history) && $this->isOfficeDetailRequest($user_message)) {
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report'], TRUE);
+      if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
         if ($office_from_context) {
@@ -3025,7 +3083,7 @@ class AssistantApiController extends ControllerBase {
         '/\b(next\s*step|what\s*do\s*i\s*do|what\s*should\s*i\s*do|how\s*do\s*i\s+(?:start|proceed))\b/iu',
         mb_strtolower($user_message)
       );
-      if (self::shouldApplyHousingEvictionContinuityGuard(
+      if (!$is_dropped_call_turn && self::shouldApplyHousingEvictionContinuityGuard(
         $intent,
         $generic_followup_intents,
         $server_history,
@@ -3773,6 +3831,7 @@ class AssistantApiController extends ControllerBase {
           'topic_id' => $normalized_intent === 'thanks' ? NULL : ($intent['topic_id'] ?? NULL),
           'topic' => $normalized_intent === 'thanks' ? NULL : ($intent['topic'] ?? NULL),
           'response_type' => $response['type'] ?? NULL,
+          'reason_code' => is_string($response['reason_code'] ?? NULL) ? $response['reason_code'] : NULL,
         ];
         // Keep only last 10 entries (5 exchanges).
         $server_history = array_slice($server_history, -10);
@@ -5628,6 +5687,11 @@ class AssistantApiController extends ControllerBase {
         $is_hotline_hours_request = (bool) preg_match('/\b(hours?\s*(can|do)\s*i\s*call|linea\s*de\s*ayuda|legal\s*advice\s*line|hotline)\b/u', mb_strtolower($message));
 
         if ($page_key === 'offices') {
+          $contact_reply = $this->contactReply('offices', $intent, $message, $canonical_urls);
+          if ($contact_reply !== NULL) {
+            $response = array_merge($response, $contact_reply);
+            break;
+          }
           // Guard against office over-routing: hotline-hours requests should
           // resolve to hotline guidance, not office navigation.
           if ($is_hotline_hours_request) {
@@ -6053,6 +6117,11 @@ class AssistantApiController extends ControllerBase {
         break;
 
       case 'hotline':
+        $contact_reply = $this->contactReply('hotline', $intent, $message, $canonical_urls);
+        if ($contact_reply !== NULL) {
+          $response = array_merge($response, $contact_reply);
+          break;
+        }
         $response['cta'] = $this->t('Contact Hotline');
         $response['message'] = $this->t('Our Legal Advice Line can help, and Spanish interpretation is available. Here\'s the information:');
         break;
@@ -6063,6 +6132,11 @@ class AssistantApiController extends ControllerBase {
         break;
 
       case 'offices':
+        $contact_reply = $this->contactReply('offices', $intent, $message, $canonical_urls);
+        if ($contact_reply !== NULL) {
+          $response = array_merge($response, $contact_reply);
+          break;
+        }
         $is_hotline_hours_request = (bool) preg_match('/\b(hours?\s*(can|do)\s*i\s*call|linea\s*de\s*ayuda|legal\s*advice\s*line|hotline|call\s*anytime|appointment)\b/u', mb_strtolower($message));
         if ($is_hotline_hours_request) {
           $response['type'] = 'navigation';
@@ -6162,8 +6236,10 @@ class AssistantApiController extends ControllerBase {
         break;
 
       case 'eligibility':
-        $response['message'] = $this->t('ILAS provides free legal help to low-income Idahoans. Eligibility is generally based on income and the type of legal issue. To find out if you qualify, you can apply online or call our Legal Advice Line.');
-        $response['caveat'] = $this->t('Note: Eligibility depends on your specific situation. Applying is the best way to find out if we can help.');
+        // Wording approved by the site lead on 16 December 2026: the rule the
+        // FAQ gives, and that the decision is made on applying. It says what
+        // the old caveat said, so no caveat follows it.
+        $response['message'] = $this->contactReplyBuilder()->eligibility()['message'];
         $response['links'] = [
           ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'],
           ['label' => $this->t('Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'],
@@ -7404,6 +7480,135 @@ class AssistantApiController extends ControllerBase {
   protected function isExplicitSiteFeedbackRequest(string $message): bool {
     $normalized = mb_strtolower(trim($message));
     return (bool) preg_match('/\b(website|site|service|staff|feedback|review|suggestion|comment|experience|pagina|sitio|servicio|comentario|sugerencia)\b/u', $normalized);
+  }
+
+  /**
+   * The builder of the approved contact replies.
+   */
+  protected function contactReplyBuilder(): ContactReplyBuilder {
+    return new ContactReplyBuilder($this->officeDirectory, new AdviceLineSchedule(), $this->getStringTranslation());
+  }
+
+  /**
+   * The moment "now" a reply is written for.
+   */
+  protected function currentMoment(): \DateTimeImmutable {
+    return new \DateTimeImmutable('now');
+  }
+
+  /**
+   * Builds one of the approved contact replies when the turn asks for one.
+   *
+   * @param string $branch
+   *   'hotline' when the turn is about the advice line, 'offices' when it is
+   *   about reaching an office.
+   * @param array $intent
+   *   The turn's intent; `dropped_call_choice` holds the office a visitor
+   *   chose after a dropped call.
+   * @param string $message
+   *   The visitor's message.
+   * @param array $canonical_urls
+   *   The site's canonical URLs.
+   *
+   * @return array|null
+   *   Reply fields to lay over the intent's skeleton, or NULL to keep it.
+   */
+  protected function contactReply(string $branch, array $intent, string $message, array $canonical_urls): ?array {
+    $builder = $this->contactReplyBuilder();
+    $advice_line_phone = $builder->adviceLinePhone();
+    $apply = ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'];
+    $advice_line = ['label' => $this->t('Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'];
+    $call_advice_line = [
+      'label' => $this->t('Call @phone', ['@phone' => $advice_line_phone]),
+      'url' => 'tel:' . preg_replace('/\D+/', '', $advice_line_phone),
+    ];
+    $reply = ['type' => 'navigation', 'response_mode' => 'navigate'];
+
+    if ($branch === 'offices') {
+      $choice = (string) ($intent['dropped_call_choice'] ?? '');
+      $answer = $choice !== '' ? $builder->droppedCallAnswer($choice) : NULL;
+      if ($answer !== NULL) {
+        return $reply + [
+          'message' => $answer['message'],
+          'reason_code' => ContactReplyBuilder::REASON_DROPPED_CALL_ANSWER,
+          'links' => [
+            [
+              'label' => $this->t('Call @phone', ['@phone' => $answer['phone']]),
+              'url' => 'tel:' . preg_replace('/\D+/', '', $answer['phone']),
+            ],
+          ],
+        ];
+      }
+
+      $ask = ContactReplyBuilder::reportsDroppedCall($message) ? $builder->droppedCallAsk() : NULL;
+      if ($ask !== NULL) {
+        return $reply + [
+          'message' => $ask['message'],
+          'reason_code' => ContactReplyBuilder::REASON_DROPPED_CALL_ASK,
+          // The reply's own choices: one button for each office.
+          'topic_suggestions' => array_map(static fn(array $choice): array => [
+            'label' => $choice['label'],
+            'action' => ContactReplyBuilder::CHOICE_PREFIX . $choice['id'],
+          ], $ask['choices']),
+        ];
+      }
+
+      $email = ContactReplyBuilder::asksForEmail($message) ? $builder->email() : NULL;
+      if ($email !== NULL) {
+        return $reply + [
+          'message' => $email['message'],
+          'reason_code' => ContactReplyBuilder::REASON_EMAIL,
+          'links' => [
+            ['label' => $this->t('Email @email', ['@email' => $email['email']]), 'url' => 'mailto:' . $email['email']],
+            $apply,
+            $advice_line,
+          ],
+        ];
+      }
+    }
+
+    $about_advice_line = $branch === 'hotline' || ContactReplyBuilder::namesAdviceLine($message);
+    if ($about_advice_line && ContactReplyBuilder::asksWhenAdviceLineIsOpen($message)) {
+      $open = $builder->adviceLineOpenNow($this->currentMoment());
+      return $reply + [
+        'message' => $open['message'],
+        'reason_code' => ContactReplyBuilder::REASON_ADVICE_LINE_OPEN,
+        // Closed: the number is no use right now, the application is.
+        'links' => $open['state'] === AdviceLineSchedule::STATE_CLOSED
+          ? [$apply, $advice_line]
+          : [$call_advice_line, $advice_line, $apply],
+      ];
+    }
+
+    return NULL;
+  }
+
+  /**
+   * The office a visitor names after being asked which office they called.
+   *
+   * A clicked choice carries its own id. A typed answer counts only when the
+   * reply before it was that question.
+   *
+   * @return string|null
+   *   An office slug, ContactReplyBuilder::ADVICE_LINE_CHOICE, or NULL when
+   *   this turn is not an answer to that question.
+   */
+  protected function droppedCallChoice(array $context, string $message, array $server_history): ?string {
+    $button_id = is_array($context['selection'] ?? NULL) ? (string) ($context['selection']['button_id'] ?? '') : '';
+    $clicked = ContactReplyBuilder::choiceFromButtonId($button_id);
+    if ($clicked !== NULL) {
+      return $clicked;
+    }
+
+    $previous = $server_history === [] ? [] : $server_history[array_key_last($server_history)];
+    if (!is_array($previous) || ($previous['reason_code'] ?? NULL) !== ContactReplyBuilder::REASON_DROPPED_CALL_ASK) {
+      return NULL;
+    }
+    if (ContactReplyBuilder::namesAdviceLine($message)) {
+      return ContactReplyBuilder::ADVICE_LINE_CHOICE;
+    }
+    $office = $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message);
+    return is_array($office) && !empty($office['slug']) ? (string) $office['slug'] : NULL;
   }
 
   /**

@@ -473,3 +473,48 @@ Fallback policy keywords are code-owned for governance review:
 ## License
 
 Proprietary - Idaho Legal Aid Services
+
+## Contact replies
+
+Four questions about reaching Idaho Legal Aid Services get a fixed reply whose
+wording the site lead approved on 16 December 2026. The text is in
+`src/Service/ContactReplyBuilder.php` and is pinned word for word by
+`ContactReplyBuilderTest`; change the wording only with the site lead.
+
+| Question | Reply | Facts come from |
+|---|---|---|
+| Is the advice line open (today, now, what hours)? | Open or closed right now, and when it next opens | `AdviceLineSchedule` (the hours on the Legal Advice Line page). Holidays are not known, so the reply says the line is closed on them |
+| Is there an email address? | The contact address, and that an email is not an application | `field_office_email` on the office pages |
+| My call was cut off | Asks which office, one button each; then that office's number and hours | The office pages (`OfficeDirectory`) |
+| Do I qualify? | The rule the FAQ gives; never a yes or no | The FAQ item on eligibility requirements |
+
+- The replies are chosen in `AssistantApiController::contactReply()`, from the
+  `legal_advice_line`, `offices_contact` and `eligibility` intents.
+- An office chosen after "Which office did you call?" arrives either as a
+  clicked button (`dropped_call:<office>`) or as a typed name on the very next
+  turn; `droppedCallChoice()` recognises both. Each stored turn keeps its
+  reply's `reason_code` for this.
+- Reply text leaves the controller as plain text (`PlainReplyText`), because
+  the widget writes it as text and `t()` escapes placeholder values for HTML.
+
+## Notice before the first message
+
+Wording approved by the site lead on 16 December 2026; the full text is in the
+comment at the top of `src/Service/StorageNotice.php`.
+
+- Its first two sentences (what Aila is, and that it does not give legal
+  advice) are the setting `disclaimer_text`, the line always shown above the
+  chat.
+- The rest (do not type personal details, what is stored and for how long, the
+  privacy policy) comes from `StorageNotice` and is drawn by the widget as the
+  first thing in every conversation (`showStorageNotice()`), on every page and
+  on `/assistant`.
+- `/assistant` shows all of it. The pop-up is small, and the whole notice
+  filled most of its chat area, so there it shows the sentence about personal
+  details and a "What is stored?" control that opens the rest in place (the
+  site lead's decision of 16 December 2026).
+- The 30 days in the notice is `StorageNotice::RETENTION_DAYS`. The governance
+  module keeps and deletes the text; its `StorageNoticeRetentionTest` fails if
+  that number and `GovernanceConversationLogger::RETENTION_DAYS` differ.
+- The notice is English only until a Spanish wording has been reviewed.
+

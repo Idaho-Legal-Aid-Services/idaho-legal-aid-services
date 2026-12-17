@@ -85,13 +85,15 @@ export async function loadWidget(replies, options = {}) {
   window.console = Object.assign({}, console, { error: () => {}, warn: () => {} });
   window.Drupal = { t: (s) => s, behaviors: {} };
   window.drupalSettings = {
-    ilasSiteAssistant: {
+    // options.settings adds to or replaces these, for a test that needs a
+    // setting the others do not (the storage notice, for example).
+    ilasSiteAssistant: Object.assign({
       apiBase: '/assistant/api',
       disclaimer: 'Not legal advice.',
       welcomeMessage: 'Hello',
       canonicalUrls: { hotline: '/Legal-Advice-Line', apply: '/apply-for-help' },
       pageMode: false,
-    },
+    }, options.settings || {}),
   };
   window.once = (id, selector, context) => Array.from((context || window.document).querySelectorAll(selector));
 
