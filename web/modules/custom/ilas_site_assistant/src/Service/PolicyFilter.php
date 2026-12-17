@@ -632,6 +632,8 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
    *   TRUE if the message requests legal advice.
    */
   protected function requestsLegalAdvice(string $message) {
+    $message = self::withoutAdviceLineName($message);
+
     if (!$this->matchesPatterns($message, $this->legalAdvicePatterns)) {
       return FALSE;
     }
@@ -697,9 +699,24 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
   }
 
   /**
+   * Sets the name of the organisation's phone service aside.
+   *
+   * "Legal Advice Line" is a name, not a request for legal advice. With the
+   * name left in, every question about the line ("what are the legal advice
+   * line hours") and a click on the assistant's own "Legal Advice Line"
+   * button were refused as requests for advice. Any other "legal advice" in
+   * the same message still counts.
+   */
+  private static function withoutAdviceLineName(string $message): string {
+    return (string) preg_replace('/\blegal\s+advice\s+lines?\b/i', ' ', $message);
+  }
+
+  /**
    * Checks whether a code-owned legal-advice keyword is present.
    */
   protected function matchesGovernedLegalAdviceKeyword(string $message): bool {
+    $message = self::withoutAdviceLineName($message);
+
     foreach (self::GOVERNED_LEGAL_ADVICE_KEYWORDS as $keyword) {
       if (stripos($message, $keyword) !== FALSE) {
         return TRUE;
