@@ -35,6 +35,9 @@ module.exports = defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: 'output/playwright-a11y/report' }],
+    // Fails the run when the skipped tests are not exactly the ones listed
+    // for the gate named by A11Y_GATE in tests/a11y/expected-skips.json.
+    ['./tests/a11y/helpers/skip-guard-reporter.js'],
   ],
   outputDir: 'output/playwright-a11y/test-results',
   use: {

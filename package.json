@@ -28,6 +28,7 @@
     "test:a11y": "playwright test --config=playwright.a11y.config.js",
     "test:a11y:headed": "playwright test --config=playwright.a11y.config.js --headed",
     "test:a11y:install": "playwright install chromium",
+    "test:a11y:selftest": "node --test tests/a11y-selftest/*.test.mjs",
     "test:a11y:report": "playwright show-report output/playwright-a11y/report",
     "test:phpunit:host": "bash scripts/ci/run-host-phpunit.sh",
     "test:fast": "bash scripts/ci/test-fast.sh",

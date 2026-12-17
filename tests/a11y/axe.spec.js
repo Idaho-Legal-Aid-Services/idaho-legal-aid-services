@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ROUTES, runAxe, formatViolations, gotoIfPresent } = require('./helpers/a11y-utils');
+const { ROUTES, runAxe, formatViolations, gotoRoute } = require('./helpers/a11y-utils');
 
 /**
  * Broad axe-core scan against a small allowlist of representative routes.
@@ -8,8 +8,10 @@ const { ROUTES, runAxe, formatViolations, gotoIfPresent } = require('./helpers/a
  *   - serious + critical impact violations FAIL the build
  *   - moderate + minor are reported in the test output but do not block
  *
- * Routes are configurable via A11Y_ROUTE_* env vars. Empty values cause the
- * test for that route to be skipped, so CI can opt in incrementally.
+ * Routes are configurable via A11Y_ROUTE_* env vars. An empty value switches
+ * the test for that route off. A gate accepts that skip only when the test is
+ * listed, with its reason, in tests/a11y/expected-skips.json. A route that is
+ * switched on and returns an error page or redirects elsewhere fails.
  */
 
 const targets = [
@@ -19,12 +21,22 @@ const targets = [
   { name: 'standard-content-page', path: ROUTES.standard },
 ];
 
-for (const { name, path } of targets) {
-  test(`axe scan: ${name} (${path || 'unset'})`, async ({ page }, testInfo) => {
-    test.skip(!path, `Route for ${name} not configured (set A11Y_ROUTE_${name.toUpperCase().replace(/-/g, '_')}).`);
+// The setting that switches each target on. Not derivable from the name.
+const ROUTE_SETTING = {
+  home: 'HOME',
+  'resources-by-service': 'RESOURCES',
+  assistant: 'ASSISTANT',
+  'standard-content-page': 'STANDARD',
+};
 
-    const ok = await gotoIfPresent(page, path);
-    test.skip(!ok, `Route ${path} returned HTTP error or could not be loaded.`);
+for (const { name, path } of targets) {
+  // The title carries no path, so it is the same whether the route is on or
+  // off: tests/a11y/expected-skips.json names tests by title.
+  test(`axe scan: ${name}`, async ({ page }, testInfo) => {
+    testInfo.annotations.push({ type: 'route', description: path || 'off' });
+    test.skip(!path, `Route for ${name} is switched off (A11Y_ROUTE_${ROUTE_SETTING[name]} is empty).`);
+
+    await gotoRoute(page, path);
 
     const { results, blocking } = await runAxe(page);
 

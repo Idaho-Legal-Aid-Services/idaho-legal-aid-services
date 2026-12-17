@@ -304,6 +304,9 @@ jobs:
       # /assistant has known legacy color-contrast violations; opt-in only.
       A11Y_ROUTE_ASSISTANT: ${{ vars.A11Y_ROUTE_ASSISTANT || '' }}
       A11Y_ROUTE_STANDARD: ${{ vars.A11Y_ROUTE_STANDARD || '/what-we-do/resources' }}
+      # Names this gate's list in tests/a11y/expected-skips.json. A skipped
+      # test that is not on that list fails the job.
+      A11Y_GATE: hosted
 
     steps:
       - name: Checkout repository
@@ -331,9 +334,11 @@ jobs:
           fi
 
           if [[ -z "${A11Y_BASE_URL:-}" ]]; then
-            echo "::warning file=.github/workflows/quality-gate.yml::Skipping a11y gate: no A11Y_BASE_URL or ASSISTANT_BASE_URL configured. Set repo var/secret A11Y_BASE_URL to enable."
+            # A gate that tests nothing must not pass. Until 2026-12 this
+            # branch printed a warning and exited 0.
+            echo "::error file=.github/workflows/quality-gate.yml::The accessibility gate has no site address: none of A11Y_BASE_URL, ASSISTANT_BASE_URL or ILAS_ASSISTANT_URL is set."
             echo "available=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 1
           fi
 
           echo "PLAYWRIGHT_BASE_URL=$A11Y_BASE_URL" >> "$GITHUB_ENV"
@@ -390,6 +395,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Prove the gate fails on error pages, redirects and unlisted skips
+        # Runs the real suite against a small local site whose routes return
+        # a 404 and a redirect, and with skips that are not on the list.
+        run: npm run test:a11y:selftest
+
       - name: Set up DDEV
         uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
         with:
@@ -406,6 +416,10 @@ jobs:
           A11Y_ROUTE_RESOURCES: ''
           A11Y_ROUTE_ASSISTANT: ''
           A11Y_ROUTE_STANDARD: ''
+          # The three routes switched off above are skipped. Each is listed,
+          # with its reason, under "local" in tests/a11y/expected-skips.json;
+          # any other skip fails the job.
+          A11Y_GATE: local
         run: npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js
 
       - name: Upload local a11y gate artifacts
