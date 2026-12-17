@@ -418,9 +418,12 @@ jobs:
           A11Y_ROUTE_HOME: '/'
           A11Y_ROUTE_IMPACT_CARDS: '/'
           A11Y_ROUTE_RESOURCES: ''
-          A11Y_ROUTE_ASSISTANT: ''
+          # The assistant page is scanned since its contrast was fixed
+          # (2026-12); the module provides the route, so the site built here
+          # has it without seeded content.
+          A11Y_ROUTE_ASSISTANT: '/assistant'
           A11Y_ROUTE_STANDARD: ''
-          # The three routes switched off above are skipped. Each is listed,
+          # The two routes switched off above are skipped. Each is listed,
           # with its reason, under "local" in tests/a11y/expected-skips.json;
           # any other skip fails the job.
           A11Y_GATE: local

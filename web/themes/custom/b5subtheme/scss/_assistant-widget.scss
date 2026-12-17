@@ -230,7 +230,9 @@
 .assistant-disclaimer {
   padding: $spacer-sm $spacer;
   background: $color-gray-light;
-  color: $color-gray-text;
+  // $color-gray-text on this background is 4.45:1, under the 4.5:1 that
+  // WCAG AA asks of text this small. $color-gray-muted is 7.76:1.
+  color: $color-gray-muted;
   font-size: 0.8rem;
   display: flex;
   align-items: flex-start;
