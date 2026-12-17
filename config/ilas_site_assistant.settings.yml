@@ -170,19 +170,18 @@ retrieve_first:
   # citations + retrieval contract provenance) to template-only response
   # types without replacing their message. enabled: false is the instant
   # kill-switch.
+  # Replies about reaching ILAS (apply_cta, eligibility, services,
+  # services_overview, office_location) are not listed: they cite their own
+  # page instead. A navigation reply receives results only when it is about
+  # a topic (RetrievalAugmenter::TOPIC_HINT_REQUIRED_TYPES).
   enabled: true
   max_results: 3
   intent_types:
     - navigation
     - topic
     - service_area
-    - eligibility
-    - apply_cta
-    - services
-    - services_overview
     - escalation
     - high_risk
-    - office_location
 vector_search:
   # NOTE: Active deployment config keeps this FALSE so CI / local dev never
   # silently call Pinecone. Production enables it through admin form or a

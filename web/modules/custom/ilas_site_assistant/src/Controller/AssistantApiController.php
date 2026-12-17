@@ -112,6 +112,22 @@ class AssistantApiController extends ControllerBase {
   private const FAQ_CATEGORY_PUBLIC_FIELDS = ['name', 'count'];
 
   /**
+   * Reply types that are written text about one page of the site.
+   *
+   * These replies cite the page their main button opens and receive no
+   * search results. Keep in step with `retrieve_first.intent_types`, which
+   * lists the types that do receive results (`navigation` is in both: it
+   * receives results only when the reply is about a topic).
+   */
+  private const OWN_PAGE_CITATION_TYPES = [
+    'apply_cta',
+    'eligibility',
+    'services_overview',
+    'office_location',
+    'navigation',
+  ];
+
+  /**
    * Safe fallback for post-generation safety replacement.
    */
   private const POST_GENERATION_SAFE_FALLBACK = 'I found some information that may help. For guidance specific to your situation, please contact our Legal Advice Line or apply for help.';
@@ -3446,11 +3462,13 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'selection_recovery';
         }
       }
-      // Retrieve-first: template-only response types (navigation, topic,
-      // service_area, ...) get retrieval results attached so grounding,
-      // citations, and the public retrieval contract carry real evidence.
-      // The template message is never replaced.
-      if ($this->retrievalAugmenter && $this->retrievalAugmenter->applies($response)) {
+      // Retrieve-first: template-only response types about a legal topic
+      // (topic, service_area, a navigation reply with a topic) get retrieval
+      // results attached so grounding, citations, and the public retrieval
+      // contract carry real evidence. The template message is never replaced.
+      // Replies about reaching ILAS (apply, eligibility, offices, the advice
+      // line) get none and cite their own page: see buildOwnPageCitation().
+      if ($this->retrievalAugmenter && $this->retrievalAugmenter->applies($response, $intent)) {
         $response = $this->retrievalAugmenter->augment($response, $intent, $user_message, $early_retrieval);
         if ($debug_mode && !empty($response['retrieval_supplemented'])) {
           $debug_meta['processing_stages'][] = 'retrieve_first_augmented';
@@ -8840,12 +8858,47 @@ class AssistantApiController extends ControllerBase {
   private function normalizeContractCitations(array $response): array {
     $citations = $this->deriveContractCitations($response);
     if ($citations === []) {
-      $pack_citation = $this->buildPackCitation($response);
-      if ($pack_citation !== NULL) {
-        $citations[] = $pack_citation;
+      $curated_citation = $this->buildPackCitation($response) ?? $this->buildOwnPageCitation($response);
+      if ($curated_citation !== NULL) {
+        $citations[] = $curated_citation;
       }
     }
     return $citations;
+  }
+
+  /**
+   * Builds the citation for a reply about reaching ILAS.
+   *
+   * How to apply, who qualifies, the offices, the Legal Advice Line, the
+   * services overview and other page-pointing replies are written text about
+   * one page of the site, and that page is their source. They are not given
+   * search results (see RetrievalAugmenter): a search on the visitor's
+   * sentence attached pages that had nothing to do with the reply and, when
+   * those pages were old, an out-of-date notice under it.
+   *
+   * The page is the one the reply's main button opens. When that button
+   * leaves the site (the online application), it is the reply's own URL.
+   */
+  private function buildOwnPageCitation(array $response): ?array {
+    if (!in_array($response['type'] ?? '', self::OWN_PAGE_CITATION_TYPES, TRUE)) {
+      return NULL;
+    }
+    $action = is_array($response['primary_action'] ?? NULL) ? $response['primary_action'] : [];
+    $pages = [
+      [$action['url'] ?? NULL, $action['label'] ?? NULL],
+      [$response['url'] ?? NULL, $response['cta'] ?? NULL],
+    ];
+    foreach ($pages as [$raw_url, $label]) {
+      $url = $this->sanitizeCitationUrl(is_string($raw_url) ? $raw_url : NULL);
+      if ($url === NULL) {
+        continue;
+      }
+      $citation = ['url' => $url, 'source' => 'own_page', 'supported' => TRUE];
+      // A label may be a translatable string object.
+      $title = is_string($label) || $label instanceof \Stringable ? trim((string) $label) : '';
+      return $title !== '' ? ['title' => $title] + $citation : $citation;
+    }
+    return NULL;
   }
 
   /**

@@ -39,6 +39,17 @@ class RetrievalAugmenter {
     SafetyClassifier::CLASS_DV_EMERGENCY => 'protection order domestic violence',
   ];
 
+  /**
+   * Response types that get results only when the reply is about a topic.
+   *
+   * A navigation reply sends the visitor to one page (the Legal Advice Line,
+   * the offices, the donation page). Without a topic the search query is the
+   * visitor's sentence alone, and the search attaches whatever shares a word
+   * with it. With a topic hint (a matched topic term or a service area) the
+   * results are about that topic.
+   */
+  protected const TOPIC_HINT_REQUIRED_TYPES = ['navigation'];
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected FaqIndex $faqIndex,
@@ -52,12 +63,15 @@ class RetrievalAugmenter {
    *
    * @param array $response
    *   The intent-processed response.
+   * @param array $intent
+   *   The routed intent (source of the topic hint).
    *
    * @return bool
    *   TRUE when augmentation is enabled, the response type is configured,
-   *   and no retrieval results are attached yet.
+   *   no retrieval results are attached yet, and a type that needs a topic
+   *   has one.
    */
-  public function applies(array $response): bool {
+  public function applies(array $response, array $intent = []): bool {
     $settings = $this->getSettings();
     if (empty($settings['enabled'])) {
       return FALSE;
@@ -66,7 +80,14 @@ class RetrievalAugmenter {
       return FALSE;
     }
     $types = $settings['intent_types'] ?? [];
-    return is_array($types) && in_array($response['type'] ?? '', $types, TRUE);
+    $type = $response['type'] ?? '';
+    if (!is_array($types) || !in_array($type, $types, TRUE)) {
+      return FALSE;
+    }
+    if (in_array($type, self::TOPIC_HINT_REQUIRED_TYPES, TRUE) && $this->topicHint($response, $intent) === NULL) {
+      return FALSE;
+    }
+    return TRUE;
   }
 
   /**
@@ -186,6 +207,25 @@ class RetrievalAugmenter {
    * Builds the retrieval query, preferring topical hints over raw input.
    */
   protected function buildTopicalQuery(array $response, array $intent, string $user_message): string {
+    $hint = $this->topicHint($response, $intent);
+    $message = trim($user_message);
+    if ($hint === NULL) {
+      return $message;
+    }
+    // Combine the hint with the user message so retrieval sees both the
+    // resolved topic and the user's own phrasing.
+    if ($message !== '' && mb_stripos($message, $hint) === FALSE) {
+      return $hint . ' ' . $message;
+    }
+    return $message !== '' ? $message : $hint;
+  }
+
+  /**
+   * Returns the topic the reply is about, or NULL when it has none.
+   *
+   * A matched topic term, the reply's topic, or the routed service area.
+   */
+  protected function topicHint(array $response, array $intent): ?string {
     $hints = [
       $intent['matched_synonym'] ?? NULL,
       $response['topic']['name'] ?? NULL,
@@ -194,17 +234,10 @@ class RetrievalAugmenter {
     ];
     foreach ($hints as $hint) {
       if (is_string($hint) && trim($hint) !== '') {
-        // Combine the hint with the user message so retrieval sees both the
-        // resolved topic and the user's own phrasing.
-        $hint = trim($hint);
-        $message = trim($user_message);
-        if ($message !== '' && mb_stripos($message, $hint) === FALSE) {
-          return $hint . ' ' . $message;
-        }
-        return $message !== '' ? $message : $hint;
+        return trim($hint);
       }
     }
-    return trim($user_message);
+    return NULL;
   }
 
   /**

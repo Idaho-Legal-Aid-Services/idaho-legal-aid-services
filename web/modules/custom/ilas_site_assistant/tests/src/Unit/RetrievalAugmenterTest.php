@@ -12,6 +12,7 @@ use Drupal\ilas_site_assistant\Service\RetrievalAugmenter;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Unit tests for the retrieve-first RetrievalAugmenter service.
@@ -25,17 +26,29 @@ final class RetrievalAugmenterTest extends TestCase {
   private const DEFAULT_SETTINGS = [
     'enabled' => TRUE,
     'max_results' => 3,
-    'intent_types' => [
-      'navigation',
-      'topic',
-      'service_area',
-      'disambiguation',
-      'apply_cta',
-      'services',
-      'escalation',
-      'high_risk',
-      'office_location',
-    ],
+    'intent_types' => self::CONFIGURED_TYPES,
+  ];
+
+  /**
+   * The types both settings files list.
+   */
+  private const CONFIGURED_TYPES = [
+    'navigation',
+    'topic',
+    'service_area',
+    'escalation',
+    'high_risk',
+  ];
+
+  /**
+   * Reply types about reaching ILAS: they cite their own page instead.
+   */
+  private const REACHING_ILAS_TYPES = [
+    'apply_cta',
+    'eligibility',
+    'services',
+    'services_overview',
+    'office_location',
   ];
 
   /**
@@ -87,7 +100,7 @@ final class RetrievalAugmenterTest extends TestCase {
    */
   public function testAppliesFalseWhenDisabled(): void {
     $augmenter = $this->buildAugmenter(['enabled' => FALSE] + self::DEFAULT_SETTINGS);
-    $this->assertFalse($augmenter->applies(['type' => 'navigation']));
+    $this->assertFalse($augmenter->applies(['type' => 'topic']));
   }
 
   /**
@@ -95,7 +108,7 @@ final class RetrievalAugmenterTest extends TestCase {
    */
   public function testAppliesFalseWhenConfigMissing(): void {
     $augmenter = $this->buildAugmenter(NULL);
-    $this->assertFalse($augmenter->applies(['type' => 'navigation']));
+    $this->assertFalse($augmenter->applies(['type' => 'topic']));
   }
 
   /**
@@ -104,7 +117,7 @@ final class RetrievalAugmenterTest extends TestCase {
   public function testAppliesFalseWhenResultsAlreadyPresent(): void {
     $augmenter = $this->buildAugmenter();
     $this->assertFalse($augmenter->applies([
-      'type' => 'navigation',
+      'type' => 'topic',
       'results' => [self::resourceItem('1', 'https://example.org/a')],
     ]));
   }
@@ -124,8 +137,54 @@ final class RetrievalAugmenterTest extends TestCase {
    */
   public function testAppliesTrueForConfiguredTemplateTypes(): void {
     $augmenter = $this->buildAugmenter();
-    foreach (['navigation', 'topic', 'service_area', 'apply_cta', 'escalation'] as $type) {
+    foreach (['topic', 'service_area', 'escalation', 'high_risk'] as $type) {
       $this->assertTrue($augmenter->applies(['type' => $type]), "Type {$type} must be eligible");
+    }
+  }
+
+  /**
+   * A navigation reply gets results only when it is about a topic.
+   *
+   * "Call the Legal Advice Line" or "Our offices" has no topic, so the search
+   * would run on the visitor's sentence alone and attach whatever shares a
+   * word with it.
+   */
+  public function testNavigationReplyNeedsATopic(): void {
+    $augmenter = $this->buildAugmenter();
+    $reply = ['type' => 'navigation'];
+
+    $this->assertFalse($augmenter->applies($reply), 'No intent, no topic');
+    $this->assertFalse($augmenter->applies($reply, ['type' => 'hotline']), 'An intent without a topic');
+    $this->assertFalse($augmenter->applies($reply, ['type' => 'offices', 'area' => '  ', 'matched_synonym' => '']), 'Blank hints are no topic');
+
+    $this->assertTrue($augmenter->applies($reply, ['area' => 'housing']), 'A service area is a topic');
+    $this->assertTrue($augmenter->applies($reply, ['matched_synonym' => 'tenant rights']), 'A matched topic term is a topic');
+    $this->assertTrue($augmenter->applies($reply + ['topic' => ['name' => 'Eviction']]), "The reply's own topic");
+    $this->assertTrue($augmenter->applies($reply + ['topic_name' => 'Custody']), "The reply's topic name");
+  }
+
+  /**
+   * Replies about reaching ILAS are not searched for, in either settings file.
+   *
+   * The apply reply once carried Social Security, Medicaid and Personal
+   * Safety as its sources: the search ran on "how do I apply for help".
+   */
+  public function testRepliesAboutReachingIlasAreNotConfiguredForRetrieval(): void {
+    $module = dirname(__DIR__, 3);
+    $files = [
+      'install config' => $module . '/config/install/ilas_site_assistant.settings.yml',
+      'exported site config' => dirname($module, 4) . '/config/ilas_site_assistant.settings.yml',
+    ];
+    foreach ($files as $name => $path) {
+      $settings = Yaml::parseFile($path);
+      $types = $settings['retrieve_first']['intent_types'] ?? NULL;
+      $this->assertSame(self::CONFIGURED_TYPES, $types, "retrieve_first.intent_types in the $name");
+      $this->assertSame([], array_values(array_intersect(self::REACHING_ILAS_TYPES, (array) $types)), "The $name lists a reply about reaching ILAS");
+    }
+
+    $augmenter = $this->buildAugmenter();
+    foreach (self::REACHING_ILAS_TYPES as $type) {
+      $this->assertFalse($augmenter->applies(['type' => $type], ['area' => 'housing']), "Type {$type} must not be searched for");
     }
   }
 

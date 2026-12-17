@@ -60,10 +60,22 @@ final class RetrievalAugmenterWiringKernelTest extends KernelTestBase {
     $augmenter = $this->container->get('ilas_site_assistant.retrieval_augmenter');
     $this->assertInstanceOf(RetrievalAugmenter::class, $augmenter);
 
-    foreach (['navigation', 'topic', 'service_area', 'eligibility', 'apply_cta', 'services', 'services_overview', 'escalation', 'high_risk', 'office_location'] as $type) {
+    foreach (['topic', 'service_area', 'escalation', 'high_risk'] as $type) {
       $this->assertTrue(
         $augmenter->applies(['type' => $type]),
         "Install defaults must make response type '{$type}' eligible for retrieve-first",
+      );
+    }
+
+    // A navigation reply is searched for only when it is about a topic.
+    $this->assertTrue($augmenter->applies(['type' => 'navigation'], ['type' => 'navigation', 'area' => 'housing']));
+    $this->assertFalse($augmenter->applies(['type' => 'navigation'], ['type' => 'hotline']));
+
+    // Replies about reaching ILAS cite their own page: no search for them.
+    foreach (['eligibility', 'apply_cta', 'services', 'services_overview', 'office_location'] as $type) {
+      $this->assertFalse(
+        $augmenter->applies(['type' => $type], ['area' => 'housing']),
+        "Install defaults must not search for response type '{$type}'",
       );
     }
 
@@ -74,7 +86,7 @@ final class RetrievalAugmenterWiringKernelTest extends KernelTestBase {
 
     // Responses that already carry results are never re-augmented.
     $this->assertFalse($augmenter->applies([
-      'type' => 'navigation',
+      'type' => 'topic',
       'results' => [['id' => 'r1', 'url' => 'https://idaholegalaid.org/x']],
     ]));
   }
