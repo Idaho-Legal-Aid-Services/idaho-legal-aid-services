@@ -1,9 +1,7 @@
 # CI reliability: the Docker Hub failures of 16 December and what to change
 
 Findings, the site lead's decisions of 16 December, and what has been built and validated
-since (section 8). Status on 16 December, evening: release #227 is live; both CI pull requests
-are built as seven commits on a private branch and are not published. They wait for the two
-releases queued ahead of them.
+since (section 8).
 
 ## 1. Executive Summary
 
@@ -255,13 +253,16 @@ the setup of a required gate for no measured benefit. Re-running the failed jobs
 
 ## 7. Next approved step
 
-1. Done: release #227 (merge `dee9fc3aae`), live on 16 December, all environments aligned.
-2. Waiting: the releases queued ahead (quick buttons with the Sentry change, pull request #228;
-   then passage search).
-3. Then publish the first pull request (commit 1 below), and after it the second (commits 2 to 7).
-4. After the quick-buttons release is on dev: run the 11 journeys against dev (expect 11 of 11),
-   then set the repository variable `ILAS_PLAYWRIGHT_BASE_URL` to the dev address.
-5. Later, as its own pull request: upgrade Playwright from 1.59.1 (1.66.0 supports Ubuntu 26.04)
+Order set by the site lead on 16 December, after pull request #228 (quick buttons) went live:
+
+1. The retrieval track's visible-fixes release (pull request #229).
+2. Then, in the gap before passage search: the first pull request (change 1 below; merged as
+   #230 on 17 December), the second (changes 2 to 8 and this document) with one Pantheon push
+   and dev, test and live in turn, then the contrast fix for the assistant page, then the
+   safety change through test.
+3. After the second pull request is merged: set the repository variable
+   `ILAS_PLAYWRIGHT_BASE_URL` to the dev address, so the daily journeys run.
+4. Later, as its own pull request: upgrade Playwright from 1.59.1 (1.66.0 supports Ubuntu 26.04)
    and remove the Ubuntu 24.04 pins.
 
 Not approved: the GitGuardian change and the Solr change (deferred with conditions), DDEV
@@ -270,18 +271,18 @@ coverage or the production deployment procedure.
 
 ## 8. What was built, and the validation results (16 December)
 
-Private branch `ci-reliability-2` (first commit also on `ci-a11y-gate`), on top of `dee9fc3aae`.
-Nothing is on master or published.
+The first pull request is change 1; the second is changes 2 to 8 and this document.
 
-| # | Commit | Change |
-|--:|---|---|
-| 1 | `6213a9b32f` | Accessibility gates fail on error pages, redirects and unlisted skips |
-| 2 | `08d7f2eaf5` | `git:finish` names the step each failed check stopped at |
-| 3 | `b323dfe09b` | Time limits: Assistant PR Quality Gate 25 min, nightly DDEV job 15 min |
-| 4 | `d6375adf54` | DDEV pinned to 1.25.6 in the five jobs that install it |
-| 5 | `162736ce72` | Nightly journeys job runs on Ubuntu 24.04 |
-| 6 | `43754da4a1` | Daily journeys workflow fails when it has no site address |
-| 7 | `41e44bf0e2` | A failed nightly opens, updates and closes a GitHub issue |
+| # | Change |
+|--:|---|
+| 1 | Accessibility gates fail on error pages, redirects and unlisted skips |
+| 2 | `git:finish` names the step each failed check stopped at |
+| 3 | Time limits: Assistant PR Quality Gate 25 min, nightly DDEV job 15 min |
+| 4 | DDEV pinned to 1.25.6 in the five jobs that install it |
+| 5 | Nightly journeys job runs on Ubuntu 24.04 |
+| 6 | Daily journeys workflow fails when it has no site address |
+| 7 | A failed nightly opens, updates and closes a GitHub issue |
+| 8 | The journeys pace themselves under the site's per-minute limit |
 
 ### 8.1 Accessibility gates (first pull request)
 
@@ -312,8 +313,16 @@ Nothing is on master or published.
 | Impact-card route pointed at a page without cards | Fails: 5 unlisted skips (before: 8 skips, green) |
 | `npm run test:fast`, gate manifest parity | Pass |
 
-Not yet executed for real: the two jobs on GitHub's runners (the pull request is the first run);
-`npm run gate:a11y-local` end to end (it rebuilds the shared local site).
+Run for real on GitHub's runners as pull request #230 (merged 17 December, `db7a22a89a`, all
+14 checks green). Read from the job logs, not only the outcomes:
+
+| Job | What it did |
+|---|---|
+| Accessibility Gate (local DDEV), required | Self-test 9 of 9; then 9 tests ran, 3 skipped, all 3 on the list |
+| Accessibility Gate (axe-core) | 3 tests ran against dev, 1 skipped, on the list |
+
+Not yet executed for real: `npm run gate:a11y-local` end to end (it rebuilds the shared local
+site).
 
 Found on the way, not changed: `tests/a11y/resources-tabs.spec.js` (2 tests, passing on dev)
 runs in no CI job; the hosted gate runs on pull requests against dev, which has not received
@@ -364,13 +373,35 @@ the nightly job the next Sunday run or a manual run.
 
 | Validation | Result |
 |---|---|
-| Journeys against dev, 16 December, released code | 8 passed, 3 failed: the widget defect, fixed by pull request #228 |
+| Journeys against dev, 16 December, before #228 | 8 passed, 3 failed: the widget defect, fixed by pull request #228 |
 | `NightlyOutcomeReportTest` (8 tests, stand-in `gh` recording calls) | Pass: first failure opens an issue; a later one comments; cancelled or missing results count as failures; a passing run closes the issue; a failed lookup fails the script |
 | `QualityGateEnforcementContractTest` | Updated: it had asserted the "Skipping full assistant Playwright journeys" text, that is, the silent pass |
 
 Not yet executed for real: the nightly on Ubuntu 24.04, the reporting job (scheduled runs only)
-and the daily workflow with its address set. The variable is set only after #228 is on dev,
-so that the first daily run is not red for a defect already fixed.
+and the daily workflow with its address set.
+
+### 8.6 Why journeys timed out, and the pacing (change 8)
+
+- **Cause, established on 16 December.** The site allows 15 chat messages a minute from one
+  address. One full run of the 11 journeys sends exactly 15 in 43 seconds (counted from the
+  run's traces). Any other request from the same address pushes a click over the limit; the
+  widget gets HTTP 429, the test waits 10 seconds for a reply that never comes, and the widget
+  reports "AILA browser error: quick_action (http_429)" to Sentry. Two such Sentry events on
+  dev matched the two timed-out tests of one run to the second. Two of the five nightly runs
+  that reached the journeys failed the same way.
+- **Fix.** The journey specs take `test` from `journeys/journey-test.js`, which waits after
+  each test until it has taken 5 seconds for every chat message it sent.
+
+| Validation | Result |
+|---|---|
+| Journeys against dev with #228, unpaced, three runs | 9 of 11 (two reply time-outs), then 11 of 11 twice |
+| One traced run, unpaced | 15 chat messages in 43 s; 15 inside one minute |
+| One traced run, paced | 15 chat messages in 79 s; at most 12 inside any minute; 11 of 11; 1.4 min |
+
+- The repository variable for the daily workflow was set on 16 December and removed the same
+  evening, when the cause above was found: unpaced, the daily run would have been flaky and
+  would have sent false browser errors to Sentry. It is set again once change 8 is merged.
+- Not yet executed for real: a paced run from a GitHub runner.
 
 Sources: [Docker Hub usage and limits](https://docs.docker.com/docker-hub/usage/),
 [Docker Hub pull limits](https://docs.docker.com/docker-hub/usage/pulls/),
