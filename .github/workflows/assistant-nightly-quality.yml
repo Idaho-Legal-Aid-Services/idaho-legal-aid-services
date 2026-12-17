@@ -43,6 +43,8 @@ jobs:
   deterministic-runtime-matrix:
     name: Deterministic Runtime Matrix
     runs-on: ubuntu-latest
+    # 33 passing runs up to 2026-12-13 took 3 to 5 minutes.
+    timeout-minutes: 15
     if: ${{ github.event_name == 'schedule' || inputs.run_runtime_matrix == true }}
 
     steps:

@@ -512,6 +512,9 @@ jobs:
   assistant-pr-gate:
     name: Assistant PR Quality Gate
     runs-on: ubuntu-latest
+    # 34 runs that reached an end up to 2026-12-16 took 10 to 12 minutes.
+    # Without a limit a hung job holds a runner for the default 6 hours.
+    timeout-minutes: 25
     needs:
       - detect-assistant-changes
       - quality-gate
