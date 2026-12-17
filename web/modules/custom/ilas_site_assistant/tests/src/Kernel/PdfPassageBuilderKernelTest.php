@@ -94,7 +94,7 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
       $this->assertSame((int) $page->id(), $row->getHostNid());
       $this->assertSame('media', $row->get('source_type')->value);
       $this->assertSame((int) $media->id(), (int) $row->get('source_id')->value);
-      $this->assertSame('Custody basics guide', $row->get('title')->value);
+      $this->assertSame('Custody Basics Guide', $row->get('title')->value);
       $this->assertSame('en', $row->language()->getId());
       $this->assertStringEndsWith('/custody-basics-guide.pdf#page=' . ltrim((string) $row->get('locator')->value, 'p'), $row->getPassageUrl());
       $this->assertLessThanOrEqual(PdfPassageBuilder::MAX_WORDS, (int) $row->get('word_count')->value);
@@ -161,6 +161,34 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
       $this->assertSame([], $this->rowsOf($media), $media->label());
     }
     $this->assertNotEmpty($this->rowsOf($good));
+  }
+
+  /**
+   * A document still named after its file is not read until it has a title.
+   */
+  public function testPdfNeedsTypedTitle(): void {
+    $media = $this->document('custody-basics-guide.pdf', ['name' => 'custody-basics-guide.pdf']);
+    $this->pageWith('Custody', [$media]);
+
+    $this->builder()->syncAll();
+    $this->assertSame([], $this->rowsOf($media));
+    $this->assertSame([], $this->reader->read, 'The file is not even read.');
+    $status = $this->container->get('ilas_site_assistant.pdf_sign_off_register')->status();
+    $this->assertSame(PdfSignOff::NO_TITLE, $status['not_current'][0]['reason']);
+
+    // Staff type a title; cron picks the document up.
+    $media->setName('Custody Basics: A Guide for Idaho Parents')->save();
+    $this->builder()->syncIfDirty();
+    $rows = $this->rowsOf($media);
+    $this->assertNotEmpty($rows);
+    $this->assertSame('Custody Basics: A Guide for Idaho Parents', reset($rows)->get('title')->value);
+
+    // The title is changed again: the passages follow without a new read.
+    $media->setName('Custody Basics')->save();
+    $this->builder()->syncIfDirty();
+    $rows = $this->rowsOf($media);
+    $this->assertSame('Custody Basics', reset($rows)->get('title')->value);
+    $this->assertCount(1, $this->reader->read);
   }
 
   /**
@@ -290,21 +318,19 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
       PdfSignOff::FIELD_USE => NULL,
       PdfSignOff::FIELD_SIGNED_OFF => NULL,
       PdfSignOff::FIELD_LANGUAGE => NULL,
-      PdfSignOff::FIELD_YEAR => NULL,
     ]);
     $form = $this->document('form.pdf', [
       PdfSignOff::FIELD_USE => NULL,
       PdfSignOff::FIELD_SIGNED_OFF => NULL,
       PdfSignOff::FIELD_LANGUAGE => NULL,
-      PdfSignOff::FIELD_YEAR => NULL,
     ]);
     $list = [
       'signed_off' => gmdate('Y-m-d'),
       'documents' => [
-        ['uri' => 'public://2025-12/guide.pdf', 'use' => 'quote', 'language' => 'es', 'year' => 2022],
-        ['uri' => 'public://2025-12/form.pdf', 'use' => 'link', 'language' => 'en', 'year' => NULL],
-        ['uri' => 'public://2025-12/not-on-this-site.pdf', 'use' => 'quote', 'language' => 'en', 'year' => 2020],
-        ['uri' => 'public://2025-12/odd.pdf', 'use' => 'maybe', 'language' => 'en', 'year' => 2020],
+        ['uri' => 'public://2025-12/guide.pdf', 'use' => 'quote', 'language' => 'es'],
+        ['uri' => 'public://2025-12/form.pdf', 'use' => 'link', 'language' => 'en'],
+        ['uri' => 'public://2025-12/not-on-this-site.pdf', 'use' => 'quote', 'language' => 'en'],
+        ['uri' => 'public://2025-12/odd.pdf', 'use' => 'maybe', 'language' => 'en'],
       ],
     ];
     $register = $this->container->get('ilas_site_assistant.pdf_sign_off_register');
@@ -323,11 +349,10 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
       'invalid' => ['public://2025-12/odd.pdf'],
     ], $report);
     $facts = PdfSignOff::facts($this->reload($guide));
-    $this->assertSame(['quote', gmdate('Y-m-d'), 'es', 2022], [
+    $this->assertSame(['quote', gmdate('Y-m-d'), 'es'], [
       $facts['use'],
       $facts['signed_off'],
       $facts['language'],
-      $facts['year'],
     ]);
     $this->assertSame(PdfSignOff::USE_LINK, PdfSignOff::facts($this->reload($form))['use']);
 

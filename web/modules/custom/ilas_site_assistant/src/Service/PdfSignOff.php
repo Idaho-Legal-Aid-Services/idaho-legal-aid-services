@@ -16,7 +16,11 @@ use Drupal\media\MediaInterface;
  *
  * - the document is marked "may be quoted" and has a sign-off date;
  * - the sign-off is not older than VALID_MONTHS months;
- * - the document is published, is a PDF, and is in English or Spanish.
+ * - the document is published, is a PDF, and is in English or Spanish;
+ * - staff have given the document a title. Most documents are named after
+ *   their file ("custody-basics-guide.pdf"); such a name is not shown to
+ *   visitors, so the PDF is not offered until a title has been typed (the
+ *   site lead's decision of 17 December 2026).
  *
  * Everything else is "link only": the assistant may link to the document, as
  * it always could, and never reads it. Replacing the file ends the sign-off
@@ -31,7 +35,6 @@ final class PdfSignOff {
   public const FIELD_USE = 'field_assistant_use';
   public const FIELD_SIGNED_OFF = 'field_assistant_signed_off';
   public const FIELD_LANGUAGE = 'field_assistant_language';
-  public const FIELD_YEAR = 'field_assistant_pdf_year';
   public const FIELD_FILE = 'field_media_document';
 
   public const BUNDLE = 'document';
@@ -53,11 +56,12 @@ final class PdfSignOff {
   public const NOT_A_PDF = 'not_a_pdf';
   public const UNPUBLISHED = 'unpublished';
   public const NO_LANGUAGE = 'no_language';
+  public const NO_TITLE = 'needs_a_title';
 
   /**
    * Reads what the sign-off rule needs from a document.
    *
-   * @return array{mid: int, title: string, published: bool, use: string, signed_off: string, language: string, year: int|null, uri: string, mime: string, file_uuid: string}
+   * @return array{mid: int, title: string, published: bool, use: string, signed_off: string, language: string, uri: string, mime: string, file_uuid: string}
    *   Plain values; "use", "signed_off" and "language" are '' when not set.
    */
   public static function facts(MediaInterface $media): array {
@@ -67,7 +71,6 @@ final class PdfSignOff {
     $file = $media->hasField(self::FIELD_FILE) && !$media->get(self::FIELD_FILE)->isEmpty()
       ? $media->get(self::FIELD_FILE)->entity
       : NULL;
-    $year = $value(self::FIELD_YEAR);
 
     return [
       'mid' => (int) $media->id(),
@@ -76,7 +79,6 @@ final class PdfSignOff {
       'use' => $value(self::FIELD_USE),
       'signed_off' => substr($value(self::FIELD_SIGNED_OFF), 0, 10),
       'language' => $value(self::FIELD_LANGUAGE),
-      'year' => $year === '' ? NULL : (int) $year,
       'uri' => $file instanceof FileInterface ? (string) $file->getFileUri() : '',
       'mime' => $file instanceof FileInterface ? (string) $file->getMimeType() : '',
       'file_uuid' => $file instanceof FileInterface ? (string) $file->uuid() : '',
@@ -116,6 +118,9 @@ final class PdfSignOff {
     if ($facts['signed_off'] > $today || $lapses <= $today) {
       return self::LAPSED;
     }
+    if (!self::hasTypedTitle((string) ($facts['title'] ?? ''), (string) $facts['uri'])) {
+      return self::NO_TITLE;
+    }
 
     return self::CURRENT;
   }
@@ -133,19 +138,24 @@ final class PdfSignOff {
   }
 
   /**
-   * Turns a document's name into a title a visitor can read.
+   * Tells whether a document's name is a title someone typed.
    *
-   * Most documents are named after their file ("custody-basics-guide.pdf").
-   * A name staff have typed is returned as it is.
+   * A name that is a file name ("custody-basics-guide.pdf", or the name of
+   * the document's own file) is what the upload filled in, not a title.
+   *
+   * @param string $title
+   *   The document's name.
+   * @param string $uri
+   *   The document's file.
    */
-  public static function readableTitle(string $name): string {
-    $name = trim($name);
-    if (!preg_match('/\.pdf$/i', $name)) {
-      return $name;
+  public static function hasTypedTitle(string $title, string $uri): bool {
+    $title = trim($title);
+    if ($title === '' || preg_match('/\.[a-z0-9]{2,5}$/i', $title)) {
+      return FALSE;
     }
-    $words = trim((string) preg_replace('/[-_\s]+/', ' ', substr($name, 0, -4)));
+    $file_name = pathinfo($uri, PATHINFO_FILENAME);
 
-    return $words === '' ? $name : mb_strtoupper(mb_substr($words, 0, 1)) . mb_substr($words, 1);
+    return $file_name === '' || strcasecmp($title, $file_name) !== 0;
   }
 
   /**

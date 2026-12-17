@@ -28,8 +28,8 @@ use Psr\Log\LoggerInterface;
  * - only a PDF whose staff sign-off is current today and whose page is still
  *   an approved page (both checked again here, whatever the stored rows say).
  *
- * An offer is a title, a page number and a link. The text of the PDF is
- * never part of the reply (clause 3.3).
+ * An offer is the document's title, a page number and a link. The text of
+ * the PDF is never part of the reply (clause 3.3).
  */
 class PdfGuideFinder {
 
@@ -174,13 +174,11 @@ class PdfGuideFinder {
     }
 
     $page = (int) ltrim((string) $passage->get('locator')->value, 'p');
-    $title = PdfSignOff::readableTitle($facts['title']);
-    $arguments = ['@title' => $title, '@page' => $page, '@year' => (string) $facts['year']];
-    $label = match (TRUE) {
-      $page > 0 && $facts['year'] !== NULL => $this->t('@title (PDF, page @page, @year)', $arguments),
-      $page > 0 => $this->t('@title (PDF, page @page)', $arguments),
-      default => $this->t('@title (PDF)', $arguments),
-    };
+    $title = trim($facts['title']);
+    // No year in the line (the site lead's decision of 17 December 2026).
+    $label = $page > 0
+      ? $this->t('@title (PDF, page @page)', ['@title' => $title, '@page' => $page])
+      : $this->t('@title (PDF)', ['@title' => $title]);
 
     return [
       'title' => $title,
@@ -188,7 +186,6 @@ class PdfGuideFinder {
       'url' => $url,
       'format' => 'PDF',
       'page' => $page > 0 ? $page : NULL,
-      'year' => $facts['year'],
       'language' => $facts['language'],
       'media_id' => $facts['mid'],
       'source_class' => self::SOURCE_CLASS,

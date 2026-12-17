@@ -554,7 +554,10 @@ edit form:
 | Assistant: use of this PDF | "May be quoted" lets the assistant read the PDF. "Link only" (or empty) and "Do not use" do not. |
 | Assistant: signed off on | The day someone read the PDF and allowed it. A sign-off lasts 12 months. |
 | Assistant: language of this PDF | English or Spanish. A PDF is offered only for questions in its language. |
-| Assistant: year of this PDF | Shown next to the link. |
+
+The document also needs a **title someone typed**. A document still named
+after its file ("custody-basics-guide.pdf") is not offered: the name is what
+visitors see in the link.
 
 A sign-off ends when the file is replaced: the document goes back to "Link
 only" unless the same save gives it a new sign-off date. The document must
@@ -574,8 +577,8 @@ with the secret `ILAS_PDF_PASSAGES_MODE=on`; it also needs passage search
 **Commands.**
 
 ```
-drush ilas:pdf-signoff-import --dry-run   # write the decisions of 10 December 2026 to the documents
-drush ilas:pdf-signoff-status             # sign-offs that lapse soon or no longer count
+drush ilas:pdf-signoff-import --dry-run   # mark the 31 PDFs allowed on 10 December 2026
+drush ilas:pdf-signoff-status             # sign-offs that lapse soon, and allowed PDFs not read today (no title, lapsed)
 drush ilas:pdf-passages-rebuild --dry-run # passages of the signed-off PDFs
 drush ilas:vector-backfill passage_vector --until-complete
 ```

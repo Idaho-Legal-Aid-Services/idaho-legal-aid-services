@@ -681,7 +681,7 @@ class AssistantApiController extends ControllerBase {
       return $response;
     }
 
-    $public = array_flip(['title', 'label', 'url', 'format', 'page', 'year', 'language']);
+    $public = array_flip(['title', 'label', 'url', 'format', 'page', 'language']);
     $response['guides'] = array_map(static fn (array $offer): array => array_intersect_key($offer, $public), $offers);
     if ($searched_page_text) {
       $response['guides_label'] = (string) $this->t('Also in these guides:');

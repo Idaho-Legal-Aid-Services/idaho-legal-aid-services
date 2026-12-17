@@ -13,8 +13,8 @@ use Drupal\media\MediaInterface;
  *
  * The decisions themselves live on the documents (four fields, editable on
  * the document's edit form). This class writes a list of decisions to them
- * (the first list is the site lead's review of 10 December 2026,
- * data/pdf-sign-off-2026-12-10.json) and lists what needs attention.
+ * (the first list holds the 31 PDFs the site lead allowed on 10 December
+ * 2026, data/pdf-sign-off-2026-12-10.json) and lists what needs attention.
  */
 class PdfSignOffRegister {
 
@@ -37,7 +37,7 @@ class PdfSignOffRegister {
    *
    * @param array{signed_off?: string, documents?: array<int, array<string, mixed>>} $list
    *   The decisions: a sign-off date and, per document, its file URI, "use"
-   *   (quote, link or none), language and year.
+   *   (quote, link or none) and language.
    * @param bool $dry_run
    *   Count without writing.
    * @param bool $force
@@ -72,14 +72,12 @@ class PdfSignOffRegister {
         PdfSignOff::FIELD_USE => $use,
         PdfSignOff::FIELD_SIGNED_OFF => $signed_off,
         PdfSignOff::FIELD_LANGUAGE => in_array($language, PdfSignOff::LANGUAGES, TRUE) ? $language : NULL,
-        PdfSignOff::FIELD_YEAR => is_numeric($entry['year'] ?? NULL) ? (int) $entry['year'] : NULL,
       ];
       $facts = PdfSignOff::facts($media);
       $current = [
         PdfSignOff::FIELD_USE => $facts['use'],
         PdfSignOff::FIELD_SIGNED_OFF => $facts['signed_off'],
         PdfSignOff::FIELD_LANGUAGE => $facts['language'] === '' ? NULL : $facts['language'],
-        PdfSignOff::FIELD_YEAR => $facts['year'],
       ];
       if ($current === $wanted) {
         $report['unchanged']++;

@@ -87,7 +87,7 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
   }
 
   /**
-   * A PDF is offered with its title, page, year and a link to the page.
+   * A PDF is offered with its title, its page and a link to the page.
    */
   public function testOfferNamesThePdfItsPageAndYear(): void {
     $guide = $this->guide('custody-basics-guide.pdf');
@@ -98,10 +98,10 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
 
     $this->assertCount(1, $offers, 'One passage per PDF: the best one.');
     $offer = $offers[0];
-    $this->assertSame('Custody basics guide', $offer['title']);
-    $this->assertSame('Custody basics guide (PDF, page 4, 2021)', $offer['label']);
+    $this->assertSame('Custody Basics Guide', $offer['title']);
+    $this->assertSame('Custody Basics Guide (PDF, page 4)', $offer['label']);
     $this->assertSame(4, $offer['page']);
-    $this->assertSame(2021, $offer['year']);
+    $this->assertArrayNotHasKey('year', $offer);
     $this->assertSame('PDF', $offer['format']);
     $this->assertStringEndsWith('/custody-basics-guide.pdf#page=4', $offer['url']);
     $this->assertSame(PdfGuideFinder::SOURCE_CLASS, $offer['source_class']);
@@ -147,7 +147,7 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
 
     $offers = $this->finder()->find('custody', 'en', 0.55);
 
-    $this->assertSame(['Guide b', 'Guide c'], array_column($offers, 'title'));
+    $this->assertSame(['Guide B', 'Guide C'], array_column($offers, 'title'));
   }
 
   /**
@@ -159,8 +159,8 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
     $this->score($english, 'p2', 0.60);
     $this->score($spanish, 'p2', 0.62);
 
-    $this->assertSame(['Tenant guide'], array_column($this->finder()->find('repairs', 'en', 0.5), 'title'));
-    $this->assertSame(['Guia para inquilinos'], array_column($this->finder()->find('reparaciones', 'es', 0.5), 'title'));
+    $this->assertSame(['Tenant Guide'], array_column($this->finder()->find('repairs', 'en', 0.5), 'title'));
+    $this->assertSame(['Guia Para Inquilinos'], array_column($this->finder()->find('reparaciones', 'es', 0.5), 'title'));
   }
 
   /**
@@ -176,13 +176,14 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
     $unpublished = $this->guide('unpublished.pdf');
     $page_gone = $this->guide('page-gone.pdf', [], 'Leaving page');
     $deleted = $this->guide('deleted.pdf');
+    $untitled = $this->guide('untitled.pdf');
     $kept = $this->guide('kept.pdf');
-    foreach ([$withdrawn, $lapsed, $replaced, $unpublished, $page_gone, $deleted, $kept] as $media) {
+    foreach ([$withdrawn, $lapsed, $replaced, $unpublished, $page_gone, $deleted, $untitled, $kept] as $media) {
       $this->score($media, 'p2', 0.60);
     }
-    $this->assertCount(2, $this->finder()->find('custody', 'en', 0.5), 'All seven qualify to begin with.');
+    $this->assertCount(2, $this->finder()->find('custody', 'en', 0.5), 'All eight qualify to begin with.');
     $this->config('ilas_site_assistant.settings')->set('pdf_passages.max_offers', 10)->save();
-    $this->assertCount(7, $this->finder()->find('custody', 'en', 0.5));
+    $this->assertCount(8, $this->finder()->find('custody', 'en', 0.5));
 
     $withdrawn->set(PdfSignOff::FIELD_USE, PdfSignOff::USE_LINK)->save();
     $lapsed->set(PdfSignOff::FIELD_SIGNED_OFF, '2024-01-15')->save();
@@ -193,11 +194,12 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
     $hosts = $this->container->get('entity_type.manager')->getStorage('node')->loadByProperties(['title' => 'Leaving page']);
     reset($hosts)->setUnpublished()->save();
     $deleted->delete();
-    $this->assertSame(7, $this->countPdfDocumentsWithRows(), 'The stored passages are untouched.');
+    $untitled->setName('untitled.pdf')->save();
+    $this->assertSame(8, $this->countPdfDocumentsWithRows(), 'The stored passages are untouched.');
 
     $offers = $this->finder()->find('custody', 'en', 0.5);
 
-    $this->assertSame(['Kept'], array_column($offers, 'title'));
+    $this->assertSame(['Kept Guide'], array_column($offers, 'title'));
   }
 
   /**

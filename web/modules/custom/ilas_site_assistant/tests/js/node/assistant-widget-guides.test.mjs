@@ -22,8 +22,8 @@ const FAQ_REPLY = {
 };
 
 const GUIDES = [
-  { title: 'Custody basics guide', label: 'Custody basics guide (PDF, page 4, 2021)', url: '/sites/default/files/2025-12/custody-basics-guide.pdf#page=4', format: 'PDF', page: 4, year: 2021, language: 'en' },
-  { title: 'Custody court process', label: 'Custody court process (PDF, page 2, 2022)', url: '/sites/default/files/2025-12/custody-court-process.pdf#page=2', format: 'PDF', page: 2, year: 2022, language: 'en' },
+  { title: 'Custody basics guide', label: 'Custody basics guide (PDF, page 4)', url: '/sites/default/files/2025-12/custody-basics-guide.pdf#page=4', format: 'PDF', page: 4, language: 'en' },
+  { title: 'Custody court process', label: 'Custody court process (PDF, page 2)', url: '/sites/default/files/2025-12/custody-court-process.pdf#page=2', format: 'PDF', page: 2, language: 'en' },
 ];
 
 test('offered PDFs are a block of their own under the answer', async () => {

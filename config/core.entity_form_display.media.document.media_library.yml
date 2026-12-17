@@ -47,7 +47,6 @@ content:
 hidden:
   created: true
   field_assistant_language: true
-  field_assistant_pdf_year: true
   field_assistant_signed_off: true
   field_assistant_use: true
   field_document_topics: true

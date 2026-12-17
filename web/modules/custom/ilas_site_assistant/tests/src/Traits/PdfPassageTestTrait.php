@@ -96,23 +96,36 @@ trait PdfPassageTestTrait {
   }
 
   /**
+   * Makes the title staff would type for a file.
+   *
+   * "custody-basics-guide.pdf" becomes "Custody Basics Guide"; a one-word
+   * file name gets "Guide" added, because a title that is just the file name
+   * does not count as typed.
+   */
+  protected function typedTitle(string $file_name): string {
+    $title = ucwords(str_replace('-', ' ', basename($file_name, '.pdf')));
+
+    return str_contains($title, ' ') ? $title : $title . ' Guide';
+  }
+
+  /**
    * Creates a document, signed off a week ago unless told otherwise.
    *
    * @param string $name
-   *   The file name; the document is named after it, as on the site.
+   *   The file name. The document gets a typed title made from it
+   *   ("custody-basics-guide.pdf" becomes "Custody Basics Guide").
    * @param array<string, mixed> $fields
    *   Field values that differ from a signed-off English guide.
    */
   protected function document(string $name, array $fields = []): MediaInterface {
     $media = Media::create($fields + [
       'bundle' => 'document',
-      'name' => $name,
+      'name' => $this->typedTitle($name),
       'status' => 1,
       PdfSignOff::FIELD_FILE => $this->file($name),
       PdfSignOff::FIELD_USE => PdfSignOff::USE_QUOTE,
       PdfSignOff::FIELD_SIGNED_OFF => $this->signedOffDay(),
       PdfSignOff::FIELD_LANGUAGE => 'en',
-      PdfSignOff::FIELD_YEAR => 2021,
     ]);
     $media->save();
 
@@ -206,7 +219,6 @@ trait PdfPassageTestTrait {
         1,
         ['document'],
       ],
-      ['media', PdfSignOff::FIELD_YEAR, 'integer', [], 1, ['document']],
     ];
     foreach ($fields as [$entity_type, $field_name, $type, $settings, $cardinality, $bundles]) {
       FieldStorageConfig::create([

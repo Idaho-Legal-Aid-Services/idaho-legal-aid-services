@@ -1,793 +1,162 @@
 {
  "schema": "ilas-assistant-pdf-sign-off/v1",
  "signed_off": "2026-12-10",
- "note": "Decisions of the site lead on the PDFs attached to approved pages. \"quote\": the assistant may search the text and offer the PDF as a guide. \"link\": link only. \"none\": not to be used (recorded; changes nothing by itself).",
+ "note": "The PDFs the site lead allowed the assistant to read on 10 December 2026. Every other document stays what it was: a link.",
  "documents": [
   {
    "uri": "public://2025-12/right-to-a-jury-trial.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/emotional-support-animal-fact-sheet.pdf.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2025-12/assistive-animals-brochure.pdf.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/assistive-animals-brochure-spanish.pdf.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-familial-status-brochure.pdf.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-familial-status-brochure-farsi.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-familial-status-brochure-spanish.pdf.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-familial-status-brochure-swahili.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-race-color-natl-origin-brochure.pdf.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2022
-  },
-  {
-   "uri": "public://2025-12/hud-race-color-natl-origin-brochure-farsi.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/hud-race-color-natl-origin-brochure-spanish.pdf.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2019
-  },
-  {
-   "uri": "public://2025-12/hud-race-color-natl-origin-brochure-swahili.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/sex-discrimination-brochure-arabic.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/sex-discrimination-brochure-english.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/sex-discrimination-brochure-farsi.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2021
+   "language": "en"
   },
   {
    "uri": "public://2025-12/sex-discrimination-brochure-spanish.pdf.pdf",
    "use": "quote",
-   "language": "es",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/sex-discrimination-brochure-swahili.pdf.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/landlord-tenant-rights-responsibilities-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/landlord-tenant-rights-responsibilities-brochure-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/landlord-tenant-rights-responsibilities-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
+   "language": "es"
   },
   {
    "uri": "public://2025-12/utility-shutoff-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/repairs-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
-  },
-  {
-   "uri": "public://2025-12/repairs-brochure-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/advice-for-renters-foreclosure.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2013
+   "language": "en"
   },
   {
    "uri": "public://2025-12/manufactured-homes-advice-renters.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2025-12/advice-for-renters-manufactured-homes-spanish.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2013
+   "language": "en"
   },
   {
    "uri": "public://2025-12/idaho-landlord-tenant-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2023
+   "language": "en"
   },
   {
    "uri": "public://2025-12/idaho-landlord-tenant-guide-spanish.pdf",
    "use": "quote",
-   "language": "es",
-   "year": 2023
+   "language": "es"
   },
   {
    "uri": "public://2025-12/normal-wear-tear-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
+   "language": "en"
   },
   {
    "uri": "public://2025-12/renting-foreclosed-property-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/security-deposits-brochure-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2019
-  },
-  {
-   "uri": "public://2025-12/security-deposit-letter-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2017
-  },
-  {
-   "uri": "public://2025-12/security-deposits-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/mold-in-rentals-fact-sheet.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2009
-  },
-  {
-   "uri": "public://2025-12/utility-bills-brochure-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2009
-  },
-  {
-   "uri": "public://2025-12/utility-bills-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
+   "language": "en"
   },
   {
    "uri": "public://2025-12/contempt-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/temporary-orders-forms.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
+   "language": "en"
   },
   {
    "uri": "public://2025-12/custody-basics-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
+   "language": "en"
   },
   {
    "uri": "public://2025-12/custody-court-process.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2022
-  },
-  {
-   "uri": "public://2025-12/third-party-custody-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/child-support-services-application.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2010
+   "language": "en"
   },
   {
    "uri": "public://2025-12/divorce-no-minor-children-process.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2022
+   "language": "en"
   },
   {
    "uri": "public://2025-12/spousal-maintenance-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2022
+   "language": "en"
   },
   {
    "uri": "public://2025-12/community-property-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/ex-parte-emergency-temporary-order-packet.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2023
-  },
-  {
-   "uri": "public://2025-12/requesting-fee-waiver-packet.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/minor-guardianship-case-information-sheet.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
+   "language": "en"
   },
   {
    "uri": "public://2025-12/dv-housing-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
+   "language": "en"
   },
   {
    "uri": "public://2025-12/civil-protection-order-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2023
-  },
-  {
-   "uri": "public://2025-12/address-confidentiality-program-application.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/address-confidentiality-program-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
+   "language": "en"
   },
   {
    "uri": "public://2025-12/address-confidentiality-program-school-implementation-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/domestic-violence-survivors-relocation-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2025-12/ada-county-cpo-flowchart.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/elmore-county-cpo-flowchart.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/protection-order-process-brochure-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2019
-  },
-  {
-   "uri": "public://2025-12/valley-county-cpo-flowchart.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/caregiving-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/decision-making-as-we-age-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/alternatives-to-guardianships.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
+   "language": "en"
   },
   {
    "uri": "public://2025-12/end-of-life-planning-brochure.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2025-12/employee-pensions-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2003
-  },
-  {
-   "uri": "public://2025-12/living-wills-informational-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/wills-informational-guide-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2009
-  },
-  {
-   "uri": "public://2025-12/affidavit-in-lieu-probate.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2003
+   "language": "en"
   },
   {
    "uri": "public://2025-12/probate-brochure.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2008
+   "language": "en"
   },
   {
    "uri": "public://2025-12/probate-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2008
+   "language": "en"
   },
   {
    "uri": "public://2025-12/senior-legal-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2025-12/understanding-ssi-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2006
-  },
-  {
-   "uri": "public://2025-12/social-security-benefits-government.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2011
-  },
-  {
-   "uri": "public://2025-12/holographic-wills-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2008
-  },
-  {
-   "uri": "public://2025-12/medicaid-long-term-guide-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2020
-  },
-  {
-   "uri": "public://2025-12/bankruptcy-basics-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2011
-  },
-  {
-   "uri": "public://2025-12/bankruptcy-pro-se-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/bankruptcy-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
-  },
-  {
-   "uri": "public://2025-12/credit-debt-handbook.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/credit-debt-handbook-spanish.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2006
-  },
-  {
-   "uri": "public://2025-12/debit-card-electronic-transactions-protections-fact-sheet.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2014
-  },
-  {
-   "uri": "public://2025-12/your-credit-card-rights.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2016
-  },
-  {
-   "uri": "public://2025-12/avoiding-credit-card-fraud.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2004
-  },
-  {
-   "uri": "public://2025-12/consumer-protection-manual.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/consumer-protection-manual-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2024
-  },
-  {
-   "uri": "public://2025-12/consumer-complaints-resources.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
+   "language": "en"
   },
   {
    "uri": "public://2025-12/common-financial-scams-brochure.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2022
+   "language": "en"
   },
   {
    "uri": "public://2025-12/common-financial-scams-flyer.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2022
+   "language": "en"
   },
   {
    "uri": "public://2025-12/identity-theft-flyer.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2012
+   "language": "en"
   },
   {
    "uri": "public://2025-12/identity-theft-manual.pdf",
    "use": "quote",
-   "language": "en",
-   "year": null
-  },
-  {
-   "uri": "public://2025-12/remedying-identity-theft-effects.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2008
-  },
-  {
-   "uri": "public://2025-12/telephone-solicitation.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/telephone-solicitation-spanish.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/predatory-mortgage-loans.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2010
-  },
-  {
-   "uri": "public://2025-12/borrower-beware-facts.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2005
-  },
-  {
-   "uri": "public://2025-12/high-cost-home-loans.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2010
-  },
-  {
-   "uri": "public://2025-12/vehicle-repossession-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2008
+   "language": "en"
   },
   {
    "uri": "public://2025-12/small-claims-trial-preparation-defendant-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2018
+   "language": "en"
   },
   {
    "uri": "public://2025-12/small-claims-trial-preparation-plaintiff-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2025-12/response-to-small-claims-case-defendent-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
+   "language": "en"
   },
   {
    "uri": "public://2025-12/serving-small-claims-papers-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2020
+   "language": "en"
   },
   {
    "uri": "public://2025-12/small-claims-case-guide-plaintiff.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2025-12/veterans-benefits-guide.pdf",
-   "use": "none",
-   "language": "en",
-   "year": 2003
-  },
-  {
-   "uri": "public://2025-12/minor-guardian-guide.pdf",
-   "use": "link",
-   "language": null,
-   "year": 2008
-  },
-  {
-   "uri": "public://2025-12/guardian-conservator-brochure.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2013
+   "language": "en"
   },
   {
    "uri": "public://2025-12/public-accommodations-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2021
-  },
-  {
-   "uri": "public://2026-02/custody-petition-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2026-02/instructions-filing-petition-custody-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2016
-  },
-  {
-   "uri": "public://2026-02/filing-for-custody-instructions-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/child-support-instructions-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2014
-  },
-  {
-   "uri": "public://2026-02/affidavit-service-petition-appointment-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2026-02/consent-appointment-minor-guardian-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2026-02/petition-for-appointment-minor-guardian-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/notice-temporary-guardianship-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2026-02/order-appointing-temp-guardianship-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2026-02/temporary-guardianship-letter-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2025
-  },
-  {
-   "uri": "public://2026-02/proposed-guardianship-care-plan-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2022
-  },
-  {
-   "uri": "public://2026-02/name-change-consent-minor-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2016
-  },
-  {
-   "uri": "public://2026-02/name-change-judgment-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2016
-  },
-  {
-   "uri": "public://2026-02/name-change-notice-hearing-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/petition-name-change-redacted-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
-  },
-  {
-   "uri": "public://2026-02/petition-name-change-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
+   "language": "en"
   },
   {
    "uri": "public://2026-02/name-change-instructions-guide.pdf",
    "use": "quote",
-   "language": "en",
-   "year": 2024
-  },
-  {
-   "uri": "public://2026-02/protection-order-no-contact-dismiss-request-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/protection-order-no-contact-instructions-guide.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2026-02/protection-order-application-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/protection-order-transfer-phone-service-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2018
-  },
-  {
-   "uri": "public://2026-02/protection-order-case-information-sheet-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2023
-  },
-  {
-   "uri": "public://2026-02/law-enforcement-information-sheet-protection-order-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2017
-  },
-  {
-   "uri": "public://2026-02/petition-protection-order-form.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2019
-  },
-  {
-   "uri": "public://2026-02/civil-protection-order-guide-spanish.pdf",
-   "use": "none",
-   "language": "es",
-   "year": 2012
-  },
-  {
-   "uri": "public://2026-02/domestic-violence-handbook-spanish.pdf",
-   "use": "link",
-   "language": "es",
-   "year": 2016
-  },
-  {
-   "uri": "public://2026-02/domestic-violence-handbook.pdf",
-   "use": "link",
-   "language": "en",
-   "year": 2016
+   "language": "en"
   }
  ]
 }

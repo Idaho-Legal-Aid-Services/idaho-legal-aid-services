@@ -20,12 +20,11 @@ final class PdfSignOffTest extends TestCase {
    */
   private const SIGNED_OFF = [
     'mid' => 313,
-    'title' => 'custody-basics-guide.pdf',
+    'title' => 'Custody Basics: A Guide for Idaho Parents',
     'published' => TRUE,
     'use' => PdfSignOff::USE_QUOTE,
     'signed_off' => '2026-12-10',
     'language' => 'en',
-    'year' => 2021,
     'uri' => 'public://2025-12/custody-basics-guide.pdf',
     'mime' => 'application/pdf',
     'file_uuid' => 'a-file',
@@ -80,6 +79,9 @@ final class PdfSignOffTest extends TestCase {
       'a language the assistant does not answer in' => [['language' => 'sw'], PdfSignOff::NO_LANGUAGE],
       'no date' => [['signed_off' => ''], PdfSignOff::NO_DATE],
       'not a date' => [['signed_off' => '2026-13-45'], PdfSignOff::NO_DATE],
+      'still named after its file' => [['title' => 'custody-basics-guide.pdf'], PdfSignOff::NO_TITLE],
+      'named after its file, extension dropped' => [['title' => 'Custody-Basics-Guide'], PdfSignOff::NO_TITLE],
+      'no name' => [['title' => ' '], PdfSignOff::NO_TITLE],
     ];
   }
 
@@ -93,13 +95,17 @@ final class PdfSignOffTest extends TestCase {
   }
 
   /**
-   * A file name becomes a title a visitor can read; a typed name is kept.
+   * A name is a title only when someone typed it.
    */
-  public function testReadableTitle(): void {
-    $this->assertSame('Custody basics guide', PdfSignOff::readableTitle('custody-basics-guide.pdf'));
-    $this->assertSame('Senior legal guidebook 2019', PdfSignOff::readableTitle('senior_legal-guidebook  2019.PDF'));
-    $this->assertSame('Idaho Senior Legal Guidebook', PdfSignOff::readableTitle('Idaho Senior Legal Guidebook'));
-    $this->assertSame('.pdf', PdfSignOff::readableTitle('.pdf'));
+  public function testTitleHasToBeTyped(): void {
+    $uri = 'public://2025-12/senior-legal-guidebook.pdf';
+
+    $this->assertTrue(PdfSignOff::hasTypedTitle('Idaho Senior Legal Guidebook', $uri));
+    $this->assertTrue(PdfSignOff::hasTypedTitle('Senior legal guidebook', $uri));
+    $this->assertFalse(PdfSignOff::hasTypedTitle('senior-legal-guidebook.pdf', $uri));
+    $this->assertFalse(PdfSignOff::hasTypedTitle('senior-legal-guidebook', $uri));
+    $this->assertFalse(PdfSignOff::hasTypedTitle('Some other file.PDF', $uri));
+    $this->assertFalse(PdfSignOff::hasTypedTitle('', $uri));
   }
 
 }

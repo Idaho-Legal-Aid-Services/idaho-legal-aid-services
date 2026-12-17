@@ -4,7 +4,6 @@ status: true
 dependencies:
   config:
     - field.field.media.document.field_assistant_language
-    - field.field.media.document.field_assistant_pdf_year
     - field.field.media.document.field_assistant_signed_off
     - field.field.media.document.field_assistant_use
     - field.field.media.document.field_document_topics
@@ -34,13 +33,6 @@ content:
     weight: 6
     region: content
     settings: {  }
-    third_party_settings: {  }
-  field_assistant_pdf_year:
-    type: number
-    weight: 7
-    region: content
-    settings:
-      placeholder: ''
     third_party_settings: {  }
   field_assistant_signed_off:
     type: datetime_default

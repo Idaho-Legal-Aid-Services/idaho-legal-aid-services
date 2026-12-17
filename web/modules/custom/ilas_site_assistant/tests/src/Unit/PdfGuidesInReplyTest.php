@@ -25,11 +25,10 @@ final class PdfGuidesInReplyTest extends TestCase {
    */
   private const OFFER = [
     'title' => 'Custody basics guide',
-    'label' => 'Custody basics guide (PDF, page 4, 2021)',
+    'label' => 'Custody basics guide (PDF, page 4)',
     'url' => '/sites/default/files/2025-12/custody-basics-guide.pdf#page=4',
     'format' => 'PDF',
     'page' => 4,
-    'year' => 2021,
     'language' => 'en',
     'media_id' => 313,
     'source_class' => 'pdf_passage',
@@ -75,11 +74,10 @@ final class PdfGuidesInReplyTest extends TestCase {
     $this->assertSame([
       [
         'title' => 'Custody basics guide',
-        'label' => 'Custody basics guide (PDF, page 4, 2021)',
+        'label' => 'Custody basics guide (PDF, page 4)',
         'url' => '/sites/default/files/2025-12/custody-basics-guide.pdf#page=4',
         'format' => 'PDF',
         'page' => 4,
-        'year' => 2021,
         'language' => 'en',
       ],
     ], $reply['guides'], 'Only what the visitor needs: no score, no ids.');

@@ -352,7 +352,7 @@ class PdfPassageBuilder {
    */
   private function rows(array $facts, NodeInterface $host, array $pieces): array {
     $file_url = $this->fileUrlGenerator->generateString($facts['uri']);
-    $title = PdfSignOff::readableTitle($facts['title']);
+    $title = trim($facts['title']);
     $rows = [];
     foreach ($pieces as $piece) {
       $key = sprintf('%s:%d:p%d:%d', AssistantPassage::KIND_PDF, $facts['mid'], $piece['page'], $piece['part']);
