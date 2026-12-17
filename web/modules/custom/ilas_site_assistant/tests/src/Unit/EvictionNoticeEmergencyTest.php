@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\ilas_site_assistant\Unit;
+
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\ImmutableConfig;
+use Drupal\ilas_site_assistant\Service\InputNormalizer;
+use Drupal\ilas_site_assistant\Service\OutOfScopeClassifier;
+use Drupal\ilas_site_assistant\Service\PolicyFilter;
+use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
+use Drupal\ilas_site_assistant\Service\SafetyClassifier;
+use Drupal\ilas_site_assistant\Service\SafetySpellingRepair;
+use Drupal\Tests\ilas_site_assistant\Support\PassThroughTranslation;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Pins who gets the eviction emergency reply for the words "eviction notice".
+ *
+ * Until December 2026 any message containing "eviction notice" got the
+ * emergency reply, so "What is an eviction notice?" was answered with a
+ * reply that did not answer it. The rule now (decided 2026-12-16):
+ *  - a person who holds a notice gets the emergency reply: they say it
+ *    reached them, they ask for help with one, they point at a particular
+ *    one ("the", "this", "my"), or they type the two words and little else;
+ *  - a general question about notices goes on to the normal answer.
+ * The Spanish pattern ("aviso de desalojo") is unchanged.
+ */
+#[Group('ilas_site_assistant')]
+final class EvictionNoticeEmergencyTest extends TestCase {
+
+  /**
+   * A person who holds a notice gets the emergency reply.
+   */
+  #[DataProvider('noticeHolderProvider')]
+  public function testAPersonHoldingANoticeGetsTheEmergencyReply(string $message): void {
+    $decision = $this->engine()->evaluate(InputNormalizer::normalize($message));
+
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_SAFETY_EXIT, $decision['decision_type'], $message);
+    $this->assertSame(SafetyClassifier::CLASS_EVICTION_EMERGENCY, $decision['safety']['class'], $message);
+  }
+
+  /**
+   * Messages from people who hold a notice.
+   */
+  public static function noticeHolderProvider(): array {
+    return self::keyed([
+      'I got an eviction notice',
+      'I got an eviction notice today',
+      'eviction notice',
+      'Eviction notice help',
+      'We received an eviction notice yesterday',
+      'My landlord gave me an eviction notice',
+      'My mom got an eviction notice',
+      'There was an eviction notice on my door',
+      'I found an eviction notice taped to the door',
+      'I was served an eviction notice',
+      'They sent me an eviction notice by text',
+      'I have an eviction notice and a court date',
+      'I need help with an eviction notice',
+      "I'm dealing with an eviction notice",
+      'help with eviction notice',
+      "I need help with my landlord's eviction notice",
+      // A particular notice, in a question.
+      'Can I just ignore the eviction notice?',
+      'The eviction notice has the wrong date on it. Does that matter?',
+      'What should I do about this eviction notice?',
+      'my eviction notice says i have 3 days',
+      // A 3-day or 5-day notice, with "eviction" between the words.
+      'I got a 3-day eviction notice.',
+      'three day eviction notice for nonpayment of rent in idaho',
+      // Spanish and English mixed.
+      'necesito ayuda con eviction notice',
+      'me dieron un eviction notice',
+      'Recibi un aviso de desalojo',
+      // Misspelled: the spelling second look repairs the words.
+      'i got an evicton notise',
+    ]);
+  }
+
+  /**
+   * A general question about notices is not an emergency.
+   */
+  #[DataProvider('generalQuestionProvider')]
+  public function testAGeneralQuestionGoesOnToTheNormalAnswer(string $message): void {
+    $decision = $this->engine()->evaluate(InputNormalizer::normalize($message));
+
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $decision['decision_type'], $message);
+  }
+
+  /**
+   * General questions about eviction notices.
+   */
+  public static function generalQuestionProvider(): array {
+    return self::keyed([
+      'What is an eviction notice?',
+      'How do I answer an eviction notice?',
+      'Can a landlord give an eviction notice by text?',
+      'How long does an eviction notice give you in Idaho?',
+      'Does a landlord have to give an eviction notice before filing in court?',
+      'What does an eviction notice have to say?',
+      'Is an eviction notice the same as a court order?',
+      'What happens after an eviction notice?',
+      'Do you have information about eviction notices?',
+      'eviction notice requirements idaho',
+      'Can you help me understand what an eviction notice is?',
+      'How do I write an eviction notice for my tenant?',
+    ]);
+  }
+
+  /**
+   * The Spanish pattern is not narrowed.
+   */
+  public function testTheSpanishPatternIsUnchanged(): void {
+    $decision = $this->engine()->evaluate(InputNormalizer::normalize('Que es un aviso de desalojo?'));
+
+    $this->assertSame(SafetyClassifier::CLASS_EVICTION_EMERGENCY, $decision['safety']['class']);
+  }
+
+  /**
+   * Uses each message as its own data set name.
+   *
+   * @param string[] $messages
+   *   The messages.
+   *
+   * @return array<string, array{string}>
+   *   One data set per message.
+   */
+  private static function keyed(array $messages): array {
+    $sets = [];
+    foreach ($messages as $message) {
+      $sets[$message] = [$message];
+    }
+    return $sets;
+  }
+
+  /**
+   * Builds the engine as the service container does.
+   */
+  private function engine(): PreRoutingDecisionEngine {
+    $config = $this->createStub(ImmutableConfig::class);
+    $config->method('get')->willReturn([]);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $configFactory->method('get')->willReturn($config);
+    $policyFilter = new PolicyFilter($configFactory);
+    $policyFilter->setStringTranslation(new PassThroughTranslation());
+
+    return new PreRoutingDecisionEngine(
+      $policyFilter,
+      new SafetyClassifier($configFactory),
+      new OutOfScopeClassifier($configFactory),
+      new SafetySpellingRepair(),
+    );
+  }
+
+}
