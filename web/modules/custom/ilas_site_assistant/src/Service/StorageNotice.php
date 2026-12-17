@@ -21,8 +21,14 @@ use Drupal\Core\StringTranslation\TranslationInterface;
  * https://idaholegalaid.org/privacy-policy"
  *
  * Its first two sentences are the line above the chat (the setting
- * `disclaimer_text`, always visible). The rest is shown once, at the top of
- * each conversation, and comes from here.
+ * `disclaimer_text`, always visible). The rest is shown at the top of each
+ * conversation and comes from here.
+ *
+ * In the small pop-up chat the whole notice filled most of the chat area and
+ * pushed the greeting out of view. The site lead decided on 16 December 2026
+ * that the pop-up shows the sentence about personal details and a "What is
+ * stored?" control that opens the remaining sentences and the privacy
+ * policy's address; the full assistant page always shows all of it.
  */
 final class StorageNotice {
 
@@ -51,12 +57,26 @@ final class StorageNotice {
   }
 
   /**
-   * The sentences about personal details and storage.
+   * The sentence every visitor sees before typing: no personal details.
    */
-  public function text(): string {
-    return PlainReplyText::decode($this->t("Please do not type personal details such as your name, address, phone number or case number. What you type and Aila's replies are stored for @days days after your last message. A question Aila could not answer may be kept longer, without personal details, until staff have reviewed it.", [
+  public function lead(): string {
+    return PlainReplyText::decode($this->t('Please do not type personal details such as your name, address, phone number or case number.'));
+  }
+
+  /**
+   * The sentences about what is stored and for how long.
+   */
+  public function more(): string {
+    return PlainReplyText::decode($this->t("What you type and Aila's replies are stored for @days days after your last message. A question Aila could not answer may be kept longer, without personal details, until staff have reviewed it.", [
       '@days' => self::RETENTION_DAYS,
     ]));
+  }
+
+  /**
+   * The words on the control that opens the rest of the notice in the pop-up.
+   */
+  public function moreLabel(): string {
+    return PlainReplyText::decode($this->t('What is stored?'));
   }
 
   /**
@@ -69,12 +89,14 @@ final class StorageNotice {
   /**
    * The notice as the widget receives it.
    *
-   * @return array{text: string, privacyLabel: string, privacyPath: string}
+   * @return array{lead: string, more: string, moreLabel: string, privacyLabel: string, privacyPath: string}
    *   The widget writes the page's full address after the label, as a link.
    */
   public function toSettings(): array {
     return [
-      'text' => $this->text(),
+      'lead' => $this->lead(),
+      'more' => $this->more(),
+      'moreLabel' => $this->moreLabel(),
       'privacyLabel' => $this->privacyLabel(),
       'privacyPath' => self::PRIVACY_POLICY_PATH,
     ];

@@ -34,10 +34,13 @@ final class StorageNoticeTest extends TestCase {
 
     // The widget writes the page's own address after the label; on the live
     // site that is the address in the approved wording.
-    $shown = StorageNotice::BANNER . ' ' . $notice['text'] . ' ' . $notice['privacyLabel'] . ' https://idaholegalaid.org' . $notice['privacyPath'];
+    $shown = StorageNotice::BANNER . ' ' . $notice['lead'] . ' ' . $notice['more'] . ' ' . $notice['privacyLabel'] . ' https://idaholegalaid.org' . $notice['privacyPath'];
 
     $this->assertSame(self::APPROVED, $shown);
-    $this->assertStringNotContainsString('&#039;', $notice['text'], "The apostrophe in \"Aila's\" is not an HTML entity.");
+    $this->assertStringNotContainsString('&#039;', $notice['more'], "The apostrophe in \"Aila's\" is not an HTML entity.");
+    // The sentence the pop-up always shows is the one about personal details.
+    $this->assertSame('Please do not type personal details such as your name, address, phone number or case number.', $notice['lead']);
+    $this->assertSame('What is stored?', $notice['moreLabel']);
     $this->assertSame(30, StorageNotice::RETENTION_DAYS);
   }
 

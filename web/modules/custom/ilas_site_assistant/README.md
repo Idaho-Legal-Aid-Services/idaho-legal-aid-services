@@ -509,6 +509,10 @@ comment at the top of `src/Service/StorageNotice.php`.
   privacy policy) comes from `StorageNotice` and is drawn by the widget as the
   first thing in every conversation (`showStorageNotice()`), on every page and
   on `/assistant`.
+- `/assistant` shows all of it. The pop-up is small, and the whole notice
+  filled most of its chat area, so there it shows the sentence about personal
+  details and a "What is stored?" control that opens the rest in place (the
+  site lead's decision of 16 December 2026).
 - The 30 days in the notice is `StorageNotice::RETENTION_DAYS`. The governance
   module keeps and deletes the text; its `StorageNoticeRetentionTest` fails if
   that number and `GovernanceConversationLogger::RETENTION_DAYS` differ.
