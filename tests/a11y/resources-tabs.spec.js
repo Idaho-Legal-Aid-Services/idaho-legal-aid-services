@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ROUTES, runAxe, formatViolations, gotoIfPresent } = require('./helpers/a11y-utils');
+const { ROUTES, runAxe, formatViolations, gotoRoute } = require('./helpers/a11y-utils');
 
 /**
  * Targeted validation of the resources-by-service filter UI.
@@ -16,8 +16,7 @@ const { ROUTES, runAxe, formatViolations, gotoIfPresent } = require('./helpers/a
 test.describe('resources-by-service filter a11y', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!ROUTES.resources, 'A11Y_ROUTE_RESOURCES not configured.');
-    const ok = await gotoIfPresent(page, ROUTES.resources);
-    test.skip(!ok, `Route ${ROUTES.resources} unavailable.`);
+    await gotoRoute(page, ROUTES.resources);
     // Skip cleanly if this route does not host the resources_by_service view.
     const hasFilter = await page.locator('.resource-filter-section').count();
     test.skip(hasFilter === 0, `Resource filter not present at ${ROUTES.resources}.`);

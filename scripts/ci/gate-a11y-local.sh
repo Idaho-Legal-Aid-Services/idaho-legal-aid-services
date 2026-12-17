@@ -49,6 +49,7 @@ A11Y_ROUTE_RESOURCES="${A11Y_ROUTE_RESOURCES:-}" \
 A11Y_ROUTE_ASSISTANT="${A11Y_ROUTE_ASSISTANT:-}" \
 A11Y_ROUTE_STANDARD="${A11Y_ROUTE_STANDARD:-}" \
 PLAYWRIGHT_BASE_URL="${PLAYWRIGHT_BASE_URL:-}" \
+A11Y_GATE="${A11Y_GATE:-local}" \
 npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js
 echo ""
 

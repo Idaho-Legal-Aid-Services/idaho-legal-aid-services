@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ROUTES, runAxe, formatViolations, gotoIfPresent } = require('./helpers/a11y-utils');
+const { ROUTES, runAxe, formatViolations, gotoRoute } = require('./helpers/a11y-utils');
 
 /**
  * Impact-card flip pattern.
@@ -22,8 +22,7 @@ const TRIGGER = '.impact-card .impact-card__trigger';
 test.describe('impact-card a11y', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!ROUTES.impactCards, 'A11Y_ROUTE_IMPACT_CARDS not configured.');
-    const ok = await gotoIfPresent(page, ROUTES.impactCards);
-    test.skip(!ok, `Route ${ROUTES.impactCards} unavailable.`);
+    await gotoRoute(page, ROUTES.impactCards);
     const present = await page.locator(TRIGGER).count();
     test.skip(present === 0, 'No .impact-card__trigger on this page.');
   });
@@ -121,8 +120,7 @@ test.describe('impact-card a11y', () => {
 test.describe('impact-card a11y — rendered home page', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!ROUTES.home, 'A11Y_ROUTE_HOME not configured.');
-    const ok = await gotoIfPresent(page, ROUTES.home);
-    test.skip(!ok, `Route ${ROUTES.home} unavailable.`);
+    await gotoRoute(page, ROUTES.home);
     const present = await page.locator(CARD).count();
     test.skip(present === 0, 'No .impact-card on the home page.');
   });
