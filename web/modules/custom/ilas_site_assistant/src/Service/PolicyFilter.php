@@ -277,10 +277,13 @@ class PolicyFilter {
     '/\b(ssn|social\s*security\s*number?)\s*:?\s*\d/i',
 
     // Explicit PII mentions.
-    '/\b(my\s+name\s+is|i\'?m\s+called)\s+[A-Z][a-z]+/i',
+    // The name has to be written as a name, with a capital: "my name is on
+    // the lease" names nobody.
+    '/\b(?i:my\s+name\s+is|i\'?m\s+called)\s+[A-Z][a-z]+/',
     '/\b(my\s+address\s+is|i\s+live\s+at)\s+\d/i',
     '/\b(date\s+of\s+birth|dob|born\s+on)\s*:?\s*\d/i',
-    '/\b(case\s+number|docket\s+number|file\s+number)\s*:?\s*[\w-]+/i',
+    // A number has a digit in it; "my case number on it" has none.
+    '/\b(case\s+number|docket\s+number|file\s+number)\s*(?:is|:)?\s*(?=[\w-]*\d)[\w-]+/i',
 
     // Financial information.
     '/\b(credit\s*card|bank\s*account|account\s*number)\s*:?\s*\d/i',
@@ -756,8 +759,18 @@ You can speak with a person by calling our Legal Advice Line, or share feedback 
       return (bool) preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $message);
     }
 
-    // For other indicators, check if they're followed by actual data.
-    $pattern = '/' . preg_quote($indicator, '/') . '\s*[:=]?\s*\S+/i';
+    // What counts as an identifier is decided in one place: the class that
+    // takes identifiers out of a message. It knows a name from "my name is
+    // on the lease" and a street from "my address is wrong on the notice".
+    if (PersonalDetailsRemover::remove($message)['removed'] !== []) {
+      return TRUE;
+    }
+
+    // The other indicators are words people use in ordinary questions ("how
+    // do I apply for social security disability", "where is my case number
+    // on the form"). They mark personal details only when a value follows:
+    // something with a digit in it, soon after the words.
+    $pattern = '/' . preg_quote($indicator, '/') . '(?:\s+(?:number|no\.?|is|was|of))*\s*[:=#]?\s*(?=\S*\d)\S+/i';
     return (bool) preg_match($pattern, $message);
   }
 

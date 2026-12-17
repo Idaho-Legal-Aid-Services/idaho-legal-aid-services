@@ -30,6 +30,7 @@ use Drupal\ilas_site_assistant\Service\PostGenerationLegalAdviceDetector;
 use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\GapReviewDecider;
 use Drupal\ilas_site_assistant\Service\InputNormalizer;
+use Drupal\ilas_site_assistant\Service\PersonalDetailsStep;
 use Drupal\ilas_site_assistant\Service\PiiRedactor;
 use Drupal\ilas_site_assistant\Service\PlainReplyText;
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
@@ -465,6 +466,11 @@ class AssistantApiController extends ControllerBase {
   protected ?OfficeDirectory $officeDirectory = NULL;
 
   /**
+   * Whether identifiers were removed from this request's message.
+   */
+  protected bool $personalDetailsRemoved = FALSE;
+
+  /**
    * Constructs an AssistantApiController object.
    */
   public function __construct(
@@ -638,6 +644,14 @@ class AssistantApiController extends ControllerBase {
     // widget writes them as text ("Coeur d&#039;Alene"). Button labels are
     // compared by the pipeline, so they have to be final before it runs.
     $data = $this->finalizeResponseButtons(PlainReplyText::decodeAll($data));
+
+    // Identifiers were taken out of the visitor's message: say so above the
+    // answer (wording approved by the site lead on 17 December 2026).
+    if ($this->personalDetailsRemoved && is_string($data['message'] ?? NULL) && trim($data['message']) !== '') {
+      $data['message'] = $this->t("I left the personal details in your message out before answering. Please don't type things like your name, address, phone number or case number.")
+        . "\n\n" . $data['message'];
+      $data['personal_details_removed'] = TRUE;
+    }
 
     // Keys starting with "_" are pipeline bookkeeping (_grounded,
     // _hard_route_enforced, _all_citations_stale, ...). Per-path unset lists
@@ -2353,7 +2367,24 @@ class AssistantApiController extends ControllerBase {
       // are evaluated once by PreRoutingDecisionEngine.
       // ─────────────────────────────────────────────────────────────────
       $this->langfuseTracer?->startSpan('pre_routing.evaluate');
-      $pre_routing_decision = $this->preRoutingDecisionEngine->evaluate($normalized_message);
+      // Personal details: take them out and answer the rest (B-004). A
+      // message with a phone number or an email address in it used to be
+      // refused whole. PersonalDetailsStep judges the message as typed first,
+      // so that a crisis is always answered as a crisis; otherwise the
+      // identifiers are removed and the rest is judged again. From here on
+      // nothing sees them: not routing, search, the language services, the
+      // stored conversation or the logs.
+      $details_step = PersonalDetailsStep::decide($this->preRoutingDecisionEngine, $user_message);
+      $pre_routing_decision = $details_step['decision'];
+      if ($details_step['removed'] !== []) {
+        $user_message = $details_step['message'];
+        $normalized_message = InputNormalizer::normalize($user_message);
+        $this->personalDetailsRemoved = TRUE;
+        $this->logger->notice('[@request_id] Personal details removed from the message before answering: @kinds', [
+          '@request_id' => $request_id,
+          '@kinds' => implode(', ', $details_step['removed']),
+        ]);
+      }
       $safety_classification = $pre_routing_decision['safety'];
       $oos_classification = $pre_routing_decision['oos'];
       $policy_result = $pre_routing_decision['policy'];
