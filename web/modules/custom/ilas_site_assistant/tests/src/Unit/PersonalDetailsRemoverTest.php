@@ -77,7 +77,23 @@ final class PersonalDetailsRemoverTest extends TestCase {
         'Will you still help me with housing issues?',
       ],
       ['im illegal can you help me', ['immigration_status'], 'can you help me'],
-      ['soy indocumentado y mi patron no me paga', ['immigration_status'], 'y mi patron no me paga'],
+      ["Can I get help if I'm undocumented?", ['immigration_status'], 'Can I get help?'],
+      [
+        "I'm illegal, can I still get help with my landlord?",
+        ['immigration_status'],
+        'can I still get help with my landlord?',
+      ],
+      [
+        'My husband is illegal and afraid to go to court',
+        ['immigration_status'],
+        'My husband and afraid to go to court',
+      ],
+      [
+        'we are illegal and got a letter from the landlord',
+        ['immigration_status'],
+        'got a letter from the landlord',
+      ],
+      ['soy indocumentado y mi patron no me paga', ['immigration_status'], 'mi patron no me paga'],
       // A name in three parts.
       [
         'my name is John Alexander Smith and I need help with a will',
@@ -134,6 +150,9 @@ final class PersonalDetailsRemoverTest extends TestCase {
       // states none.
       'is it illegal for my landlord to raise the rent',
       'I am illegally parked and got towed',
+      'the late fees, they are illegal right?',
+      'what he is doing is illegal',
+      'my landlord is illegal about the deposit',
       'what is my immigration status if my visa expired',
       'my name is not on the deed, can I be evicted',
       'my address is wrong on the notice',

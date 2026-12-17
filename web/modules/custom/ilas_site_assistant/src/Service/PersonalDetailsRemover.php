@@ -138,6 +138,15 @@ final class PersonalDetailsRemover {
     $take('immigration_status', '/\b(?:i|we)\s+(?:have\s+no|don\'?t\s+have|do\s+not\s+have)\s+(?:papers|legal\s+status|documents)\b/i');
     $take('immigration_status', '/\bmy\s+immigration\s+status\s+is\s+[\w\-]+/i');
 
+    // The same said of someone close: "my husband is illegal and afraid to go
+    // to court". The person stays in the sentence, the status goes. After a
+    // bare pronoun the word "illegal" alone is left: "they are illegal" is as
+    // often said of fees.
+    $family = '(?:my\s+)?(?:husband|wife|spouse|partner|boyfriend|girlfriend|fianc[e\x{E9}]e?|son|daughter|kids?|child(?:ren)?|mom|mother|dad|father|parents?|brother|sister|family|roommate|friend)';
+    $status = '(?:an?\s+)?(?:undocumented|here\s+illegally|not\s+(?:a\s+)?(?:legal|documented|citizens?)|indocumentad[oa]s?|sin\s+papeles)';
+    $take('immigration_status', '/\b(' . $family . ')\s+(?:is|are|es|son)\s+(?:' . $status . '|(?:an?\s+)?illegal(?:\s+(?:immigrants?|aliens?))?)\b(?!\s+(?:parked|eviction|lockout))/iu', '$1');
+    $take('immigration_status', '/\b(he|she|they)(?:\s+(?:is|are)|\'s|\'re)\s+' . $status . '\b/iu', '$1');
+
     if ($removed === []) {
       return ['text' => $message, 'removed' => []];
     }
@@ -146,6 +155,10 @@ final class PersonalDetailsRemover {
     $text = (string) preg_replace('/[ \t]{2,}/', ' ', $text);
     $text = (string) preg_replace('/\s+([,.!?;:])/', '$1', $text);
     $text = trim((string) preg_replace('/^[\s,;:.]+/', '', $text));
+    // A removal can leave a word hanging: "Can I get help if?" or a sentence
+    // that now starts with "and".
+    $text = (string) preg_replace('/\s+(?:if|because|since|although|though|as|that|when|and|but)\s*(?=[?.!,]|$)/i', '', $text);
+    $text = trim((string) preg_replace('/^(?:and|but|so|because|y|pero)\b[\s,]*/i', '', $text));
 
     return ['text' => $text, 'removed' => array_keys($removed)];
   }
