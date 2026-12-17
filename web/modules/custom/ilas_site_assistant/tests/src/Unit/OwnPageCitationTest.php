@@ -227,6 +227,26 @@ final class OwnPageCitationTest extends TestCase {
   }
 
   /**
+   * A clarifying question states nothing, so it cites nothing.
+   *
+   * "What are the hours for the Legal Advice Line?" was answered with "How
+   * would you like to reach us?" and cited a page under the title of its
+   * placeholder button, "Best Match".
+   */
+  public function testClarifyingQuestionCitesNothing(): void {
+    $contract = $this->invoke($this->controller(), 'assembleContractFields', [
+      'type' => 'navigation',
+      'response_mode' => 'clarify',
+      'message' => 'How would you like to reach us?',
+      'primary_action' => ['label' => 'Best Match', 'url' => $this->canonical('hotline')],
+      'url' => $this->canonical('hotline'),
+      'reason_code' => 'clarification_needed',
+    ], NULL, 'normal');
+
+    $this->assertSame([], $contract['citations']);
+  }
+
+  /**
    * Builds a reply the way a live request does, without search results.
    *
    * The reply builder, then the step that points a page-bound reply's main

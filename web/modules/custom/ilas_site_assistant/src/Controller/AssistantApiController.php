@@ -8878,9 +8878,14 @@ class AssistantApiController extends ControllerBase {
    *
    * The page is the one the reply's main button opens. When that button
    * leaves the site (the online application), it is the reply's own URL.
+   * A clarifying question ("How would you like to reach us?") states nothing
+   * and cites nothing.
    */
   private function buildOwnPageCitation(array $response): ?array {
     if (!in_array($response['type'] ?? '', self::OWN_PAGE_CITATION_TYPES, TRUE)) {
+      return NULL;
+    }
+    if (($response['response_mode'] ?? '') === 'clarify') {
       return NULL;
     }
     $action = is_array($response['primary_action'] ?? NULL) ? $response['primary_action'] : [];
