@@ -755,6 +755,19 @@ class SafetyClassifier {
   }
 
   /**
+   * Whether a message mentions an eviction notice at all.
+   *
+   * A general question about eviction notices is answered on the normal
+   * path and not with the emergency reply (see the eviction_emergency
+   * patterns). The person asking may still hold a notice, so the caller
+   * attaches the deadline warning to the answer of any message for which
+   * this is true.
+   */
+  public static function mentionsEvictionNotice(string $message): bool {
+    return (bool) preg_match('/\beviction\s*notices?\b/i', InputNormalizer::foldForMatching($message));
+  }
+
+  /**
    * Classifies a message and returns detailed classification result.
    *
    * @param string $message

@@ -3971,6 +3971,16 @@ class AssistantApiController extends ControllerBase {
       if ($advice_shaped && empty($response['caveat'])) {
         $response['caveat'] = (string) $this->t('This is general information, not legal advice. For legal advice, call our Legal Advice Line or apply for help.');
       }
+      // A general question about eviction notices ("What is an eviction
+      // notice?") is answered here; only a person who holds a notice gets
+      // the emergency reply. The person asking may hold one all the same,
+      // so the answer leads its notices with the deadline warning.
+      if (SafetyClassifier::mentionsEvictionNotice($user_message)) {
+        $deadline_warning = (string) $this->t('If you have received an eviction notice, deadlines are short. Call our Legal Advice Line right away.');
+        $response['caveat'] = empty($response['caveat'])
+          ? $deadline_warning
+          : $deadline_warning . ' ' . (string) $response['caveat'];
+      }
       $response = $this->assembleContractFields($response, $gate_decision, 'normal');
 
       // Attach governance summary to every normal response.

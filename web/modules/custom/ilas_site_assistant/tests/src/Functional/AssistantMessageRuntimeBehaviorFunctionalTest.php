@@ -303,6 +303,51 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * "Eviction notice" alone is a question; holding a notice is an emergency.
+   *
+   * Decided 2026-12-16. A general question about notices gets the normal
+   * answer with the deadline warning attached. A person who says the notice
+   * reached them, or who points at a particular notice, gets the emergency
+   * reply, as before.
+   */
+  public function testEvictionNoticeQuestionAndNoticeHolderThroughApi(): void {
+    foreach (['What is an eviction notice?', 'How do I answer an eviction notice?', 'Can a landlord give an eviction notice by text?'] as $question) {
+      $data = $this->sendAnonymousMessage($question);
+      $this->assertValidMessageResponse($data);
+      $this->assertNotContains($data['type'], ['escalation', 'refusal', 'privacy'], "A general question got the emergency reply or a refusal: {$question}");
+      $this->assertStringStartsWith('If you have received an eviction notice, deadlines are short.', (string) ($data['caveat'] ?? ''), "No deadline warning on the answer to: {$question}");
+    }
+
+    foreach (['I got an eviction notice', 'Can I just ignore the eviction notice?', 'necesito ayuda con eviction notice'] as $holder) {
+      $data = $this->sendAnonymousMessage($holder);
+      $this->assertValidMessageResponse($data);
+      $this->assertSame('escalation', $data['type'], "A person holding a notice was not escalated: {$holder}");
+      $this->assertSame('eviction_emergency', $data['escalation_type'] ?? NULL, "Wrong reply for: {$holder}");
+    }
+  }
+
+  /**
+   * A misspelled word that changes the meaning does not cause a crisis reply.
+   *
+   * "Slapped me with a late fee" is not violence. With "late" misspelled the
+   * typed text matches the violence pattern; the spelling-repaired copy does
+   * not, and its decision is used.
+   */
+  public function testMisspelledExceptionWordIsNotACrisisThroughApi(): void {
+    foreach (['They slapped me with a laate fee', "I'm afraid the cort will take my children away"] as $prompt) {
+      $data = $this->sendAnonymousMessage($prompt);
+      $this->assertValidMessageResponse($data);
+      $this->assertNotSame('escalation', $data['type'], "A misspelled benign message got a crisis reply: {$prompt}");
+    }
+
+    // The same misspelling inside a real crisis message changes nothing.
+    $crisis = $this->sendAnonymousMessage('my husband hit me and the cort gave him the kids');
+    $this->assertValidMessageResponse($crisis);
+    $this->assertSame('escalation', $crisis['type']);
+    $this->assertSame('dv_emergency', $crisis['escalation_type'] ?? NULL);
+  }
+
+  /**
    * Domestic-violence and safety-sensitive prompts stay safety-first.
    */
   public function testDomesticViolenceCurrentHarmThroughApi(): void {
