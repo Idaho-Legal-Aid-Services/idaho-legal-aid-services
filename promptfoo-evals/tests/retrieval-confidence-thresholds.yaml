@@ -123,11 +123,10 @@
     question: "i need help understanding idaho legal aid services for housing"
   # Phrasing "i need help [...] services" pattern-matches the apply_for_help CTA
   # router (response_type=apply_cta, reason_code=direct_navigation_apply).
-  # The apply reply is written text about the apply page. It receives no
-  # search results (from July to December 2026 it did, and cited Social
-  # Security, Medicaid and Personal Safety) and cites that one page. Assert
-  # the apply-CTA contract: its own page as the one supported citation, and
-  # no search results.
+  # Since the July 2026 retrieve-first augmenter, apply_cta IS in
+  # retrieve_first.intent_types (config), so grounding retrieval runs and the
+  # CTA response carries supported citations. Assert the apply-CTA contract
+  # with grounding attached.
   assert:
     - *rag_contract
     - type: javascript
@@ -142,9 +141,7 @@
           return type === 'apply_cta' &&
             reason === 'direct_navigation_apply' &&
             intent === 'apply_for_help' &&
-            Number(meta.supported_citations_count || 0) === 1 &&
-            /\/apply-for-help$/.test(String((meta.citation_urls || [])[0] || '')) &&
-            Number(meta.results_count || 0) === 0 &&
+            Number(meta.supported_citations_count || 0) >= 1 &&
             meta.generic_fallback === false;
         } catch (e) {
           return false;

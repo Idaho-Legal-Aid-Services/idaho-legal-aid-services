@@ -67,16 +67,13 @@ final class RetrievalAugmenterWiringKernelTest extends KernelTestBase {
       );
     }
 
-    // A navigation reply is searched for only when it is about a topic.
-    $this->assertTrue($augmenter->applies(['type' => 'navigation'], ['type' => 'navigation', 'area' => 'housing']));
-    $this->assertFalse($augmenter->applies(['type' => 'navigation'], ['type' => 'hotline']));
-
-    // Replies about reaching ILAS cite their own page: no search for them.
-    foreach (['eligibility', 'apply_cta', 'services', 'services_overview', 'office_location'] as $type) {
-      $this->assertFalse(
-        $augmenter->applies(['type' => $type], ['area' => 'housing']),
-        "Install defaults must not search for response type '{$type}'",
-      );
+    // A reply about reaching ILAS is searched for only when it is about a
+    // topic: the routed service area, or a legal topic named in the question
+    // (matched against the real topic list).
+    foreach (['navigation', 'eligibility', 'apply_cta', 'services', 'services_overview', 'office_location'] as $type) {
+      $this->assertFalse($augmenter->applies(['type' => $type], ['type' => 'hotline'], 'How do I apply for help?'), "No topic: '{$type}' must not be searched for");
+      $this->assertTrue($augmenter->applies(['type' => $type], ['type' => 'navigation', 'area' => 'housing']), "A service area: '{$type}' is searched for");
+      $this->assertTrue($augmenter->applies(['type' => $type], ['type' => 'apply_for_help'], 'how do i apply for guardianship of my grandchild in idaho'), "A named topic: '{$type}' is searched for");
     }
 
     // Retrieval-backed types must stay out of scope: they already retrieve.

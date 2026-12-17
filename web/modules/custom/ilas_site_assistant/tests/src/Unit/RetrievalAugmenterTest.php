@@ -9,6 +9,8 @@ use Drupal\Core\Config\ImmutableConfig;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
 use Drupal\ilas_site_assistant\Service\RetrievalAugmenter;
+use Drupal\ilas_site_assistant\Service\TopIntentsPack;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -36,14 +38,20 @@ final class RetrievalAugmenterTest extends TestCase {
     'navigation',
     'topic',
     'service_area',
+    'eligibility',
+    'apply_cta',
+    'services',
+    'services_overview',
     'escalation',
     'high_risk',
+    'office_location',
   ];
 
   /**
-   * Reply types about reaching ILAS: they cite their own page instead.
+   * Reply types about reaching ILAS: searched for only with a topic.
    */
   private const REACHING_ILAS_TYPES = [
+    'navigation',
     'apply_cta',
     'eligibility',
     'services',
@@ -77,7 +85,7 @@ final class RetrievalAugmenterTest extends TestCase {
     }
     $resource_finder->method('getLastRetrievalDegradedReason')->willReturn($degraded_reason);
 
-    return new RetrievalAugmenter($config_factory, $faq_index, $resource_finder, new NullLogger());
+    return new RetrievalAugmenter($config_factory, $faq_index, $resource_finder, new NullLogger(), new TopIntentsPack());
   }
 
   /**
@@ -143,33 +151,92 @@ final class RetrievalAugmenterTest extends TestCase {
   }
 
   /**
-   * A navigation reply gets results only when it is about a topic.
+   * A reply about reaching ILAS gets results only when it is about a topic.
    *
-   * "Call the Legal Advice Line" or "Our offices" has no topic, so the search
-   * would run on the visitor's sentence alone and attach whatever shares a
-   * word with it.
+   * "Call the Legal Advice Line", "Our offices" or "How to apply" has no
+   * topic, so the search would run on the visitor's sentence alone and
+   * attach whatever shares a word with it.
    */
-  public function testNavigationReplyNeedsATopic(): void {
+  public function testReplyAboutReachingIlasNeedsATopic(): void {
     $augmenter = $this->buildAugmenter();
-    $reply = ['type' => 'navigation'];
 
-    $this->assertFalse($augmenter->applies($reply), 'No intent, no topic');
-    $this->assertFalse($augmenter->applies($reply, ['type' => 'hotline']), 'An intent without a topic');
-    $this->assertFalse($augmenter->applies($reply, ['type' => 'offices', 'area' => '  ', 'matched_synonym' => '']), 'Blank hints are no topic');
+    foreach (self::REACHING_ILAS_TYPES as $type) {
+      $reply = ['type' => $type];
 
-    $this->assertTrue($augmenter->applies($reply, ['area' => 'housing']), 'A service area is a topic');
-    $this->assertTrue($augmenter->applies($reply, ['matched_synonym' => 'tenant rights']), 'A matched topic term is a topic');
-    $this->assertTrue($augmenter->applies($reply + ['topic' => ['name' => 'Eviction']]), "The reply's own topic");
-    $this->assertTrue($augmenter->applies($reply + ['topic_name' => 'Custody']), "The reply's topic name");
+      $this->assertFalse($augmenter->applies($reply), "$type: no intent, no topic");
+      $this->assertFalse($augmenter->applies($reply, ['type' => 'hotline']), "$type: an intent without a topic");
+      $this->assertFalse($augmenter->applies($reply, ['type' => 'offices', 'area' => '  ', 'matched_synonym' => '']), "$type: blank hints are no topic");
+
+      $this->assertTrue($augmenter->applies($reply, ['area' => 'housing']), "$type: a service area is a topic");
+      $this->assertTrue($augmenter->applies($reply, ['matched_synonym' => 'tenant rights']), "$type: a matched topic term is a topic");
+      $this->assertTrue($augmenter->applies($reply + ['topic' => ['name' => 'Eviction']]), "$type: the reply's own topic");
+      $this->assertTrue($augmenter->applies($reply + ['topic_name' => 'Custody']), "$type: the reply's topic name");
+    }
   }
 
   /**
-   * Replies about reaching ILAS are not searched for, in either settings file.
+   * A legal topic named in the question is a topic, whatever the reply.
+   *
+   * "How do I apply for guardianship of my grandchild" is answered with the
+   * apply reply and "Where is your divorce guide?" with a page link; both
+   * questions are about a legal topic, and the search is run on it.
+   */
+  #[DataProvider('questionsNamingATopic')]
+  public function testQuestionNamingALegalTopicIsSearchedFor(string $type, string $question, string $term): void {
+    $augmenter = $this->buildAugmenter(resource_results: [self::resourceItem('1', 'https://example.org/a')]);
+
+    $this->assertTrue($augmenter->applies(['type' => $type], ['type' => 'apply_for_help'], $question));
+
+    $query = (new \ReflectionMethod($augmenter, 'buildTopicalQuery'))->invoke($augmenter, ['type' => $type], ['type' => 'apply_for_help'], $question);
+    $this->assertStringContainsStringIgnoringCase($term, $query);
+  }
+
+  /**
+   * Questions that name a legal topic: reply type, question, topic term.
+   */
+  public static function questionsNamingATopic(): array {
+    return [
+      'apply for guardianship' => ['apply_cta', 'how do i apply for guardianship of my grandchild in idaho', 'guardianship'],
+      'divorce guide' => ['navigation', 'Where is your divorce guide?', 'divorce'],
+      'qualify, eviction' => ['eligibility', 'Do I qualify for help with my eviction?', 'eviction'],
+    ];
+  }
+
+  /**
+   * A question about reaching ILAS that names no legal topic is not searched.
    *
    * The apply reply once carried Social Security, Medicaid and Personal
    * Safety as its sources: the search ran on "how do I apply for help".
    */
-  public function testRepliesAboutReachingIlasAreNotConfiguredForRetrieval(): void {
+  #[DataProvider('questionsNamingNoTopic')]
+  public function testQuestionNamingNoLegalTopicIsNotSearchedFor(string $type, string $question): void {
+    $augmenter = $this->buildAugmenter();
+
+    $this->assertFalse($augmenter->applies(['type' => $type], ['type' => 'apply_for_help'], $question), $question);
+  }
+
+  /**
+   * Questions about reaching ILAS: reply type and question.
+   */
+  public static function questionsNamingNoTopic(): array {
+    return [
+      'apply' => ['apply_cta', 'How do I apply for help?'],
+      'qualify' => ['eligibility', 'Do I qualify?'],
+      'advice line number' => ['navigation', 'What is the Legal Advice Line number?'],
+      'advice line hours' => ['navigation', 'What are the hours for the Legal Advice Line?'],
+      'offices' => ['navigation', 'Where are your offices?'],
+      'one office' => ['office_location', 'What is the Boise office address?'],
+      'donate' => ['navigation', 'How can I donate?'],
+      'about' => ['services_overview', 'Tell me about Idaho Legal Aid'],
+      'email' => ['navigation', 'What is your email address?'],
+      'dropped call' => ['navigation', 'I called and got disconnected'],
+    ];
+  }
+
+  /**
+   * Both settings files list the same types, and the rule is in code.
+   */
+  public function testSettingsFilesListTheSameTypes(): void {
     $module = dirname(__DIR__, 3);
     $files = [
       'install config' => $module . '/config/install/ilas_site_assistant.settings.yml',
@@ -177,15 +244,11 @@ final class RetrievalAugmenterTest extends TestCase {
     ];
     foreach ($files as $name => $path) {
       $settings = Yaml::parseFile($path);
-      $types = $settings['retrieve_first']['intent_types'] ?? NULL;
-      $this->assertSame(self::CONFIGURED_TYPES, $types, "retrieve_first.intent_types in the $name");
-      $this->assertSame([], array_values(array_intersect(self::REACHING_ILAS_TYPES, (array) $types)), "The $name lists a reply about reaching ILAS");
+      $this->assertSame(self::CONFIGURED_TYPES, $settings['retrieve_first']['intent_types'] ?? NULL, "retrieve_first.intent_types in the $name");
     }
 
-    $augmenter = $this->buildAugmenter();
-    foreach (self::REACHING_ILAS_TYPES as $type) {
-      $this->assertFalse($augmenter->applies(['type' => $type], ['area' => 'housing']), "Type {$type} must not be searched for");
-    }
+    $topic_only = (new \ReflectionClassConstant(RetrievalAugmenter::class, 'TOPIC_HINT_REQUIRED_TYPES'))->getValue();
+    $this->assertEqualsCanonicalizing(self::REACHING_ILAS_TYPES, $topic_only);
   }
 
   /**

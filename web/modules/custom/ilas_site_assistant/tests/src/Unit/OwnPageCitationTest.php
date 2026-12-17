@@ -32,7 +32,6 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\Yaml\Yaml;
 
 require_once __DIR__ . '/controller_test_bootstrap.php';
 
@@ -183,25 +182,16 @@ final class OwnPageCitationTest extends TestCase {
   }
 
   /**
-   * The own-page list and the search list name different replies.
+   * A reply that cites its own page is searched for only with a topic.
    *
-   * A type in both would be searched for first and never reach its own page,
-   * which is how the unrelated sources came about. `navigation` is the one
-   * shared type, and the augmenter searches for it only when it has a topic.
+   * A type searched for on the visitor's sentence alone never reaches its
+   * own page, which is how the unrelated sources came about.
    */
-  public function testOwnPageTypesAreNotSearchedFor(): void {
+  public function testOwnPageTypesAreSearchedForOnlyWithATopic(): void {
     $own_page_types = (new \ReflectionClassConstant(AssistantApiController::class, 'OWN_PAGE_CITATION_TYPES'))->getValue();
     $topic_only_types = (new \ReflectionClassConstant(RetrievalAugmenter::class, 'TOPIC_HINT_REQUIRED_TYPES'))->getValue();
-    $module = dirname(__DIR__, 3);
 
-    foreach ([
-      $module . '/config/install/ilas_site_assistant.settings.yml',
-      dirname($module, 4) . '/config/ilas_site_assistant.settings.yml',
-    ] as $path) {
-      $searched = Yaml::parseFile($path)['retrieve_first']['intent_types'];
-      $in_both = array_values(array_intersect($own_page_types, $searched));
-      $this->assertSame([], array_values(array_diff($in_both, $topic_only_types)), "$path searches for a reply that cites its own page");
-    }
+    $this->assertSame([], array_values(array_diff($own_page_types, $topic_only_types)));
   }
 
   /**

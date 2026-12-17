@@ -40,21 +40,34 @@ class RetrievalAugmenter {
   ];
 
   /**
-   * Response types that get results only when the reply is about a topic.
+   * Response types that get results only when the question names a topic.
    *
-   * A navigation reply sends the visitor to one page (the Legal Advice Line,
-   * the offices, the donation page). Without a topic the search query is the
-   * visitor's sentence alone, and the search attaches whatever shares a word
-   * with it. With a topic hint (a matched topic term or a service area) the
-   * results are about that topic.
+   * These replies tell the visitor how to reach ILAS: how to apply, who
+   * qualifies, the Legal Advice Line, the offices, the services overview,
+   * the donation page. Without a topic the search query is the visitor's
+   * sentence alone, and the search attaches whatever shares a word with it:
+   * "How do I apply for help?" got Social Security, Medicaid and Personal
+   * Safety. With a topic (the routed service area, a matched topic term, or
+   * a legal topic named in the question, as in "how do I apply for
+   * guardianship of my grandchild") the results are about that topic.
+   * Without one, the reply cites its own page
+   * (AssistantApiController::buildOwnPageCitation()).
    */
-  protected const TOPIC_HINT_REQUIRED_TYPES = ['navigation'];
+  protected const TOPIC_HINT_REQUIRED_TYPES = [
+    'navigation',
+    'apply_cta',
+    'eligibility',
+    'services',
+    'services_overview',
+    'office_location',
+  ];
 
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected FaqIndex $faqIndex,
     protected ResourceFinder $resourceFinder,
     protected LoggerInterface $logger,
+    protected ?TopIntentsPack $topIntentsPack = NULL,
   ) {
   }
 
@@ -65,13 +78,15 @@ class RetrievalAugmenter {
    *   The intent-processed response.
    * @param array $intent
    *   The routed intent (source of the topic hint).
+   * @param string $user_message
+   *   The visitor's question (a legal topic named in it is a topic hint).
    *
    * @return bool
    *   TRUE when augmentation is enabled, the response type is configured,
    *   no retrieval results are attached yet, and a type that needs a topic
    *   has one.
    */
-  public function applies(array $response, array $intent = []): bool {
+  public function applies(array $response, array $intent = [], string $user_message = ''): bool {
     $settings = $this->getSettings();
     if (empty($settings['enabled'])) {
       return FALSE;
@@ -84,7 +99,7 @@ class RetrievalAugmenter {
     if (!is_array($types) || !in_array($type, $types, TRUE)) {
       return FALSE;
     }
-    if (in_array($type, self::TOPIC_HINT_REQUIRED_TYPES, TRUE) && $this->topicHint($response, $intent) === NULL) {
+    if (in_array($type, self::TOPIC_HINT_REQUIRED_TYPES, TRUE) && $this->topicHint($response, $intent, $user_message) === NULL) {
       return FALSE;
     }
     return TRUE;
@@ -207,7 +222,7 @@ class RetrievalAugmenter {
    * Builds the retrieval query, preferring topical hints over raw input.
    */
   protected function buildTopicalQuery(array $response, array $intent, string $user_message): string {
-    $hint = $this->topicHint($response, $intent);
+    $hint = $this->topicHint($response, $intent, $user_message);
     $message = trim($user_message);
     if ($hint === NULL) {
       return $message;
@@ -223,9 +238,10 @@ class RetrievalAugmenter {
   /**
    * Returns the topic the reply is about, or NULL when it has none.
    *
-   * A matched topic term, the reply's topic, or the routed service area.
+   * A matched topic term, the reply's topic, the routed service area, or a
+   * legal topic named in the visitor's question.
    */
-  protected function topicHint(array $response, array $intent): ?string {
+  protected function topicHint(array $response, array $intent, string $user_message = ''): ?string {
     $hints = [
       $intent['matched_synonym'] ?? NULL,
       $response['topic']['name'] ?? NULL,
@@ -237,7 +253,34 @@ class RetrievalAugmenter {
         return trim($hint);
       }
     }
-    return NULL;
+    return $this->topicNamedIn($user_message);
+  }
+
+  /**
+   * Returns the legal topic term a question names, or NULL.
+   *
+   * The term is a synonym of one of the topic entries (`topic_*`) in the
+   * Top Intents pack: "guardianship", "divorce", "eviction". Entries about
+   * reaching ILAS (apply, eligibility, donations, services) are not topics.
+   * The longest matching term wins, so "eviction notice" beats "notice".
+   */
+  protected function topicNamedIn(string $user_message): ?string {
+    $message = mb_strtolower(trim($user_message));
+    if ($this->topIntentsPack === NULL || $message === '') {
+      return NULL;
+    }
+    $named = NULL;
+    foreach ($this->topIntentsPack->getAllKeys() as $key) {
+      if (!str_starts_with((string) $key, 'topic_')) {
+        continue;
+      }
+      foreach ($this->topIntentsPack->findMatchingSynonyms((string) $key, $message) as $term) {
+        if ($named === NULL || mb_strlen($term) > mb_strlen($named)) {
+          $named = $term;
+        }
+      }
+    }
+    return $named;
   }
 
   /**

@@ -114,10 +114,10 @@ class AssistantApiController extends ControllerBase {
   /**
    * Reply types that are written text about one page of the site.
    *
-   * These replies cite the page their main button opens and receive no
-   * search results. Keep in step with `retrieve_first.intent_types`, which
-   * lists the types that do receive results (`navigation` is in both: it
-   * receives results only when the reply is about a topic).
+   * With no search results, these replies cite the page their main button
+   * opens. They receive search results only when the visitor's question
+   * names a legal topic: every type here must also be in
+   * RetrievalAugmenter::TOPIC_HINT_REQUIRED_TYPES.
    */
   private const OWN_PAGE_CITATION_TYPES = [
     'apply_cta',
@@ -3462,13 +3462,14 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'selection_recovery';
         }
       }
-      // Retrieve-first: template-only response types about a legal topic
-      // (topic, service_area, a navigation reply with a topic) get retrieval
-      // results attached so grounding, citations, and the public retrieval
-      // contract carry real evidence. The template message is never replaced.
-      // Replies about reaching ILAS (apply, eligibility, offices, the advice
-      // line) get none and cite their own page: see buildOwnPageCitation().
-      if ($this->retrievalAugmenter && $this->retrievalAugmenter->applies($response, $intent)) {
+      // Retrieve-first: template-only response types (topic, service_area,
+      // ...) get retrieval results attached so grounding, citations, and the
+      // public retrieval contract carry real evidence. The template message
+      // is never replaced. A reply about reaching ILAS (apply, eligibility,
+      // offices, the advice line) gets results only when the question names
+      // a legal topic; otherwise it cites its own page: see
+      // buildOwnPageCitation().
+      if ($this->retrievalAugmenter && $this->retrievalAugmenter->applies($response, $intent, $user_message)) {
         $response = $this->retrievalAugmenter->augment($response, $intent, $user_message, $early_retrieval);
         if ($debug_mode && !empty($response['retrieval_supplemented'])) {
           $debug_meta['processing_stages'][] = 'retrieve_first_augmented';
@@ -8871,10 +8872,11 @@ class AssistantApiController extends ControllerBase {
    *
    * How to apply, who qualifies, the offices, the Legal Advice Line, the
    * services overview and other page-pointing replies are written text about
-   * one page of the site, and that page is their source. They are not given
-   * search results (see RetrievalAugmenter): a search on the visitor's
-   * sentence attached pages that had nothing to do with the reply and, when
-   * those pages were old, an out-of-date notice under it.
+   * one page of the site, and that page is their source. Unless the question
+   * names a legal topic they are not given search results (see
+   * RetrievalAugmenter): a search on the visitor's sentence attached pages
+   * that had nothing to do with the reply and, when those pages were old, an
+   * out-of-date notice under it.
    *
    * The page is the one the reply's main button opens. When that button
    * leaves the site (the online application), it is the reply's own URL.
