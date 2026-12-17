@@ -57,13 +57,13 @@ class PdfTextExtractor {
    *   paragraphs; a page without text is an empty string, so page numbers
    *   stay right.
    *
-   * @throws \RuntimeException
+   * @throws \Drupal\ilas_site_assistant\Service\PdfTextUnavailableException
    *   When the file cannot be read or every attempt failed.
    */
   public function pages(string $uri): array {
     $path = $this->fileSystem->realpath($uri);
     if (!is_string($path) || !is_readable($path)) {
-      throw new \RuntimeException(sprintf('The file %s cannot be read.', $uri));
+      throw new PdfTextUnavailableException(sprintf('The file %s is not on this server or cannot be read.', $uri));
     }
 
     $failure = NULL;
@@ -82,7 +82,7 @@ class PdfTextExtractor {
       }
     }
 
-    throw new \RuntimeException(sprintf('The text of %s could not be extracted in %d attempts.', $uri, self::ATTEMPTS), 0, $failure);
+    throw new PdfTextUnavailableException(sprintf('The text of %s could not be extracted in %d attempts (%s).', $uri, self::ATTEMPTS, $failure === NULL ? 'no reason given' : get_class($failure)), 0, $failure);
   }
 
   /**

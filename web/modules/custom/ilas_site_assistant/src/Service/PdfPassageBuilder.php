@@ -155,10 +155,11 @@ class PdfPassageBuilder {
         catch (\Throwable $throwable) {
           // One unreadable PDF must not stop the others. Its rows stay as
           // they are until it can be read.
-          $totals['failed'][(int) $mid] = get_class($throwable);
-          $this->logger->warning('PDF passages could not be built for document @mid: @class', [
+          $reason = $throwable instanceof PdfTextUnavailableException ? $throwable->getMessage() : get_class($throwable);
+          $totals['failed'][(int) $mid] = $reason;
+          $this->logger->warning('PDF passages could not be built for document @mid: @reason', [
             '@mid' => $mid,
-            '@class' => get_class($throwable),
+            '@reason' => $reason,
           ]);
           continue;
         }

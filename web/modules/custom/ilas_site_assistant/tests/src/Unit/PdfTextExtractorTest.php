@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\ilas_site_assistant\Service\PassageSplitter;
 use Drupal\ilas_site_assistant\Service\PdfTextExtractor;
+use Drupal\ilas_site_assistant\Service\PdfTextUnavailableException;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -95,8 +96,9 @@ XML;
       $extractor->pages('public://guide.pdf');
       $this->fail('No exception after three failed attempts.');
     }
-    catch (\RuntimeException $exception) {
+    catch (PdfTextUnavailableException $exception) {
       $this->assertSame($failure, $exception->getPrevious());
+      $this->assertSame('The text of public://guide.pdf could not be extracted in 3 attempts (RuntimeException).', $exception->getMessage());
       $this->assertSame(PdfTextExtractor::ATTEMPTS, $extractor->requests);
     }
   }
@@ -107,7 +109,8 @@ XML;
   public function testMissingFileIsNotSent(): void {
     $extractor = $this->extractor([self::XHTML], FALSE);
 
-    $this->expectException(\RuntimeException::class);
+    $this->expectException(PdfTextUnavailableException::class);
+    $this->expectExceptionMessage('The file public://gone.pdf is not on this server or cannot be read.');
     try {
       $extractor->pages('public://gone.pdf');
     }

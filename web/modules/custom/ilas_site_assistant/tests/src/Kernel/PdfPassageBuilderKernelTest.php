@@ -263,7 +263,11 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
 
     $totals = $this->builder()->syncIfDirty();
 
-    $this->assertSame([(int) $broken->id() => \RuntimeException::class], $totals['failed']);
+    $this->assertSame(
+      [(int) $broken->id() => 'The text of public://2025-12/broken.pdf could not be extracted in 3 attempts (HttpException).'],
+      $totals['failed'],
+      'The command says which file failed and why.',
+    );
     $this->assertNotEmpty($this->rowsOf($fine));
     $this->assertSame([], $this->rowsOf($broken));
     $this->assertTrue((bool) $this->container->get('state')->get(PdfPassageBuilder::DIRTY_STATE), 'The failed PDF keeps the flag up.');

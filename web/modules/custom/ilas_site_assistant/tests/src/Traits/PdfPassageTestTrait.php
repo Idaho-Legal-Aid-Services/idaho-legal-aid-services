@@ -9,6 +9,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
 use Drupal\ilas_site_assistant\Service\PdfSignOff;
 use Drupal\ilas_site_assistant\Service\PdfTextExtractor;
+use Drupal\ilas_site_assistant\Service\PdfTextUnavailableException;
 use Drupal\media\Entity\Media;
 use Drupal\media\Entity\MediaType;
 use Drupal\media\MediaInterface;
@@ -54,7 +55,7 @@ trait PdfPassageTestTrait {
       public function pages(string $uri): array {
         $this->read[] = $uri;
         if (in_array($uri, $this->broken, TRUE)) {
-          throw new \RuntimeException('502 Bad Gateway');
+          throw new PdfTextUnavailableException('The text of ' . $uri . ' could not be extracted in 3 attempts (HttpException).');
         }
         $name = basename($uri, '.pdf');
         return [
