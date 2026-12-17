@@ -10,10 +10,5 @@
       "reason": "/what-we-do/resources does not exist on the site built in CI, for the same reason. The hosted gate scans this page on the dev site."
     }
   ],
-  "hosted": [
-    {
-      "test": "axe.spec.js › axe scan: assistant",
-      "reason": "The hosted gate scans the dev site as deployed. /assistant failed the colour-contrast rule there (the notice at the top, 4.44:1) until the theme fix of 2026-12 is deployed to dev. Then set A11Y_ROUTE_ASSISTANT to /assistant for the hosted job and remove this entry. The local gate scans the page built from each commit."
-    }
-  ]
+  "hosted": []
 }

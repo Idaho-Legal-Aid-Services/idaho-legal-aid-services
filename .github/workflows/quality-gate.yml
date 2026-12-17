@@ -301,8 +301,9 @@ jobs:
       A11Y_ROUTE_HOME: ${{ vars.A11Y_ROUTE_HOME || '/' }}
       A11Y_ROUTE_IMPACT_CARDS: ${{ vars.A11Y_ROUTE_IMPACT_CARDS || '/' }}
       A11Y_ROUTE_RESOURCES: ${{ vars.A11Y_ROUTE_RESOURCES || '/legal-help/housing' }}
-      # /assistant has known legacy color-contrast violations; opt-in only.
-      A11Y_ROUTE_ASSISTANT: ${{ vars.A11Y_ROUTE_ASSISTANT || '' }}
+      # The assistant page is scanned since its contrast fix reached dev
+      # (2026-12-17). This gate scans the dev site as deployed.
+      A11Y_ROUTE_ASSISTANT: ${{ vars.A11Y_ROUTE_ASSISTANT || '/assistant' }}
       A11Y_ROUTE_STANDARD: ${{ vars.A11Y_ROUTE_STANDARD || '/what-we-do/resources' }}
       # Names this gate's list in tests/a11y/expected-skips.json. A skipped
       # test that is not on that list fails the job.
