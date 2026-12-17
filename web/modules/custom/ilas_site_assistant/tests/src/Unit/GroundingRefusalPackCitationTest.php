@@ -277,7 +277,9 @@ final class GroundingRefusalPackCitationTest extends TestCase {
     ], 200, [], 'req-9');
 
     $body = json_decode((string) $json->getContent(), TRUE);
-    $this->assertSame(['type', 'message', 'meta', '_debug'], array_keys($body));
+    // `buttons` is the final quick-button list every reply gets at this exit.
+    $this->assertSame(['type', 'message', 'meta', '_debug', 'buttons'], array_keys($body));
+    $this->assertSame([], $body['buttons']);
     $this->assertSame('Call 911.', $body['message']);
     $this->assertSame('req-9', $json->headers->get('X-Correlation-ID'));
   }

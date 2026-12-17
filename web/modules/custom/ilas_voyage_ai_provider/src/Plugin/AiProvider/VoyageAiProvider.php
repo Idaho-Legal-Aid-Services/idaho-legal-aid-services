@@ -48,6 +48,22 @@ final class VoyageAiProvider extends AiProviderClientBase implements EmbeddingsI
   private const VECTOR_SIZE = 1024;
 
   /**
+   * Seconds allowed for one embeddings call when no setting says otherwise.
+   *
+   * Without a value of its own the call inherits the AI module's 60 s
+   * request timeout. On 2026-12-16 one stalled response held a visitor's
+   * assistant request for that full minute, while the widget gives up after
+   * 15 s (Sentry PHP-D1). Live calls in the 30 days before: 223 calls,
+   * P50 249 ms, P95 462 ms, P99 511 ms, so 3 s is about six times P99.
+   */
+  private const DEFAULT_REQUEST_TIMEOUT = 3.0;
+
+  /**
+   * Seconds allowed to open the connection when no setting says otherwise.
+   */
+  private const DEFAULT_CONNECT_TIMEOUT = 2.0;
+
+  /**
    * {@inheritdoc}
    */
   public function getConfiguredModels(?string $operation_type = NULL, array $capabilities = []): array {
@@ -113,6 +129,8 @@ final class VoyageAiProvider extends AiProviderClientBase implements EmbeddingsI
         'model' => $model_id,
         'input' => [$input],
       ] + $this->configuration,
+      'timeout' => $this->timeoutSetting('request_timeout', self::DEFAULT_REQUEST_TIMEOUT),
+      'connect_timeout' => $this->timeoutSetting('connect_timeout', self::DEFAULT_CONNECT_TIMEOUT),
     ]);
 
     $payload = Json::decode((string) $response->getBody());
@@ -129,6 +147,21 @@ final class VoyageAiProvider extends AiProviderClientBase implements EmbeddingsI
       'model_id' => $model_id,
       'tags' => $tags,
     ]);
+  }
+
+  /**
+   * Reads a timeout in seconds from this module's settings.
+   *
+   * @param string $key
+   *   The key in ilas_voyage_ai_provider.settings.
+   * @param float $default
+   *   The value used when the setting is missing or not a positive number,
+   *   which is the case until the configuration has been imported.
+   */
+  private function timeoutSetting(string $key, float $default): float {
+    $value = $this->getConfig()->get($key);
+
+    return is_numeric($value) && (float) $value > 0 ? (float) $value : $default;
   }
 
   /**

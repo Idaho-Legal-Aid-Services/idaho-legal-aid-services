@@ -565,11 +565,6 @@
       text-decoration: underline;
     }
   }
-
-  .footer-divider {
-    margin: 0 $spacer-sm;
-    color: $color-gray-text;
-  }
 }
 
 // =============================================================================
@@ -1025,6 +1020,8 @@
 .inline-suggestion-btn {
   @include button-no-underline;
   padding: $spacer-xs * 1.5 $spacer-sm * 1.5;
+  // Same tap height as the links and menu choices it now sits beside.
+  min-height: 44px;
   background: $color-primary;
   border: 2px solid $color-primary;
   border-radius: 20px; // Pill shape for chips
@@ -1101,6 +1098,17 @@
       transform: none;
     }
   }
+}
+
+// The one group of quick buttons under a reply (links, menu choices and
+// follow-up chips together). Each button keeps its own class and look; this
+// only lays them out as a single wrapping row.
+.response-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacer-sm;
+  margin-top: $spacer-sm * 1.5;
 }
 
 // Response Links (Policy/Eligibility)
@@ -1393,19 +1401,6 @@
 
 .ilas-assistant-page .assistant-input-form {
   border-top: 1px solid $color-gray-border-light;
-}
-
-.ilas-assistant-page .assistant-footer {
-  padding: $spacer 20px;
-  text-align: center;
-  background: $color-gray-light;
-  border-top: 1px solid $color-gray-border-light;
-}
-
-.ilas-assistant-page .footer-text {
-  margin: 0;
-  color: $color-gray-text;
-  font-size: 0.9rem;
 }
 
 @include mobile {

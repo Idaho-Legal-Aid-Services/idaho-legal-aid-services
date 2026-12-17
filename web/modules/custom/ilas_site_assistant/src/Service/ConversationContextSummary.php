@@ -407,6 +407,14 @@ class ConversationContextSummary {
    * Extracts compact action tokens from a response.
    */
   private function extractLastOfferedActions(array $response, array $prior_actions): array {
+    // A reply that went through the quick-button pipeline says exactly what
+    // the user was offered. The older lists below include buttons the widget
+    // never draws, so they are only read when `buttons` is absent.
+    if (isset($response['buttons']) && is_array($response['buttons'])) {
+      $tokens = $this->tokensFromFinalButtons($response['buttons']);
+      return $tokens !== [] ? $tokens : $prior_actions;
+    }
+
     $tokens = [];
 
     $collections = [];
@@ -459,6 +467,46 @@ class ConversationContextSummary {
 
     $tokens = array_values(array_slice(array_unique($tokens), 0, 6));
     return $tokens !== [] ? $tokens : $prior_actions;
+  }
+
+  /**
+   * Turns the final quick-button list into compact action tokens.
+   *
+   * @param array $buttons
+   *   The reply's `buttons` list (see QuickButtonPipeline).
+   *
+   * @return string[]
+   *   Up to six tokens in the vocabulary the older lists produce: "apply",
+   *   "hotline", "forms", "guides", "resources", "services", "office", or a
+   *   link's own type.
+   */
+  private function tokensFromFinalButtons(array $buttons): array {
+    $by_action = [
+      'apply' => 'apply',
+      'hotline' => 'hotline',
+      'forms' => 'forms',
+      'guides' => 'guides',
+      'resources' => 'resources',
+      'services' => 'services',
+      'offices' => 'office',
+    ];
+
+    $tokens = [];
+    foreach ($buttons as $button) {
+      if (!is_array($button)) {
+        continue;
+      }
+      $id = (string) ($button['id'] ?? '');
+      $type = trim((string) ($button['type'] ?? ''));
+      if (isset($by_action[$id])) {
+        $tokens[] = $by_action[$id];
+      }
+      elseif ($type !== '' && $type !== 'link') {
+        $tokens[] = $type;
+      }
+    }
+
+    return array_values(array_slice(array_unique($tokens), 0, 6));
   }
 
   /**

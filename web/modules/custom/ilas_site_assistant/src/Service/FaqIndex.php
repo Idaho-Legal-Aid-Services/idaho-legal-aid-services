@@ -2,7 +2,6 @@
 
 namespace Drupal\ilas_site_assistant\Service;
 
-use Drupal\search_api\SearchApiException;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
@@ -1812,23 +1811,11 @@ class FaqIndex {
     }
     catch (\Exception $e) {
       $exception_class = get_class($e);
-      $level = 'error';
-      $category = 'unexpected';
-
-      if ($e instanceof SearchApiException) {
-        $category = 'search_api';
-        $level = 'warning';
-      }
-      elseif (str_contains($exception_class, 'GuzzleHttp') || str_contains($exception_class, 'ConnectException')) {
-        $category = 'http_transport';
-        $level = 'warning';
-      }
-      elseif (str_contains($e->getMessage(), 'not found') || str_contains($e->getMessage(), 'does not exist')) {
-        $category = 'index_not_found';
-      }
+      $failure = VectorQueryRetry::describeFailure($e);
+      $category = $failure['category'];
 
       $this->activateVectorBackoff();
-      \Drupal::logger('ilas_site_assistant')->log($level,
+      \Drupal::logger('ilas_site_assistant')->log($failure['level'],
         'Vector FAQ search failed [@category]: @class @error_signature (backing off @seconds s)', [
           '@category' => $category,
           '@class' => $exception_class,

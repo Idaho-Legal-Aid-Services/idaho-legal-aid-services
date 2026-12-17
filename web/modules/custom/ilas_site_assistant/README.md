@@ -256,9 +256,46 @@ Send a chat message.
 {
   "type": "service_area",
   "message": "Here's our Housing legal help page:",
-  "url": "/legal-help/housing"
+  "url": "/legal-help/housing",
+  "buttons": []
 }
 ```
+
+#### Quick buttons
+
+Every reply carries `buttons`: the one list of buttons the widget draws under
+it. `QuickButtonPipeline` decides it at the controller's single exit
+(`AssistantApiController::jsonResponse()`), so no reply builder can skip it:
+one button per action, at most four follow-up buttons (a menu may have eight
+choices and one more button), and emergency numbers, the advice line and
+Apply are never dropped. Each entry is
+`{id, label, kind: "link"|"ask", group: "menu"|"next"}` plus `url` and `type`
+for a link, or `action` and `selection` for a chip that asks the assistant.
+
+To put a button on screen, a reply builder adds it to one of two lists, which
+are always drawn:
+
+- `links`: a link written for the reply;
+- `topic_suggestions`: the reply's own choices (a question's options, a menu,
+  the next steps for a topic).
+
+The other lists: `suggestions` (topic chips from
+`config/intents/top_intents.yml`) are drawn when the reply has no choices of
+its own, minus any that only repeat the fixed bar (Forms, Guides, FAQs);
+`actions` on escalation, fallback and loop-break replies; `primary_action`
+only as the "browse all" link of a forms, guides or services menu.
+`secondary_actions` and `options` are never drawn. Do not remove duplicates
+in a reply builder or in the widget, and do not add a drawing case to the
+widget; the pipeline is the one place that decides.
+
+An authorised debug request also receives `_debug.buttons`: every candidate
+with its source list, action id and the decision made about it (`kept`,
+`duplicate_of:<id>`, `duplicate_label`, `already_shown`, `on_fixed_bar`,
+`just_clicked`, `cap`, `invalid`).
+
+Tests: `QuickButtonPipelineTest` (the rules), `QuickButtonLifecycleTest`
+(every intent, topic entry and safety template through the real exit), and
+`tests/js/node/assistant-widget-buttons.test.mjs` (the widget).
 
 ### GET `/assistant/api/suggest?q=evict`
 

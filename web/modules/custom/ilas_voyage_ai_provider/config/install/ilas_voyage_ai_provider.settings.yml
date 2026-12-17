@@ -1,1 +1,3 @@
 api_key: voyage_ai_api_key
+request_timeout: 3.0
+connect_timeout: 2.0

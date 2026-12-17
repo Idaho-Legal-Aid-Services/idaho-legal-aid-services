@@ -153,8 +153,10 @@
         if (!line) return false;
         try {
           const meta = JSON.parse(line.slice('[contract_meta]'.length));
-          const url = (meta.primary_action && meta.primary_action.url) || '';
-          return /apply/i.test(url);
+          // Any action the visitor can click, not only the first: the first
+          // way to apply is the online application, on another host.
+          const urls = [(meta.primary_action && meta.primary_action.url) || ''].concat(meta.action_urls || []);
+          return urls.some((url) => /apply/i.test(String(url)));
         } catch (e) {
           return false;
         }

@@ -206,11 +206,18 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
         }
       }
 
-      // Drop noise from ad-hoc drush php:eval / php:script sessions in local
-      // development only. On deployed environments (Pantheon), eval errors are
-      // real operational signals that reach Sentry normally.
-      // Override with SENTRY_CAPTURE_DRUSH_EVAL=1 to force capture locally.
+      // Drop noise from ad-hoc drush php:eval / php:script sessions everywhere
+      // except live. The failure is already on the operator's terminal, and
+      // off live these sessions are scratch work (PHP-CX, PHP-CY).
+      // Override with SENTRY_CAPTURE_DRUSH_EVAL=1 to force capture.
       if (static::isDrushEvalNoise()) {
+        return NULL;
+      }
+
+      // Drop drush usage errors: a rejected option or filter value, or a
+      // console rendering error. Drush prints these for the operator and
+      // nothing on the site failed (PHP-AW, PHP-CV).
+      if (static::isDrushUsageErrorNoise($sentryEvent, $hint)) {
         return NULL;
       }
 
@@ -229,6 +236,8 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
       // Drop Drupal's cron re-run lock warning. This fires in web context when
       // Pantheon's traffic-triggered cron collides with an active drush cron
       // lock. The lock is working correctly — there is no defect to act on.
+      // Pantheon's own cron command reports the same refused run as
+      // "Exception: Cron run failed." (PHP-CS); that is dropped too.
       if (static::isCronRerunNoise($sentryEvent)) {
         return NULL;
       }
@@ -273,6 +282,20 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
       // routes, e.g. /donation-inquiry/submit). The router already rejected
       // the request correctly; a 405 is never an application defect (PHP-Z).
       if (static::isMethodNotAllowedClientNoise($sentryEvent, $hint)) {
+        return NULL;
+      }
+
+      // Drop the 400 core's oEmbed iframe controller answers to a URL whose
+      // hash does not match (PHP-32). Clients replay iframe URLs from before
+      // the site migration; the refusal is the correct response.
+      if (static::isRefusedOembedIframeRequest($sentryEvent)) {
+        return NULL;
+      }
+
+      // Drop the AI module's own log line for a provider failure during an
+      // assistant request (PHP-D1). FaqIndex and ResourceFinder report the
+      // same failure with its category and the backoff they applied.
+      if (static::isAssistantRequestAiProviderLog($sentryEvent)) {
         return NULL;
       }
 
@@ -346,10 +369,11 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
   /**
    * Checks if the current CLI context is a drush php:eval/php:script session.
    *
-   * Suppresses Sentry noise from ad-hoc debugging commands in local
-   * development only. On deployed environments (Pantheon), eval errors are
-   * real operational signals that should reach Sentry.
-   * Override with SENTRY_CAPTURE_DRUSH_EVAL=1 to force capture locally.
+   * An exception thrown from an ad-hoc eval or script is already on the
+   * operator's terminal. Locally and on dev, test and multidev environments
+   * these sessions are scratch work, so their errors are dropped (PHP-CX,
+   * PHP-CY). Live keeps reporting: an eval there is a deliberate operation.
+   * Override with SENTRY_CAPTURE_DRUSH_EVAL=1 to force capture anywhere.
    *
    * @return bool
    *   TRUE if the event should be dropped as eval noise.
@@ -359,17 +383,15 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
       return FALSE;
     }
 
-    // Allow explicit opt-in to capture eval errors even locally.
+    // Allow explicit opt-in to capture eval errors.
     if (getenv('SENTRY_CAPTURE_DRUSH_EVAL') === '1') {
       return FALSE;
     }
 
-    // Only filter eval noise in local development. On deployed environments
-    // (Pantheon), eval errors are real operational signals that should reach
-    // Sentry — e.g. runbook verification commands via terminus.
-    $settings = Settings::get('ilas_observability', []);
-    $env = $settings['environment'] ?? '';
-    if ($env !== '' && $env !== 'local') {
+    // Live is the one environment where an eval error stays a signal.
+    // observabilityContext() falls back to PANTHEON_ENVIRONMENT, so a missing
+    // ilas_observability setting cannot silence live.
+    if (static::observabilityContext()['environment'] === 'pantheon-live') {
       return FALSE;
     }
 
@@ -387,6 +409,75 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
     }
 
     return FALSE;
+  }
+
+  /**
+   * Message prefixes of exceptions drush throws for a rejected argument.
+   *
+   * Drush raises these as a plain \Exception, so the class cannot identify
+   * them. Both come from `drush watchdog:show`.
+   */
+  private const DRUSH_USAGE_ERROR_PREFIXES = [
+    'Unrecognized message type',
+    'Unknown severity level',
+  ];
+
+  /**
+   * Checks if the event is a drush usage error rather than a site failure.
+   *
+   * Symfony Console raises its own exception classes for an unknown command,
+   * a missing argument, an option that does not exist and output it cannot
+   * render. Drush raises a plain exception for a filter value it does not
+   * accept. Drush prints all of these for the operator; nothing on the site
+   * failed (PHP-AW, PHP-CV). Applies on every environment.
+   *
+   * @param \Sentry\Event $sentryEvent
+   *   The Sentry event to inspect.
+   * @param \Sentry\EventHint|null $hint
+   *   Additional exception context supplied by the Sentry SDK.
+   *
+   * @return bool
+   *   TRUE if the event should be dropped as a drush usage error.
+   */
+  public static function isDrushUsageErrorNoise(Event $sentryEvent, ?EventHint $hint = NULL): bool {
+    if (!self::isDrushProcess()) {
+      return FALSE;
+    }
+
+    $candidates = [];
+    if ($hint?->exception !== NULL) {
+      $candidates[] = [get_class($hint->exception), $hint->exception->getMessage()];
+    }
+    foreach ($sentryEvent->getExceptions() as $exceptionBag) {
+      $candidates[] = [$exceptionBag->getType(), $exceptionBag->getValue()];
+    }
+
+    foreach ($candidates as [$type, $value]) {
+      if (str_starts_with(ltrim((string) $type, '\\'), 'Symfony\\Component\\Console\\Exception\\')) {
+        return TRUE;
+      }
+      foreach (self::DRUSH_USAGE_ERROR_PREFIXES as $prefix) {
+        if (str_starts_with((string) $value, $prefix)) {
+          return TRUE;
+        }
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Whether this PHP process is a drush command.
+   */
+  private static function isDrushProcess(): bool {
+    if (PHP_SAPI !== 'cli') {
+      return FALSE;
+    }
+
+    // argv[0] is the script PHP was started with, e.g. /code/vendor/bin/drush.
+    $script = $_SERVER['argv'][0] ?? '';
+
+    return is_string($script) && str_contains(basename($script), 'drush');
   }
 
   /**
@@ -610,10 +701,20 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
   }
 
   /**
+   * Core's warning when cron is started while a cron run holds the lock.
+   */
+  private const CRON_RERUN_MESSAGE = 'Attempting to re-run cron while it is already running';
+
+  /**
    * Checks if the event is Drupal's cron re-run lock collision warning.
    *
    * Fires in web context when Pantheon's traffic-triggered cron hits an active
    * drush cron lock. The lock is working correctly — not a defect.
+   *
+   * Pantheon's own cron command then reports the refused run as
+   * "Exception: Cron run failed." (PHP-CS). That exception is dropped only
+   * when the same process logged the lock warning, which Sentry carries as a
+   * breadcrumb; a cron run that failed for any other reason is kept.
    *
    * @param \Sentry\Event $sentryEvent
    *   The Sentry event to inspect.
@@ -623,7 +724,28 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
    */
   public static function isCronRerunNoise(Event $sentryEvent): bool {
     $message = $sentryEvent->getMessage() ?? '';
-    return str_contains($message, 'Attempting to re-run cron while it is already running');
+    if (str_contains($message, self::CRON_RERUN_MESSAGE)) {
+      return TRUE;
+    }
+
+    $refusedRun = FALSE;
+    foreach ($sentryEvent->getExceptions() as $exceptionBag) {
+      if (trim((string) $exceptionBag->getValue()) === 'Cron run failed.') {
+        $refusedRun = TRUE;
+        break;
+      }
+    }
+    if (!$refusedRun) {
+      return FALSE;
+    }
+
+    foreach ($sentryEvent->getBreadcrumbs() as $breadcrumb) {
+      if (str_contains((string) $breadcrumb->getMessage(), self::CRON_RERUN_MESSAGE)) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
   }
 
   /**
@@ -848,6 +970,80 @@ class SentryOptionsSubscriber implements EventSubscriberInterface {
     }
 
     return FALSE;
+  }
+
+  /**
+   * Checks if the event is core's refusal of an oEmbed iframe URL.
+   *
+   * OEmbedIframeController::render() answers 400 "This resource is not
+   * available" when the hash in the query string does not match the URL and
+   * dimensions. Only a stale or altered URL can cause that: clients replay
+   * iframe URLs issued before the site migration (PHP-32). The request was
+   * refused correctly. Unhandled exceptions still reach Sentry.
+   *
+   * @param \Sentry\Event $sentryEvent
+   *   The Sentry event to inspect.
+   *
+   * @return bool
+   *   TRUE if the event should be dropped as a refused oEmbed iframe request.
+   */
+  public static function isRefusedOembedIframeRequest(Event $sentryEvent): bool {
+    if (!self::isHandledExceptionEvent($sentryEvent)) {
+      return FALSE;
+    }
+
+    $candidates = [
+      $sentryEvent->getMessage() ?? '',
+      $sentryEvent->getMessageFormatted() ?? '',
+    ];
+    foreach ($sentryEvent->getExceptions() as $exceptionBag) {
+      $candidates[] = (string) $exceptionBag->getValue();
+      $stacktrace = $exceptionBag->getStacktrace();
+      if ($stacktrace === NULL) {
+        continue;
+      }
+      foreach ($stacktrace->getFrames() as $frame) {
+        $candidates[] = $frame->getFunctionName() ?? '';
+      }
+    }
+
+    $haystack = implode(' ', $candidates);
+
+    return str_contains($haystack, 'OEmbedIframeController')
+      && str_contains($haystack, 'This resource is not available');
+  }
+
+  /**
+   * Checks if the event is the AI module's log line for an assistant request.
+   *
+   * The AI module logs every provider failure on its own "ai" channel. When
+   * the failure happens while answering an assistant request, FaqIndex or
+   * ResourceFinder catches it and logs it again with its category and the
+   * backoff applied, so one failure opened two issues (PHP-D1 beside PHP-D2).
+   * The "ai" line is the one without that context. Outside assistant requests
+   * (cron indexing, drush, admin pages) it is the only report and is kept.
+   *
+   * @param \Sentry\Event $sentryEvent
+   *   The Sentry event to inspect.
+   *
+   * @return bool
+   *   TRUE if the event should be dropped as a duplicate provider report.
+   */
+  public static function isAssistantRequestAiProviderLog(Event $sentryEvent): bool {
+    if ($sentryEvent->getLogger() !== 'ai') {
+      return FALSE;
+    }
+
+    // Raven records the request URI of a logged message as extra data.
+    $requestUri = $sentryEvent->getExtra()['request_uri'] ?? NULL;
+    if (!is_string($requestUri)) {
+      return FALSE;
+    }
+
+    $path = parse_url($requestUri, PHP_URL_PATH);
+
+    // The assistant API is also served under a language prefix (/es/...).
+    return is_string($path) && preg_match('#^(?:/[a-z]{2})?/assistant/api/#', $path) === 1;
   }
 
   /**

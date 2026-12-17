@@ -9,6 +9,7 @@ use Sentry\ExceptionMechanism;
 use Sentry\Frame;
 use Sentry\Severity;
 use Sentry\Stacktrace;
+use Symfony\Component\Console\Exception\InvalidArgumentException as ConsoleInvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -472,9 +473,9 @@ class SentryOptionsSubscriberTest extends TestCase {
   }
 
   /**
-   * Tests isDrushEvalNoise returns FALSE on Pantheon (eval errors captured).
+   * Tests isDrushEvalNoise returns FALSE on live (eval errors captured).
    */
-  public function testIsDrushEvalNoiseReturnsFalseOnPantheon(): void {
+  public function testIsDrushEvalNoiseReturnsFalseOnLive(): void {
     $originalCapture = getenv('SENTRY_CAPTURE_DRUSH_EVAL');
     $originalArgv = $_SERVER['argv'] ?? NULL;
 
@@ -484,7 +485,96 @@ class SentryOptionsSubscriberTest extends TestCase {
       $_SERVER['argv'] = ['/code/vendor/bin/drush', 'php:eval', 'echo 1;'];
 
       $result = SentryOptionsSubscriber::isDrushEvalNoise();
-      $this->assertFalse($result, 'isDrushEvalNoise should NOT filter drush eval on Pantheon — eval errors are operational signals');
+      $this->assertFalse($result, 'isDrushEvalNoise should NOT filter drush eval on live — an eval there is a deliberate operation');
+    }
+    finally {
+      if ($originalCapture !== FALSE) {
+        putenv("SENTRY_CAPTURE_DRUSH_EVAL=$originalCapture");
+      }
+      else {
+        putenv('SENTRY_CAPTURE_DRUSH_EVAL');
+      }
+      if ($originalArgv === NULL) {
+        unset($_SERVER['argv']);
+      }
+      else {
+        $_SERVER['argv'] = $originalArgv;
+      }
+    }
+  }
+
+  /**
+   * Tests live is recognised from PANTHEON_ENVIRONMENT when the setting is absent.
+   */
+  public function testIsDrushEvalNoiseReturnsFalseOnLiveWithoutSetting(): void {
+    $originalCapture = getenv('SENTRY_CAPTURE_DRUSH_EVAL');
+    $originalPantheonEnv = getenv('PANTHEON_ENVIRONMENT');
+    $originalArgv = $_SERVER['argv'] ?? NULL;
+
+    try {
+      new Settings([]);
+      putenv('SENTRY_CAPTURE_DRUSH_EVAL');
+      putenv('PANTHEON_ENVIRONMENT=live');
+      $_SERVER['argv'] = ['/code/vendor/bin/drush', 'php:eval', 'echo 1;'];
+
+      $this->assertFalse(
+        SentryOptionsSubscriber::isDrushEvalNoise(),
+        'A missing ilas_observability setting must not silence eval errors on live.',
+      );
+    }
+    finally {
+      if ($originalCapture !== FALSE) {
+        putenv("SENTRY_CAPTURE_DRUSH_EVAL=$originalCapture");
+      }
+      else {
+        putenv('SENTRY_CAPTURE_DRUSH_EVAL');
+      }
+      if ($originalPantheonEnv !== FALSE) {
+        putenv("PANTHEON_ENVIRONMENT=$originalPantheonEnv");
+      }
+      else {
+        putenv('PANTHEON_ENVIRONMENT');
+      }
+      if ($originalArgv === NULL) {
+        unset($_SERVER['argv']);
+      }
+      else {
+        $_SERVER['argv'] = $originalArgv;
+      }
+    }
+  }
+
+  /**
+   * Environments other than live, where eval sessions are scratch work.
+   *
+   * @return array<string, array{0: string}>
+   *   Observability environment names.
+   */
+  public static function nonLivePantheonEnvironmentProvider(): array {
+    return [
+      'dev' => ['pantheon-dev'],
+      'test' => ['pantheon-test'],
+      'multidev' => ['pantheon-multidev-pdf-check'],
+    ];
+  }
+
+  /**
+   * Tests isDrushEvalNoise returns TRUE on dev, test and multidev.
+   */
+  #[DataProvider('nonLivePantheonEnvironmentProvider')]
+  public function testIsDrushEvalNoiseReturnsTrueOffLive(string $environment): void {
+    $originalCapture = getenv('SENTRY_CAPTURE_DRUSH_EVAL');
+    $originalArgv = $_SERVER['argv'] ?? NULL;
+
+    try {
+      new Settings(['ilas_observability' => ['environment' => $environment]]);
+      putenv('SENTRY_CAPTURE_DRUSH_EVAL');
+      $_SERVER['argv'] = ['/code/vendor/bin/drush', 'php:eval', 'echo 1;'];
+
+      $this->assertTrue(
+        SentryOptionsSubscriber::isDrushEvalNoise(),
+        "isDrushEvalNoise should filter drush eval on {$environment} (PHP-CX, PHP-CY)",
+      );
     }
     finally {
       if ($originalCapture !== FALSE) {
@@ -1276,6 +1366,64 @@ class SentryOptionsSubscriberTest extends TestCase {
     $this->assertNotNull($result, 'Unrelated messages must not be dropped by the cron re-run filter.');
   }
 
+  /**
+   * Tests Pantheon's "Cron run failed." is dropped after the lock warning.
+   */
+  public function testCronRerunNoiseFilterDropsPantheonWrapperException(): void {
+    $this->requireSentry();
+
+    $callback = SentryOptionsSubscriber::beforeSendCallback();
+    $event = Event::createEvent();
+    $event->setExceptions([
+      new ExceptionDataBag(
+        new \Exception('Cron run failed.'),
+        NULL,
+        new ExceptionMechanism(ExceptionMechanism::TYPE_GENERIC, TRUE),
+      ),
+    ]);
+    $event->setBreadcrumb([
+      new Breadcrumb(
+        Breadcrumb::LEVEL_WARNING,
+        Breadcrumb::TYPE_DEFAULT,
+        'cron',
+        'Attempting to re-run cron while it is already running.',
+      ),
+    ]);
+
+    $result = $callback($event, NULL);
+
+    $this->assertNull($result, 'A cron run refused by the lock should be dropped (PHP-CS).');
+  }
+
+  /**
+   * Tests "Cron run failed." without the lock warning still reaches Sentry.
+   */
+  public function testCronRerunNoiseFilterKeepsOtherCronFailures(): void {
+    $this->requireSentry();
+
+    $callback = SentryOptionsSubscriber::beforeSendCallback();
+    $event = Event::createEvent();
+    $event->setExceptions([
+      new ExceptionDataBag(
+        new \Exception('Cron run failed.'),
+        NULL,
+        new ExceptionMechanism(ExceptionMechanism::TYPE_GENERIC, TRUE),
+      ),
+    ]);
+    $event->setBreadcrumb([
+      new Breadcrumb(
+        Breadcrumb::LEVEL_INFO,
+        Breadcrumb::TYPE_DEFAULT,
+        'cron',
+        'Starting execution of system_cron().',
+      ),
+    ]);
+
+    $result = $callback($event, NULL);
+
+    $this->assertNotNull($result, 'A cron run that failed for another reason must remain visible.');
+  }
+
   // ─── Stale aggregate asset client error filter tests ──────────────
 
   /**
@@ -1771,6 +1919,267 @@ class SentryOptionsSubscriberTest extends TestCase {
     $result = $callback($event, NULL);
 
     $this->assertNotNull($result, 'Non-CSP events matching noise patterns must remain visible.');
+  }
+
+  // ─── Drush usage error filter tests ────────────────────────────────
+
+  /**
+   * Runs before_send for one handled exception under a given argv.
+   *
+   * @param \Throwable $exception
+   *   The exception the event carries.
+   * @param list<string> $argv
+   *   The process arguments to simulate.
+   * @param string $environment
+   *   The observability environment to simulate.
+   */
+  private function sendHandledExceptionUnderArgv(\Throwable $exception, array $argv, string $environment = 'pantheon-live'): ?Event {
+    $originalArgv = $_SERVER['argv'] ?? NULL;
+
+    try {
+      new Settings(['ilas_observability' => ['environment' => $environment]]);
+      $_SERVER['argv'] = $argv;
+
+      $event = Event::createEvent();
+      $event->setExceptions([
+        new ExceptionDataBag(
+          $exception,
+          NULL,
+          new ExceptionMechanism(ExceptionMechanism::TYPE_GENERIC, TRUE),
+        ),
+      ]);
+
+      return SentryOptionsSubscriber::beforeSendCallback()($event, NULL);
+    }
+    finally {
+      if ($originalArgv === NULL) {
+        unset($_SERVER['argv']);
+      }
+      else {
+        $_SERVER['argv'] = $originalArgv;
+      }
+    }
+  }
+
+  /**
+   * Tests a filter value drush rejects is dropped, on live too (PHP-AW).
+   */
+  public function testDrushUsageErrorFilterDropsUnrecognizedWatchdogType(): void {
+    $this->requireSentry();
+
+    $result = $this->sendHandledExceptionUnderArgv(
+      new \Exception("Unrecognized message type: ilas_seo.\nRecognized types are: access denied, ai, cron."),
+      ['/code/vendor/bin/drush', 'watchdog:show', '--type=ilas_seo'],
+    );
+
+    $this->assertNull($result, 'A watchdog type drush does not recognise is an operator mistake, not a site failure.');
+  }
+
+  /**
+   * Tests Symfony Console exceptions from drush are dropped (PHP-CV).
+   */
+  public function testDrushUsageErrorFilterDropsConsoleExceptions(): void {
+    $this->requireSentry();
+
+    $result = $this->sendHandledExceptionUnderArgv(
+      new ConsoleInvalidArgumentException('Invalid "red" color; expected one of (black, red).'),
+      ['/code/vendor/bin/drush', 'status'],
+    );
+
+    $this->assertNull($result, 'Symfony Console exceptions are usage or rendering errors and should be dropped.');
+  }
+
+  /**
+   * Tests other exceptions thrown by a drush command still reach Sentry.
+   */
+  public function testDrushUsageErrorFilterKeepsOtherDrushFailures(): void {
+    $this->requireSentry();
+
+    $result = $this->sendHandledExceptionUnderArgv(
+      new \RuntimeException('Config import failed: the import failed due to an unexpected error.'),
+      ['/code/vendor/bin/drush', 'config:import'],
+    );
+
+    $this->assertNotNull($result, 'A failing drush command must remain visible.');
+  }
+
+  /**
+   * Tests the same exception classes are kept outside drush.
+   */
+  public function testDrushUsageErrorFilterKeepsConsoleExceptionsOutsideDrush(): void {
+    $this->requireSentry();
+
+    $result = $this->sendHandledExceptionUnderArgv(
+      new ConsoleInvalidArgumentException('Invalid "red" color; expected one of (black, red).'),
+      ['/code/scripts/some-worker.php'],
+    );
+
+    $this->assertNotNull($result, 'Only drush processes are covered by the usage-error filter.');
+  }
+
+  // ─── Refused oEmbed iframe request filter tests ────────────────────
+
+  /**
+   * Builds the event core's oEmbed iframe controller produces for a bad hash.
+   */
+  private function createOembedRefusalEvent(bool $handled = TRUE): Event {
+    $event = Event::createEvent();
+    $event->setLogger('client error');
+    $event->setMessage(
+      'Drupal\\Core\\Http\\Exception\\CacheableBadRequestHttpException: This resource is not available'
+      . ' in Drupal\\media\\Controller\\OEmbedIframeController->render()'
+      . ' (line 153 of /code/web/core/modules/media/src/Controller/OEmbedIframeController.php).',
+    );
+    $event->setExceptions([
+      new ExceptionDataBag(
+        new BadRequestHttpException('This resource is not available'),
+        new Stacktrace([
+          new Frame(
+            'Drupal\\media\\Controller\\OEmbedIframeController::render',
+            '/core/modules/media/src/Controller/OEmbedIframeController.php',
+            153,
+          ),
+        ]),
+        new ExceptionMechanism(ExceptionMechanism::TYPE_GENERIC, $handled),
+      ),
+    ]);
+
+    return $event;
+  }
+
+  /**
+   * Tests the handled oEmbed hash refusal is dropped (PHP-32).
+   */
+  public function testRefusedOembedIframeRequestIsDropped(): void {
+    $this->requireSentry();
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($this->createOembedRefusalEvent(), NULL);
+
+    $this->assertNull($result, 'A refused oEmbed iframe URL is a correct 400, not a defect.');
+  }
+
+  /**
+   * Tests an unhandled failure in the oEmbed controller still reaches Sentry.
+   */
+  public function testUnhandledOembedFailureIsKept(): void {
+    $this->requireSentry();
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($this->createOembedRefusalEvent(FALSE), NULL);
+
+    $this->assertNotNull($result, 'Unhandled oEmbed controller exceptions must remain visible.');
+  }
+
+  /**
+   * Tests other failures inside the oEmbed controller still reach Sentry.
+   */
+  public function testOtherOembedControllerErrorsAreKept(): void {
+    $this->requireSentry();
+
+    $event = Event::createEvent();
+    $event->setLogger('media');
+    $event->setMessage('Could not retrieve the oEmbed resource in Drupal\\media\\Controller\\OEmbedIframeController->render().');
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($event, NULL);
+
+    $this->assertNotNull($result, 'Only the hash refusal is dropped; other oEmbed errors must remain visible.');
+  }
+
+  // ─── Assistant-request AI provider log filter tests ────────────────
+
+  /**
+   * Builds a logged-message event as Raven sends it.
+   */
+  private function createLoggedMessageEvent(string $logger, string $message, ?string $requestUri): Event {
+    $event = Event::createEvent();
+    $event->setLogger($logger);
+    $event->setMessage($message);
+    if ($requestUri !== NULL) {
+      $event->setExtra(['request_uri' => $requestUri]);
+    }
+
+    return $event;
+  }
+
+  /**
+   * Assistant API request URIs, with and without a language prefix.
+   *
+   * @return array<string, array{0: string}>
+   *   Request URIs.
+   */
+  public static function assistantApiRequestUriProvider(): array {
+    return [
+      'message' => ['https://idaholegalaid.org/assistant/api/message'],
+      'spanish message' => ['https://idaholegalaid.org/es/assistant/api/message'],
+      'suggest with query' => ['https://idaholegalaid.org/assistant/api/suggest?q=evict'],
+    ];
+  }
+
+  /**
+   * Tests the AI module's log line is dropped on assistant requests (PHP-D1).
+   */
+  #[DataProvider('assistantApiRequestUriProvider')]
+  public function testAiProviderLogIsDroppedOnAssistantRequests(string $requestUri): void {
+    $this->requireSentry();
+
+    $event = $this->createLoggedMessageEvent(
+      'ai',
+      'Error invoking model response: Error invoking client: cURL error 28: Operation timed out after 60000 milliseconds',
+      $requestUri,
+    );
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($event, NULL);
+
+    $this->assertNull($result, 'The finder reports this failure itself; the ai channel line is a duplicate.');
+  }
+
+  /**
+   * Request URIs where the AI module's log line is the only report.
+   *
+   * @return array<string, array{0: string|null}>
+   *   Request URIs.
+   */
+  public static function nonAssistantRequestUriProvider(): array {
+    return [
+      'cron' => ['http://idaholegalaid.org/'],
+      'admin page' => ['https://idaholegalaid.org/admin/config/search/search-api'],
+      'assistant page, not the api' => ['https://idaholegalaid.org/assistant'],
+      'no request uri' => [NULL],
+    ];
+  }
+
+  /**
+   * Tests the AI module's log line is kept everywhere else.
+   */
+  #[DataProvider('nonAssistantRequestUriProvider')]
+  public function testAiProviderLogIsKeptOutsideAssistantRequests(?string $requestUri): void {
+    $this->requireSentry();
+
+    $event = $this->createLoggedMessageEvent(
+      'ai',
+      'Error invoking model response: Authentication failed.',
+      $requestUri,
+    );
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($event, NULL);
+
+    $this->assertNotNull($result, 'Outside assistant requests the ai channel line is the only report.');
+  }
+
+  /**
+   * Tests the assistant's own failure report is never dropped by this filter.
+   */
+  public function testAssistantOwnVectorFailureReportIsKept(): void {
+    $this->requireSentry();
+
+    $event = $this->createLoggedMessageEvent(
+      'ilas_site_assistant',
+      'Vector resource search failed [http_transport]: Drupal\\ai\\Exception\\AiBadRequestException abc (backing off 120 s)',
+      'https://idaholegalaid.org/assistant/api/message',
+    );
+
+    $result = SentryOptionsSubscriber::beforeSendCallback()($event, NULL);
+
+    $this->assertNotNull($result, 'The finder\'s own report must remain visible.');
   }
 
   // ─── Runtime context resolution tests ──────────────────────────────

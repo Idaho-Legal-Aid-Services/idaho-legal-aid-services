@@ -236,7 +236,15 @@
           });
         }
 
-        desktopQuery.addEventListener('change', closeAllDropdowns);
+        // Safari before 14 has only the older addListener() on a media query
+        // list. Calling addEventListener() there threw and ended this attach
+        // (Sentry PHP-CW).
+        if (typeof desktopQuery.addEventListener === 'function') {
+          desktopQuery.addEventListener('change', closeAllDropdowns);
+        }
+        else if (typeof desktopQuery.addListener === 'function') {
+          desktopQuery.addListener(closeAllDropdowns);
+        }
       });
     }
   };

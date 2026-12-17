@@ -11,7 +11,13 @@ function isAssistantMessageRequest(request) {
   return request.method() === 'POST' && /\/assistant\/api\/message$/.test(request.url());
 }
 
-const TOPIC_ESCALATION_ACTIONS = ['Apply for legal help', 'Call Legal Advice Line'];
+// A bare topic word is answered with two topic-specific choices and then the
+// two ways to reach legal help, each once. (An earlier version of this spec
+// forbade the last two on the first turn while the unit test for the same
+// reply, DisambiguatorTest::testExactTopicMatch, required them. The reply's
+// four choices were built but never drawn, so neither expectation could be
+// checked in a browser until the widget drew the server's `buttons` list.)
+const TOPIC_ACCESS_ACTIONS = ['Apply for legal help', 'Call Legal Advice Line'];
 const BROAD_FORM_FALLBACK_ACTIONS = ['Housing & Eviction', 'Consumer & Debt', 'Seniors & Guardianship'];
 const CUSTODY_TOPIC_CASE = {
   slug: 'custody',
@@ -26,7 +32,7 @@ const CUSTODY_PRIMARY_ACTIONS = [
   buildTopicFormAction(CUSTODY_TOPIC_CASE),
   buildTopicGuideAction(CUSTODY_TOPIC_CASE),
 ];
-const CUSTODY_ESCALATION_ACTIONS = TOPIC_ESCALATION_ACTIONS;
+const CUSTODY_FIRST_TURN_ACTIONS = [...CUSTODY_PRIMARY_ACTIONS, ...TOPIC_ACCESS_ACTIONS];
 const CUSTODY_BROAD_FALLBACK_ACTIONS = BROAD_FORM_FALLBACK_ACTIONS;
 const RUN_LIVE_WIDGET_TESTS = Boolean(process.env.ASSISTANT_WIDGET_LIVE);
 const STABLE_WIDGET_TOPIC_CASES = [
@@ -172,7 +178,7 @@ async function runTypedTopicFlow(page, assistant, topicCase, options = {}) {
       screenshotLocator: panel,
       attachmentPrefix: options.attachmentPrefix || `assistant-widget-${topicCase.slug}`,
       buttonSelector: SELECTORS.topicButtons,
-      forbiddenLabels: options.firstTurnForbiddenLabels || TOPIC_ESCALATION_ACTIONS,
+      forbiddenLabels: options.firstTurnForbiddenLabels || [],
     },
   );
 
@@ -465,7 +471,7 @@ test.describe('assistant widget', () => {
     });
   });
 
-  test('bare custody shows only custody-specific actions', async ({ page }, testInfo) => {
+  test('bare custody shows its two custody actions, then apply and the advice line, each once', async ({ page }, testInfo) => {
     await runWithAssistantDiagnostics(page, testInfo, {
       chatSelector: SELECTORS.widgetChat,
       attachmentPrefix: 'assistant-widget-custody-contract',
@@ -474,21 +480,15 @@ test.describe('assistant widget', () => {
         attachmentPrefix: 'assistant-widget-custody-contract',
         flowEvidenceName: 'assistant-widget-custody-contract-first-turn',
         stopAfterFirstTurn: true,
-        firstTurnForbiddenLabels: CUSTODY_ESCALATION_ACTIONS,
       });
 
       await assistant.assertTurnButtonLabelsExactly(
         flow.firstTurn,
-        CUSTODY_PRIMARY_ACTIONS,
+        CUSTODY_FIRST_TURN_ACTIONS,
         SELECTORS.topicButtons,
         'typed custody first-turn contract',
       );
-      await assistant.assertTurnButtonLabelsExclude(
-        flow.firstTurn,
-        CUSTODY_ESCALATION_ACTIONS,
-        SELECTORS.topicButtons,
-        'typed custody first-turn contract',
-      );
+      await assistant.assertNoRepeatedTurnActions(flow.firstTurn, 'typed custody first-turn contract');
     });
   });
 
@@ -526,7 +526,6 @@ test.describe('assistant widget', () => {
         const flow = await runTypedTopicFlow(page, assistant, topicCase, {
           attachmentPrefix: `assistant-widget-${topicCase.slug}`,
           flowEvidenceName: `assistant-widget-${topicCase.slug}-flow`,
-          firstTurnForbiddenLabels: TOPIC_ESCALATION_ACTIONS,
           secondTurnForbiddenLabels: BROAD_FORM_FALLBACK_ACTIONS,
         });
 

@@ -9,10 +9,15 @@ use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
 use Drupal\ilas_site_assistant\Service\VectorQueryRetry;
+use Drupal\ai\Exception\AiBadRequestException;
 use Drupal\search_api\Query\Query;
 use Drupal\search_api\Query\QueryInterface;
+use Drupal\search_api\SearchApiException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -150,6 +155,78 @@ final class VectorQueryRetryTest extends TestCase {
     $this->assertTrue(VectorQueryRetry::isConnectionFailure(new \RuntimeException('wrapped', 0, $guzzle)));
     $this->assertFalse(VectorQueryRetry::isConnectionFailure(new \RuntimeException('HTTP 401')));
     $this->assertFalse(VectorQueryRetry::isConnectionFailure(new \LogicException('bug')));
+  }
+
+  /**
+   * Failures a vector search can end with, and how each is described.
+   *
+   * @return array<string, array{0: \Throwable, 1: string, 2: string}>
+   *   The failure, its category and its log level.
+   */
+  public static function failureDescriptionProvider(): array {
+    $request = new Request('POST', 'https://api.voyageai.com/v1/embeddings');
+    $timeout = new ConnectException('cURL error 28: Operation timed out after 3000 milliseconds', $request);
+    $http_500 = new ServerException('Server error: 500', $request, new Response(500));
+
+    return [
+      'search backend error' => [new SearchApiException('Backend unavailable'), 'search_api', 'warning'],
+      'timeout raised directly' => [$timeout, 'http_transport', 'warning'],
+      // What the AI module hands over: its own exception around Guzzle's.
+      'timeout wrapped by the AI module' => [
+        new \RuntimeException('Error invoking client: cURL error 28: Operation timed out', 0, $timeout),
+        'http_transport',
+        'warning',
+      ],
+      'vector store connection failure, wrapped' => [
+        new \RuntimeException('Query failed', 0, new StandInFatalRequestException('cURL error 56')),
+        'http_transport',
+        'warning',
+      ],
+      'http error raised directly' => [$http_500, 'http_transport', 'warning'],
+      // An error response is an answer, not a transport failure. Wrapped, it
+      // stays an error so a rejected key or request is not played down.
+      'http error wrapped by the AI module' => [
+        new \RuntimeException('Error invoking client: Server error: 500', 0, $http_500),
+        'unexpected',
+        'error',
+      ],
+      'missing index' => [new \RuntimeException('Index faq_vector does not exist'), 'index_not_found', 'error'],
+      'anything else' => [new \LogicException('bug'), 'unexpected', 'error'],
+    ];
+  }
+
+  /**
+   * A vector search failure is given its category and log level.
+   */
+  #[DataProvider('failureDescriptionProvider')]
+  public function testFailureIsDescribed(\Throwable $failure, string $category, string $level): void {
+    $this->assertSame(
+      ['category' => $category, 'level' => $level],
+      VectorQueryRetry::describeFailure($failure),
+    );
+  }
+
+  /**
+   * The AI module's real wrapper around a timeout is a transport failure.
+   *
+   * This is the shape of the 2026-12-16 failure, which was logged as
+   * "unexpected" at error level because only the outermost class was read.
+   */
+  public function testAiModuleWrappedTimeoutIsATransportFailure(): void {
+    if (!class_exists(AiBadRequestException::class)) {
+      $this->markTestSkipped('AI module not installed.');
+    }
+
+    $timeout = new ConnectException(
+      'cURL error 28: Operation timed out after 60000 milliseconds with 8328 out of 12835 bytes received',
+      new Request('POST', 'https://api.voyageai.com/v1/embeddings'),
+    );
+    $wrapped = new AiBadRequestException('Error invoking client: ' . $timeout->getMessage(), 0, $timeout);
+
+    $this->assertSame(
+      ['category' => 'http_transport', 'level' => 'warning'],
+      VectorQueryRetry::describeFailure($wrapped),
+    );
   }
 
   /**
