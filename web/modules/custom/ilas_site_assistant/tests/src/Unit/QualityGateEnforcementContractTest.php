@@ -161,7 +161,11 @@ final class QualityGateEnforcementContractTest extends TestCase {
     $this->assertStringContainsString('npx playwright install --with-deps chromium', $playwright);
     $this->assertStringContainsString('npm run test:assistant:playwright:journeys', $playwright);
     $this->assertStringContainsString('assistant-playwright-artifacts', $playwright);
-    $this->assertStringContainsString('Skipping full assistant Playwright journeys', $playwright);
+    // A run with no site address fails. Until 2026-12 it printed "Skipping
+    // full assistant Playwright journeys" and passed, and the address was
+    // never set: 100 green runs in a row ran no test.
+    $this->assertStringNotContainsString('Skipping full assistant Playwright journeys', $playwright);
+    $this->assertMatchesRegularExpression('/::error::The assistant journeys have no site address\..*\n.*should_run=false.*\n\s+exit 1\n/', $playwright);
   }
 
   /**
