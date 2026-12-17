@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\ilas_site_assistant\Service\AdviceLineSchedule;
 use Drupal\ilas_site_assistant\Service\ContactReplyBuilder;
 use Drupal\ilas_site_assistant\Service\OfficeDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -257,6 +258,70 @@ final class ContactReplyBuilderTest extends TestCase {
       $reply['message']
     );
     $this->assertDoesNotMatchRegularExpression('/\byou (do|do not|don\'t|would|will) qualify\b/i', $reply['message']);
+  }
+
+  /**
+   * Each kind of question is told apart from messages that only look like it.
+   */
+  #[DataProvider('messages')]
+  public function testWhichQuestionIsAsked(string $message, bool $dropped_call, bool $email, bool $names_line, bool $asks_when): void {
+    $this->assertSame($dropped_call, ContactReplyBuilder::reportsDroppedCall($message), 'dropped call');
+    $this->assertSame($email, ContactReplyBuilder::asksForEmail($message), 'email');
+    $this->assertSame($names_line, ContactReplyBuilder::namesAdviceLine($message), 'names the advice line');
+    $this->assertSame($asks_when, ContactReplyBuilder::asksWhenAdviceLineIsOpen($message), 'asks when');
+  }
+
+  /**
+   * Messages: dropped call, asks for email, names the line, asks when.
+   */
+  public static function messages(): array {
+    return [
+      ['I got disconnected during my phone call with your office. How do I get a call back?', TRUE, FALSE, FALSE, FALSE],
+      ['my call got cut off', TRUE, FALSE, FALSE, FALSE],
+      ['the line dropped', TRUE, FALSE, FALSE, FALSE],
+      ['we got cut off, how do I reach the Boise office', TRUE, FALSE, FALSE, FALSE],
+      // Cut off, but not a call.
+      ['my food stamps got cut off', FALSE, FALSE, FALSE, FALSE],
+      ['My power was cut off and I called your office', FALSE, FALSE, FALSE, FALSE],
+      ['I was cut off from Medicaid, where is your office', FALSE, FALSE, FALSE, FALSE],
+      // Wanting a call back is not a dropped call.
+      ['can someone call me back about my application', FALSE, FALSE, FALSE, FALSE],
+      ['Is there an email address where I can send questions?', FALSE, TRUE, FALSE, FALSE],
+      ['what is your e-mail', FALSE, TRUE, FALSE, FALSE],
+      // Already wrote: not asking for the address.
+      ['I emailed your office last week', FALSE, FALSE, FALSE, FALSE],
+      ['I sent an email and nobody answered', FALSE, FALSE, FALSE, FALSE],
+      ['Is the advice line open today?', FALSE, FALSE, TRUE, TRUE],
+      ['what are the hotline hours', FALSE, FALSE, TRUE, TRUE],
+      ['can I call the hotline now', FALSE, FALSE, TRUE, TRUE],
+      ['legal advice line', FALSE, FALSE, TRUE, FALSE],
+    ];
+  }
+
+  /**
+   * A choice button's id is read strictly: an office slug and nothing else.
+   */
+  public function testChoiceFromButtonId(): void {
+    $this->assertSame('lewiston', ContactReplyBuilder::choiceFromButtonId('dropped_call:lewiston'));
+    $this->assertSame('legal_advice_line', ContactReplyBuilder::choiceFromButtonId('dropped_call:legal_advice_line'));
+    $this->assertNull(ContactReplyBuilder::choiceFromButtonId('legal_advice_line'));
+    $this->assertNull(ContactReplyBuilder::choiceFromButtonId('dropped_call:'));
+    $this->assertNull(ContactReplyBuilder::choiceFromButtonId('dropped_call:../etc'));
+    $this->assertNull(ContactReplyBuilder::choiceFromButtonId(''));
+  }
+
+  /**
+   * Without an office list only the replies that need no office are given.
+   */
+  public function testWithoutAnOfficeList(): void {
+    $builder = new ContactReplyBuilder(NULL, new AdviceLineSchedule(), $this->translation());
+
+    $this->assertNull($builder->email());
+    $this->assertNull($builder->droppedCallAsk());
+    $this->assertNull($builder->droppedCallAnswer('boise'));
+    $this->assertNotNull($builder->droppedCallAnswer(ContactReplyBuilder::ADVICE_LINE_CHOICE));
+    $this->assertStringStartsWith("I can't tell you from this chat", $builder->eligibility()['message']);
+    $this->assertSame('open', $builder->adviceLineOpenNow(self::at('2026-12-15 11:20'))['state']);
   }
 
   /**

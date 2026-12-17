@@ -19,6 +19,10 @@ use Drupal\Core\StringTranslation\TranslationInterface;
  *
  * Each method returns the message and the page it rests on. Buttons and
  * links are added where the reply is assembled.
+ *
+ * Without an office directory the replies that need office details (email
+ * address, number after a dropped call) are not given; the advice line and
+ * eligibility replies do not depend on it.
  */
 class ContactReplyBuilder {
 
@@ -29,16 +33,92 @@ class ContactReplyBuilder {
    */
   public const ADVICE_LINE_CHOICE = 'legal_advice_line';
 
+  /**
+   * What a choice button's action starts with: "dropped_call:lewiston".
+   */
+  public const CHOICE_PREFIX = 'dropped_call:';
+
+  public const REASON_ADVICE_LINE_OPEN = 'advice_line_open_now';
+  public const REASON_EMAIL = 'contact_email';
+  public const REASON_DROPPED_CALL_ASK = 'dropped_call_ask';
+  public const REASON_DROPPED_CALL_ANSWER = 'dropped_call_answer';
+
   public const ADVICE_LINE_URL = '/Legal-Advice-Line';
   public const OFFICES_URL = '/contact/offices';
   public const FAQ_URL = '/faq';
 
   public function __construct(
-    protected OfficeDirectory $offices,
+    protected ?OfficeDirectory $offices,
     protected AdviceLineSchedule $schedule,
     TranslationInterface $string_translation,
   ) {
     $this->stringTranslation = $string_translation;
+  }
+
+  /**
+   * Whether a message about the advice line asks when it can be called.
+   *
+   * "Is the advice line open today?", "what are the hotline hours", "can I
+   * call now". Only meaningful once the message is known to be about the
+   * advice line.
+   */
+  public static function asksWhenAdviceLineIsOpen(string $message): bool {
+    return preg_match('/\b(open|opens|closed?|closes|hours?|today|tonight|tomorrow|now|when|what\s+time|weekends?|(mon|tues|wednes|thurs|fri|satur|sun)day)\b/i', $message) === 1;
+  }
+
+  /**
+   * Whether a message names the advice line.
+   */
+  public static function namesAdviceLine(string $message): bool {
+    return preg_match('/\b(advice\s*line|hot\s*line|help\s*line|intake\s*line)\b/i', $message) === 1;
+  }
+
+  /**
+   * Whether a message asks for an email address to write to.
+   *
+   * A report of an email already sent is not a request for the address.
+   */
+  public static function asksForEmail(string $message): bool {
+    if (preg_match('/\be-?mails?\b/i', $message) !== 1) {
+      return FALSE;
+    }
+    return preg_match('/\b(e-?mailed|(i|we)\s+(already\s+)?sent)\b/i', $message) !== 1;
+  }
+
+  /**
+   * Whether a message says a phone call was cut off.
+   *
+   * "Cut off" alone is not enough: benefits and utilities are cut off too.
+   * The words have to be about the call.
+   */
+  public static function reportsDroppedCall(string $message): bool {
+    $patterns = [
+      '/\bdisconnect(ed|ion)?\b/i',
+      '/\b(call|line|phone(\s*call)?)\s+(just\s+|was\s+|got\s+|has\s+been\s+)?(cut\s*off|dropped|lost)\b/i',
+      '/\bhung\s*up\b/i',
+      '/\blost\s+(the|my)\s+(call|connection)\b/i',
+      '/\b(we|i)\s+(got|were|was)\s+cut\s*off\b(?!\s+(from|of)\b)/i',
+    ];
+    foreach ($patterns as $pattern) {
+      if (preg_match($pattern, $message) === 1) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * The choice a clicked button stands for, if it is one of these choices.
+   *
+   * @return string|null
+   *   An office slug or ADVICE_LINE_CHOICE; NULL for any other button.
+   */
+  public static function choiceFromButtonId(string $button_id): ?string {
+    if (!str_starts_with($button_id, self::CHOICE_PREFIX)) {
+      return NULL;
+    }
+    $choice = substr($button_id, strlen(self::CHOICE_PREFIX));
+    return preg_match('/^[a-z0-9_]{1,64}$/', $choice) === 1 ? $choice : NULL;
   }
 
   /**
@@ -105,17 +185,21 @@ class ContactReplyBuilder {
   /**
    * Answers a dropped call, first step: asks which office was called.
    *
-   * @return array{message: string, choices: array<int, array{id: string, label: string}>, source_url: string}
+   * @return array{message: string, choices: array<int, array{id: string, label: string}>, source_url: string}|null
    *   The question, one choice for each office with a published number plus
-   *   the Legal Advice Line, and the offices page.
+   *   the Legal Advice Line, and the offices page. NULL when no office can
+   *   be offered: there is then nothing to choose between.
    */
-  public function droppedCallAsk(): array {
+  public function droppedCallAsk(): ?array {
     $choices = [];
-    foreach ($this->offices->all() as $slug => $office) {
+    foreach ($this->offices?->all() ?? [] as $slug => $office) {
       if (!empty($office['poisoned']) || ($office['phone'] ?? '') === '') {
         continue;
       }
       $choices[] = ['id' => (string) $slug, 'label' => (string) $office['name']];
+    }
+    if ($choices === []) {
+      return NULL;
     }
     $choices[] = ['id' => self::ADVICE_LINE_CHOICE, 'label' => self::plain($this->t('Legal Advice Line'))];
 
@@ -151,7 +235,7 @@ class ContactReplyBuilder {
       ];
     }
 
-    $office = $this->offices->get($choice);
+    $office = $this->offices?->get($choice);
     if ($office === NULL || !empty($office['poisoned']) || ($office['phone'] ?? '') === '') {
       return NULL;
     }
@@ -211,7 +295,7 @@ class ContactReplyBuilder {
    */
   public function contactEmail(): string {
     $counts = [];
-    foreach ($this->offices->all() as $office) {
+    foreach ($this->offices?->all() ?? [] as $office) {
       $email = mb_strtolower(trim((string) ($office['email'] ?? '')));
       if ($email !== '' && empty($office['poisoned'])) {
         $counts[$email] = ($counts[$email] ?? 0) + 1;

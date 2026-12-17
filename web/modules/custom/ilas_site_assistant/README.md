@@ -473,3 +473,27 @@ Fallback policy keywords are code-owned for governance review:
 ## License
 
 Proprietary - Idaho Legal Aid Services
+
+## Contact replies
+
+Four questions about reaching Idaho Legal Aid Services get a fixed reply whose
+wording the site lead approved on 16 December 2026. The text is in
+`src/Service/ContactReplyBuilder.php` and is pinned word for word by
+`ContactReplyBuilderTest`; change the wording only with the site lead.
+
+| Question | Reply | Facts come from |
+|---|---|---|
+| Is the advice line open (today, now, what hours)? | Open or closed right now, and when it next opens | `AdviceLineSchedule` (the hours on the Legal Advice Line page). Holidays are not known, so the reply says the line is closed on them |
+| Is there an email address? | The contact address, and that an email is not an application | `field_office_email` on the office pages |
+| My call was cut off | Asks which office, one button each; then that office's number and hours | The office pages (`OfficeDirectory`) |
+| Do I qualify? | The rule the FAQ gives; never a yes or no | The FAQ item on eligibility requirements |
+
+- The replies are chosen in `AssistantApiController::contactReply()`, from the
+  `legal_advice_line`, `offices_contact` and `eligibility` intents.
+- An office chosen after "Which office did you call?" arrives either as a
+  clicked button (`dropped_call:<office>`) or as a typed name on the very next
+  turn; `droppedCallChoice()` recognises both. Each stored turn keeps its
+  reply's `reason_code` for this.
+- Reply text leaves the controller as plain text (`PlainReplyText`), because
+  the widget writes it as text and `t()` escapes placeholder values for HTML.
+

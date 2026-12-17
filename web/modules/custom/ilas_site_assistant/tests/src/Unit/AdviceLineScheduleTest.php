@@ -79,4 +79,31 @@ final class AdviceLineScheduleTest extends TestCase {
     $this->assertSame([1, 3], AdviceLineSchedule::dayRange());
   }
 
+  /**
+   * Older replies that spell the hours out agree with the schedule.
+   *
+   * Three replies and one constant still carry the hours as text. If the
+   * schedule changes, this names the lines to change with it.
+   */
+  public function testHoursWrittenOutElsewhereAgree(): void {
+    $zone = new \DateTimeZone(AdviceLineSchedule::TIMEZONE);
+    $opens = AdviceLineSchedule::clock(new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::OPENS, $zone), AdviceLineSchedule::TIMEZONE);
+    $closes = AdviceLineSchedule::clock(new \DateTimeImmutable('2026-01-05 ' . AdviceLineSchedule::CLOSES, $zone), AdviceLineSchedule::TIMEZONE);
+
+    $module = dirname(__DIR__, 3);
+    $found = 0;
+    foreach (['/src/Controller/AssistantApiController.php', '/src/Service/ResponseGrounder.php'] as $file) {
+      foreach (file($module . $file) as $number => $line) {
+        if (preg_match('/Monday\s*[\x{2013}-]\s*Wednesday/u', $line) !== 1) {
+          continue;
+        }
+        $found++;
+        $where = $file . ':' . ($number + 1);
+        $this->assertStringContainsString($opens, $line, "Opening time at $where");
+        $this->assertStringContainsString($closes, $line, "Closing time at $where");
+      }
+    }
+    $this->assertGreaterThanOrEqual(1, $found, 'The written-out hours were not found where this test looks for them.');
+  }
+
 }
