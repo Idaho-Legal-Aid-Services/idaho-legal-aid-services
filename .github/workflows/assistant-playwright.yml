@@ -52,9 +52,11 @@ jobs:
           fi
 
           if [[ -z "$BASE_URL" ]]; then
-            echo "::warning::Skipping full assistant Playwright journeys because no base URL was provided. Set vars.ILAS_PLAYWRIGHT_BASE_URL or pass workflow_dispatch input base_url."
+            # Until 2026-12 this branch printed a warning and passed, and the
+            # variable was never set: 100 green runs in a row ran no test.
+            echo "::error::The assistant journeys have no site address. Set the repository variable ILAS_PLAYWRIGHT_BASE_URL (the dev site) or pass base_url to a manual run."
             echo "should_run=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 1
           fi
 
           echo "should_run=true" >> "$GITHUB_OUTPUT"

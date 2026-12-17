@@ -184,11 +184,19 @@ print_remote_status() {
 # `gh pr checks --watch` cannot be used for this decision: gh 2.45 shows a
 # cancelled job as "fail" but still exits 0, so a job cancelled at its time
 # limit let a pull request through on 2026-11-20.
+#
+# With --jobs it prints, for the same checks, one line of five fields
+# separated by the unit separator (0x1f): name, outcome, Actions run id,
+# Actions job id, details URL. The two ids are empty for a check that is not
+# a GitHub Actions job. describe_failed_checks reads that form.
 checks_not_passed() {
   php -r '
+    $jobs = ($argv[1] ?? "") === "--jobs";
     $data = json_decode(stream_get_contents(STDIN), true);
     if (!is_array($data) || !isset($data["statusCheckRollup"]) || !is_array($data["statusCheckRollup"])) {
-      echo "(could not read the checks of the pull request)", PHP_EOL;
+      echo $jobs
+        ? implode("\x1f", ["(could not read the checks of the pull request)", "unknown", "", "", ""])
+        : "(could not read the checks of the pull request)", PHP_EOL;
       exit(0);
     }
     foreach ($data["statusCheckRollup"] as $check) {
@@ -209,9 +217,82 @@ checks_not_passed() {
           $passed = in_array($outcome, ["SUCCESS", "SKIPPED", "NEUTRAL"], true);
         }
       }
-      if (!$passed) {
+      if (!$passed && $jobs) {
+        $url = (string) ($check["detailsUrl"] ?? $check["targetUrl"] ?? "");
+        $ids = ["", ""];
+        if (preg_match("#/actions/runs/([0-9]+)/job/([0-9]+)#", $url, $found)) {
+          $ids = [$found[1], $found[2]];
+        }
+        echo implode("\x1f", [$name, strtolower($outcome), $ids[0], $ids[1], $url]), PHP_EOL;
+      }
+      elseif (!$passed) {
         echo $name, ": ", strtolower($outcome), PHP_EOL;
       }
     }
+  ' -- "${1:-}"
+}
+
+# Prints the step at which a GitHub Actions job stopped.
+#
+# Reads the JSON of `gh api repos/{owner}/{repo}/actions/jobs/<job id>` on
+# stdin and prints one phrase: the first step that failed, was cancelled or
+# timed out; failing that, the step still running; failing that, that no
+# step is recorded.
+first_failed_step() {
+  php -r '
+    $job = json_decode(stream_get_contents(STDIN), true);
+    if (!is_array($job) || !isset($job["steps"]) || !is_array($job["steps"])) {
+      echo "the failed step could not be read", PHP_EOL;
+      exit(0);
+    }
+    $running = "";
+    foreach ($job["steps"] as $step) {
+      $label = "step " . (int) ($step["number"] ?? 0) . " \"" . (string) ($step["name"] ?? "unnamed") . "\"";
+      $conclusion = strtolower((string) ($step["conclusion"] ?? ""));
+      if (in_array($conclusion, ["failure", "cancelled", "timed_out"], true)) {
+        echo "stopped at ", $label, PHP_EOL;
+        exit(0);
+      }
+      if ($running === "" && strtolower((string) ($step["status"] ?? "")) === "in_progress") {
+        $running = $label;
+      }
+    }
+    echo $running !== "" ? "still running " . $running : "no failed step is recorded", PHP_EOL;
   '
+}
+
+# Says which step each failed check stopped at and how to run it again.
+#
+# Takes the JSON of `gh pr view <n> --json statusCheckRollup` as its one
+# argument. Prints one indented line per check that did not pass, with the
+# failed step for a GitHub Actions job, and then the exact command that runs
+# the failed jobs of each run again. A failure in a step before the tests
+# (setting up DDEV, pulling an image) reads differently from a failed test
+# step, which is the point: the list alone does not say which it was.
+#
+# This only describes. Whether a pull request may merge is decided by
+# checks_not_passed.
+describe_failed_checks() {
+  local rollup_json="${1:-}"
+  local name="" outcome="" run_id="" job_id="" url="" job_json="" step=""
+  local -a run_ids=()
+
+  while IFS=$'\x1f' read -r name outcome run_id job_id url; do
+    [[ -n "$name" ]] || continue
+    if [[ -n "$job_id" ]]; then
+      job_json="$(gh api "repos/{owner}/{repo}/actions/jobs/$job_id" 2>/dev/null || true)"
+      step="$(printf '%s' "$job_json" | first_failed_step)"
+      printf '  %s: %s, %s\n' "$name" "$outcome" "$step"
+      run_ids+=("$run_id")
+    elif [[ -n "$url" ]]; then
+      printf '  %s: %s (not a GitHub Actions job; see %s)\n' "$name" "$outcome" "$url"
+    else
+      printf '  %s: %s\n' "$name" "$outcome"
+    fi
+  done < <(printf '%s' "$rollup_json" | checks_not_passed --jobs)
+
+  if (( ${#run_ids[@]} > 0 )); then
+    printf 'Run the failed jobs again with:\n'
+    printf '%s\n' "${run_ids[@]}" | sort -u | sed 's/^/  gh run rerun /; s/$/ --failed/'
+  fi
 }
