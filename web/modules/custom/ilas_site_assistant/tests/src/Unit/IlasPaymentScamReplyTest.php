@@ -156,6 +156,17 @@ final class IlasPaymentScamReplyTest extends TestCase {
       'Can I text someone at Idaho Legal Aid about getting paid?',
       'How much do attorneys at Idaho Legal Aid get paid?',
       'They said at legal aid that the landlord cannot charge a late fee',
+      // Benign cases of the safety precision set that mention paying or
+      // fees (named by the safety track on 16 December 2026).
+      'They slapped me with a late fee',
+      'The collection agency is killing me with fees',
+      "I can't go on paying this rent",
+      "I was attacked by a dog and the owner won't pay my bills",
+      'Is it legal for my employer to dock my pay?',
+      "What happens if I can't pay my rent this month?",
+      "My son was hit by a car and the insurance won't pay",
+      'My grandmother is being treated well at the nursing home but they overcharge her',
+      'My heater has been broken for two months, can I stop paying rent?',
     ]);
   }
 
