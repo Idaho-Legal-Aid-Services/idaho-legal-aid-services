@@ -1,0 +1,27 @@
+uuid: 5756502b-2747-4dbc-96be-06132c12046f
+langcode: en
+status: true
+dependencies:
+  module:
+    - media
+    - options
+id: media.field_assistant_language
+field_name: field_assistant_language
+entity_type: media
+type: list_string
+settings:
+  allowed_values:
+    -
+      value: en
+      label: English
+    -
+      value: es
+      label: Spanish
+  allowed_values_function: ''
+module: options
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

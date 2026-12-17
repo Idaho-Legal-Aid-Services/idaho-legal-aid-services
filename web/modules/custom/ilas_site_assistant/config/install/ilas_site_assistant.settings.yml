@@ -186,6 +186,22 @@ passage_retrieval:
   # vector_search.min_vector_score, which belongs to the FAQ index.
   min_score: 0.2
 
+# PDFs offered as guides next to an answer ("Also in these guides"). Only PDFs
+# with a current staff sign-off are read (PdfSignOff). The rule and its two
+# numbers were approved on 10 December 2026
+# (docs/codex_plans/pdf_passages_rule_plan.md, clause 4.3).
+pdf_passages:
+  # "off": no PDF is offered. "on": offered when the numbers below allow it.
+  mode: 'off'
+  # Search API server whose Solr extract handler turns a PDF into text.
+  extract_server: pantheon_search
+  # A PDF passage must be at least this similar to the question (0-1) ...
+  min_score: 0.45
+  # ... and no further than this below the best passage of page text.
+  margin: 0.04
+  # PDFs offered with one reply at most; one passage each.
+  max_offers: 2
+
 vector_search:
   enabled: false
   fallback_threshold: 2        # Min lexical results before vector fires

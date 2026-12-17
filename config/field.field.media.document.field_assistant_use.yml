@@ -1,0 +1,21 @@
+uuid: 26dc4fd3-8dbf-4d18-b99d-af501e03ad38
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_assistant_use
+    - media.type.document
+  module:
+    - options
+id: media.document.field_assistant_use
+field_name: field_assistant_use
+entity_type: media
+bundle: document
+label: 'Assistant: use of this PDF'
+description: 'Whether the site assistant may search the text of this PDF and offer it as a guide. "May be quoted" needs a sign-off date below and lasts 12 months. "Link only" and empty mean the assistant links to the document as before and does not read it. "Do not use" is a note for staff; it changes nothing by itself.'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: list_string

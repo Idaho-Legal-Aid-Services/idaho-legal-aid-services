@@ -1,0 +1,23 @@
+uuid: 7269bdab-16af-4340-a0eb-fad6c8f31e0a
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_assistant_pdf_year
+    - media.type.document
+id: media.document.field_assistant_pdf_year
+field_name: field_assistant_pdf_year
+entity_type: media
+bundle: document
+label: 'Assistant: year of this PDF'
+description: 'The year the PDF was written or last revised. It is shown next to the link when the assistant offers the PDF.'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings:
+  min: 1990
+  max: 2100
+  prefix: ''
+  suffix: ''
+field_type: integer

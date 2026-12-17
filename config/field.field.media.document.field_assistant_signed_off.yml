@@ -1,0 +1,21 @@
+uuid: cb364ae8-c9b3-4508-980c-81b0a4be9faf
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_assistant_signed_off
+    - media.type.document
+  module:
+    - datetime
+id: media.document.field_assistant_signed_off
+field_name: field_assistant_signed_off
+entity_type: media
+bundle: document
+label: 'Assistant: signed off on'
+description: 'The day a member of staff read this PDF and allowed the assistant to quote it. The sign-off lasts 12 months and ends when the file is replaced.'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: datetime

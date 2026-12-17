@@ -348,6 +348,19 @@ services:
     class: Drupal\ilas_site_assistant\Service\PassageBuilder
     arguments: ['@entity_type.manager', '@config.factory', '@ilas_site_assistant.source_eligibility', '@database', '@state']
 
+  # PDF passages: text of signed-off PDFs, read through Solr's extract handler.
+  ilas_site_assistant.pdf_text_extractor:
+    class: Drupal\ilas_site_assistant\Service\PdfTextExtractor
+    arguments: ['@entity_type.manager', '@file_system', '@config.factory', '@logger.channel.ilas_site_assistant']
+
+  ilas_site_assistant.pdf_passage_builder:
+    class: Drupal\ilas_site_assistant\Service\PdfPassageBuilder
+    arguments: ['@entity_type.manager', '@entity_field.manager', '@ilas_site_assistant.source_eligibility', '@ilas_site_assistant.passage_builder', '@ilas_site_assistant.pdf_text_extractor', '@file_url_generator', '@state', '@datetime.time', '@logger.channel.ilas_site_assistant']
+
+  ilas_site_assistant.pdf_sign_off_register:
+    class: Drupal\ilas_site_assistant\Service\PdfSignOffRegister
+    arguments: ['@entity_type.manager', '@datetime.time']
+
   # Passage retrieval: off unless passage_retrieval.mode is "on".
   ilas_site_assistant.passage_retriever:
     class: Drupal\ilas_site_assistant\Service\PassageRetriever

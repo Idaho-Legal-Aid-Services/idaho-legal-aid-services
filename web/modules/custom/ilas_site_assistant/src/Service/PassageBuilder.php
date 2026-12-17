@@ -552,7 +552,9 @@ class PassageBuilder {
   private function apply(int $nid, array $wanted, bool $dry_run): array {
     $storage = $this->entityTypeManager->getStorage('assistant_passage');
     $stored = [];
-    foreach ($storage->loadByProperties(['host_nid' => $nid]) as $row) {
+    // Only page text: the rows of a PDF attached to the page belong to
+    // PdfPassageBuilder and are not this page's to remove.
+    foreach ($storage->loadByProperties(['host_nid' => $nid, 'kind' => AssistantPassage::KIND_WEB]) as $row) {
       if ($row instanceof AssistantPassage) {
         $stored[$row->getPassageKey()] = $row;
       }

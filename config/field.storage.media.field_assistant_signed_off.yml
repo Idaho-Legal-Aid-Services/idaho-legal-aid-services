@@ -1,0 +1,20 @@
+uuid: b5254f3f-b9a3-40d8-89d5-6f66c7deb351
+langcode: en
+status: true
+dependencies:
+  module:
+    - datetime
+    - media
+id: media.field_assistant_signed_off
+field_name: field_assistant_signed_off
+entity_type: media
+type: datetime
+settings:
+  datetime_type: date
+module: datetime
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

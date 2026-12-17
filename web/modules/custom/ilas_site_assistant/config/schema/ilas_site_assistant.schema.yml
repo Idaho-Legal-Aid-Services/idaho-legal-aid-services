@@ -388,6 +388,25 @@ ilas_site_assistant.settings:
         min_score:
           type: float
           label: 'Lowest similarity (0-1) a passage match may have'
+    pdf_passages:
+      type: mapping
+      label: 'PDFs offered as guides'
+      mapping:
+        mode:
+          type: string
+          label: 'Mode: "off" (no PDF offered) or "on"'
+        extract_server:
+          type: string
+          label: 'Search API server whose extract handler reads PDFs'
+        min_score:
+          type: float
+          label: 'Lowest similarity (0-1) a PDF passage may have to be offered'
+        margin:
+          type: float
+          label: 'How far below the best page-text passage a PDF passage may score'
+        max_offers:
+          type: integer
+          label: 'PDFs offered with one reply at most'
     retrieval_contract:
       type: mapping
       label: 'Drupal-primary retrieval contract settings (PHARD-06)'

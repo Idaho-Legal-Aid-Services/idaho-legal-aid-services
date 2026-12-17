@@ -1,0 +1,21 @@
+uuid: 600b58ab-f8fd-4126-a7d6-9a61f9278e72
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_assistant_language
+    - media.type.document
+  module:
+    - options
+id: media.document.field_assistant_language
+field_name: field_assistant_language
+entity_type: media
+bundle: document
+label: 'Assistant: language of this PDF'
+description: 'The language the PDF is written in. The assistant offers a PDF only for questions in the same language.'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: list_string
