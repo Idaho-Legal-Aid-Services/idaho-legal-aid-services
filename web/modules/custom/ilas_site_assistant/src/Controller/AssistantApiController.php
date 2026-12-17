@@ -2708,7 +2708,7 @@ class AssistantApiController extends ControllerBase {
           'escalation_type' => $policy_result['type'],
           'escalation_level' => $policy_result['escalation_level'] ?? 'standard',
           'message' => $policy_result['response'] ?? '',
-          'links' => $policy_result['links'] ?? [],
+          'links' => $this->refusalLinksWithTopicPage($policy_result, $user_message),
           'actions' => $this->getEscalationActions(),
           'reason_code' => 'policy_' . $policy_result['type'],
           'request_id' => $request_id,
@@ -7546,6 +7546,53 @@ class AssistantApiController extends ControllerBase {
   protected function isExplicitSiteFeedbackRequest(string $message): bool {
     $normalized = mb_strtolower(trim($message));
     return (bool) preg_match('/\b(website|site|service|staff|feedback|review|suggestion|comment|experience|pagina|sitio|servicio|comentario|sugerencia)\b/u', $normalized);
+  }
+
+  /**
+   * Puts the page about the topic asked about first among a refusal's links.
+   *
+   * A request for legal advice is refused, and the refusal used to offer the
+   * same four general links whatever the question was about. When the
+   * message names a topic the curated list knows ("custody", "eviction"),
+   * the page about that topic now leads the links: its own page where the
+   * list gives one, the service area's page otherwise. The refusal itself
+   * and its wording are unchanged.
+   *
+   * @param array $policy_result
+   *   The policy filter's result for this message.
+   * @param string $message
+   *   The visitor's message.
+   *
+   * @return array
+   *   The refusal's links.
+   */
+  protected function refusalLinksWithTopicPage(array $policy_result, string $message): array {
+    $links = array_values(is_array($policy_result['links'] ?? NULL) ? $policy_result['links'] : []);
+    if (($policy_result['type'] ?? '') !== PolicyFilter::VIOLATION_LEGAL_ADVICE || !$this->topIntentsPack) {
+      return $links;
+    }
+
+    $match = $this->topIntentsPack->matchSynonymsWithTerm(mb_strtolower($message));
+    $key = (string) ($match['intent_key'] ?? '');
+    if (!str_starts_with($key, 'topic_')) {
+      return $links;
+    }
+
+    $entry = $this->topIntentsPack->lookup($key) ?? [];
+    $page = is_array($entry['topic_page'] ?? NULL) ? $entry['topic_page'] : ($entry['primary_action'] ?? NULL);
+    $label = is_array($page) ? trim((string) ($page['label'] ?? '')) : '';
+    $url = is_array($page) ? trim((string) ($page['url'] ?? '')) : '';
+    if ($label === '' || !str_starts_with($url, '/')) {
+      return $links;
+    }
+    foreach ($links as $link) {
+      if (($link['url'] ?? '') === $url) {
+        return $links;
+      }
+    }
+
+    array_unshift($links, ['label' => $label, 'url' => $url, 'type' => 'topic']);
+    return $links;
   }
 
   /**
