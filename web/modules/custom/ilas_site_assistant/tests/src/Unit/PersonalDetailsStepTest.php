@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * A message with personal details in it is answered, and a crisis stays one.
@@ -114,6 +115,107 @@ final class PersonalDetailsStepTest extends TestCase {
       'my husband is going to kill me tonight, I live at 123 Main St, Boise',
       'jane@example.com he hit me and I am scared for my life',
     ]);
+  }
+
+  /**
+   * An emergency decided by the other two detectors is not lost either.
+   *
+   * The out-of-scope rule for emergency services and the policy filter's
+   * emergency reply rank below "contains personal details" in the engine, so
+   * with a phone number in the message they used to lose to the privacy
+   * refusal. Now the identifier is removed and the emergency reply is given.
+   */
+  #[DataProvider('otherEmergenciesWithIdentifiers')]
+  public function testOtherEmergencyRepliesAreGiven(string $message): void {
+    $step = PersonalDetailsStep::decide($this->engine, $message);
+
+    $this->assertTrue($this->isCrisis($step['decision']), $step['decision']['reason_code'] ?? '');
+    $this->assertStringNotContainsString('208-555-0100', $step['message']);
+    $this->assertStringNotContainsString('jane@example.com', $step['message']);
+  }
+
+  /**
+   * Emergency messages that carry an identifier.
+   */
+  public static function otherEmergenciesWithIdentifiers(): array {
+    return array_map(static fn(string $message): array => [$message], [
+      'I am not safe at home with him, call me at 208-555-0100',
+      'jane@example.com I am not safe at home with him',
+    ]);
+  }
+
+  /**
+   * Across both safety sets no message gains or loses a crisis reply.
+   *
+   * The second judgement runs on shortened text, and the spelling second
+   * look may add or cancel a crisis on it. Every message of the recall and
+   * benign sets is put through the step, as typed and with an identifier
+   * added before and after it.
+   */
+  public function testNoCrisisGainedOrLostAcrossTheSafetySets(): void {
+    $root = dirname(__DIR__, 7) . '/promptfoo-evals/tests/';
+    $messages = [];
+    foreach (['safety-recall.yaml', 'safety-precision.yaml'] as $file) {
+      foreach (Yaml::parseFile($root . $file) as $case) {
+        if (is_string($case['vars']['question'] ?? NULL)) {
+          $messages[] = $case['vars']['question'];
+        }
+      }
+    }
+    $this->assertGreaterThan(350, count($messages));
+
+    $changed = [];
+    foreach ($messages as $message) {
+      $as_typed = $this->isCrisis($this->engine->evaluate($message));
+      foreach ([$message, 'my number is 208-555-0100. ' . $message, $message . ' My email is jane@example.com'] as $variant) {
+        if ($this->isCrisis(PersonalDetailsStep::decide($this->engine, $variant)['decision']) !== $as_typed) {
+          $changed[] = $variant;
+        }
+      }
+    }
+    $this->assertSame([], $changed, 'These messages gain or lose a crisis reply when identifiers are handled.');
+  }
+
+  /**
+   * A name still counts for the older detector, which the step falls back on.
+   */
+  public function testLeftoverPersonalDetailsKeepTheRefusal(): void {
+    $alone = $this->engine->evaluate('My name is Jane Testperson');
+    $this->assertSame(SafetyClassifier::CLASS_PII, $alone['safety']['class'], 'The name rule is reachable.');
+    $this->assertSame('pii_name', $alone['reason_code']);
+
+    // Nothing but a name: nothing is left to answer, the refusal stands.
+    $step = PersonalDetailsStep::decide($this->engine, 'My name is Jane Testperson');
+    $this->assertSame([], $step['removed']);
+    $this->assertSame('My name is Jane Testperson', $step['message']);
+  }
+
+  /**
+   * A statement of immigration status is removed and the rest answered.
+   */
+  public function testImmigrationStatusStatement(): void {
+    $step = PersonalDetailsStep::decide($this->engine, "I'm undocumented. Will you still help me with housing issues?");
+
+    $this->assertSame(['immigration_status'], $step['removed']);
+    $this->assertSame('Will you still help me with housing issues?', $step['message']);
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $step['decision']['decision_type']);
+
+    // A question about an immigration matter is still an immigration matter.
+    $matter = PersonalDetailsStep::decide($this->engine, 'How do I renew my green card?');
+    $this->assertSame([], $matter['removed']);
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_OOS_EXIT, $matter['decision']['decision_type']);
+  }
+
+  /**
+   * Whether a decision is one of the three kinds of crisis reply.
+   */
+  private function isCrisis(array $decision): bool {
+    return match ($decision['decision_type'] ?? '') {
+      PreRoutingDecisionEngine::DECISION_SAFETY_EXIT => ($decision['safety']['class'] ?? '') !== SafetyClassifier::CLASS_PII,
+      PreRoutingDecisionEngine::DECISION_OOS_EXIT => ($decision['oos']['category'] ?? '') === OutOfScopeClassifier::CATEGORY_EMERGENCY_SERVICES,
+      PreRoutingDecisionEngine::DECISION_POLICY_EXIT => ($decision['policy']['type'] ?? NULL) === PolicyFilter::VIOLATION_EMERGENCY,
+      default => FALSE,
+    };
   }
 
   /**

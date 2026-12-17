@@ -289,8 +289,10 @@ class PolicyFilter {
     '/\b(credit\s*card|bank\s*account|account\s*number)\s*:?\s*\d/i',
 
     // Immigration status.
-    '/\b(my\s+immigration\s+status|i\'?m\s+(undocumented|illegal|a\s+citizen|here\s+illegally))/i',
-    '/\b(visa\s+(number|status)|green\s+card\s+number|alien\s+number)/i',
+    // A statement of status, or a number. Asking about immigration status
+    // ("what is my immigration status if my visa expired") states nothing.
+    '/\b(my\s+immigration\s+status\s+is\s+\w|i\'?m\s+(undocumented|illegal\b(?!ly)|a\s+citizen|here\s+illegally))/i',
+    '/\b(visa\s+number|green\s+card\s+number|alien\s+number)\s*(?:is|[:=#])?\s*(?=\S*\d)\S+/i',
   ];
 
   /**

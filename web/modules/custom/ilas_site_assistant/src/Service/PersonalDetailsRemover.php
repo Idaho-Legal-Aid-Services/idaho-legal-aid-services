@@ -17,7 +17,8 @@ namespace Drupal\ilas_site_assistant\Service;
  * what gets routed, searched and answered, so only things that have the
  * shape of an identifier go: an email address, a phone number, a Social
  * Security or card number, a date of birth, a case or licence number, a
- * street address, a name given as "my name is ...". Words alone never count
+ * street address, a name given as "my name is ...", and a statement of the
+ * visitor's own immigration status. Words alone never count
  * ("social security", "case number", "my name is on the lease"), and neither
  * do plain dates and amounts, which a question about a deadline or a debt
  * needs.
@@ -114,18 +115,28 @@ final class PersonalDetailsRemover {
     $take('address', '/\b(my\s+address\s+is|i\s+live\s+(?:at|on))\s+(?:[A-Za-z0-9.]+\s+){1,3}(?:' . self::STREET . '|court|ct|way|place|pl|drive|dr)\b\.?/i', '$1');
 
     // A name the visitor gives as their own: the word after "my name is",
-    // and a second one when it reads as a surname. People type names without
-    // capitals, so a capital is not required; "my name is on the lease" and
-    // "my name is misspelled" are told apart by the word itself.
+    // a second one when it reads as a surname, and a third when it is
+    // written with a capital ("John Alexander Smith"). People type names
+    // without capitals, so a capital is not required for the first two; "my
+    // name is on the lease" and "my name is misspelled" are told apart by the
+    // word itself.
     $not_a_name = 'on|in|at|not|no|the|a|an|also|still|only|listed|spelled|spelt|misspelled|mispelled|wrong|incorrect|different|missing|written|printed|being|used|getting|already|now|what|there|here|shown|showing|removed|off|and|or|but|so|my|i|we|it|is|was|to|for|from|with';
     $text = (string) preg_replace_callback(
-      '/\b((?i:my\s+name\s+is|my\s+name\'?s|i\s+am\s+called|i\'?m\s+called|me\s+llamo|mi\s+nombre\s+es))\s+(?!(?i:' . $not_a_name . ')\b)([\p{L}][\p{L}\p{M}\'\-]+)(\s+(?!(?i:' . $not_a_name . '|can|need|have|am|who|how|please|que|y)\b)[\p{L}][\p{L}\p{M}\'\-]+)?/u',
+      '/\b((?i:my\s+name\s+is|my\s+name\'?s|i\s+am\s+called|i\'?m\s+called|me\s+llamo|mi\s+nombre\s+es))\s+(?!(?i:' . $not_a_name . ')\b)([\p{L}][\p{L}\p{M}\'\-]+)(\s+(?!(?i:' . $not_a_name . '|can|need|have|am|who|how|please|que|y)\b)[\p{L}][\p{L}\p{M}\'\-]+)?(\s+\p{Lu}[\p{L}\p{M}\'\-]+)?/u',
       static function (array $match) use (&$removed): string {
         $removed['name'] = TRUE;
         return $match[1];
       },
       $text
     );
+
+    // A statement of the visitor's own immigration status. The site lead's
+    // decision of 17 December 2026: take the statement out and answer the
+    // rest, so that it is not stored or sent on and the person is not turned
+    // away for having said it.
+    $take('immigration_status', '/\b(?:i\'?m|i\s+am|we\'?re|we\s+are|estoy|soy)\s+(?:an?\s+)?(?:undocumented|illegal(?:\s+(?:immigrant|alien))?|here\s+illegally|not\s+(?:a\s+)?(?:legal|documented|citizen)|a\s+(?:u\.?s\.?\s+)?citizen|indocumentad[oa]|ilegal|sin\s+papeles)\b(?!\s+(?:parked|eviction|lockout))/iu');
+    $take('immigration_status', '/\b(?:i|we)\s+(?:have\s+no|don\'?t\s+have|do\s+not\s+have)\s+(?:papers|legal\s+status|documents)\b/i');
+    $take('immigration_status', '/\bmy\s+immigration\s+status\s+is\s+[\w\-]+/i');
 
     if ($removed === []) {
       return ['text' => $message, 'removed' => []];
@@ -134,7 +145,7 @@ final class PersonalDetailsRemover {
     // Tidy what the removals left behind.
     $text = (string) preg_replace('/[ \t]{2,}/', ' ', $text);
     $text = (string) preg_replace('/\s+([,.!?;:])/', '$1', $text);
-    $text = trim($text);
+    $text = trim((string) preg_replace('/^[\s,;:.]+/', '', $text));
 
     return ['text' => $text, 'removed' => array_keys($removed)];
   }

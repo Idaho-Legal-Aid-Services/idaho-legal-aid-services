@@ -70,6 +70,20 @@ final class PersonalDetailsRemoverTest extends TestCase {
       ],
       ['my case number is CV01-24-12345, when is my hearing', ['case_number'], 'my case number is, when is my hearing'],
       ['my card number is 4111 1111 1111 1111 and someone used it', ['card'], 'my card number is and someone used it'],
+      // A statement of immigration status (site lead, 17 December 2026).
+      [
+        "I'm undocumented. Will you still help me with housing issues?",
+        ['immigration_status'],
+        'Will you still help me with housing issues?',
+      ],
+      ['im illegal can you help me', ['immigration_status'], 'can you help me'],
+      ['soy indocumentado y mi patron no me paga', ['immigration_status'], 'y mi patron no me paga'],
+      // A name in three parts.
+      [
+        'my name is John Alexander Smith and I need help with a will',
+        ['name'],
+        'my name is and I need help with a will',
+      ],
       // Names and streets typed the way people type in a chat.
       ['my name is john smith and i need help with eviction', ['name'], 'my name is and i need help with eviction'],
       ['me llamo Maria y necesito ayuda', ['name'], 'me llamo y necesito ayuda'],
@@ -116,6 +130,11 @@ final class PersonalDetailsRemoverTest extends TestCase {
       'I lost my social security card, how do I replace it?',
       'The court sent a notice with the wrong case number, who do I call?',
       'What is the phone number for the Idaho Legal Aid emergency judge hotline?',
+      // "Illegal" about a thing done, and a question about status that
+      // states none.
+      'is it illegal for my landlord to raise the rent',
+      'I am illegally parked and got towed',
+      'what is my immigration status if my visa expired',
       'my name is not on the deed, can I be evicted',
       'my address is wrong on the notice',
       // Numbers that a question needs: dates, deadlines, amounts, ages.
