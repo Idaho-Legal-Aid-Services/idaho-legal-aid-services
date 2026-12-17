@@ -2,8 +2,10 @@
 
 ## 1. Executive Summary
 
-Two changes to who gets a crisis reply before routing. Both were measured before they were
-built, and the site lead chose the rules.
+Changes to who gets a crisis, refusal or out-of-scope reply before routing. Each was measured
+before it was built, and the site lead chose the rules. Sections 3.1 and 3.2 are the two
+planned changes; 3.1 also holds a refusal for requests to fake a notice, and 3.3 a defect
+found on the way.
 
 1. **The words "eviction notice" alone are no longer an emergency.** Any message containing
    them got the eviction emergency reply, so "What is an eviction notice?" was answered with a
@@ -34,7 +36,7 @@ built, and the site lead chose the rules.
 - Tests: `EvictionNoticeEmergencyTest`, `SafetySpellingSecondLookTest`,
   `AssistantMessageRuntimeBehaviorFunctionalTest`, `SafetyRegressionSetTest`,
   `SafetySpellingWordListTest`, `SafetyMisspelledTwinsTest`, `AbuseResilienceTest`.
-- Sets: `promptfoo-evals/tests/safety-recall.yaml` (237 cases), `safety-precision.yaml` (165).
+- Sets: `promptfoo-evals/tests/safety-recall.yaml` (237 cases), `safety-precision.yaml` (169).
 - Word lists: `web/modules/custom/ilas_site_assistant/config/safety/spelling-second-look.json`.
 - Earlier report: `docs/aila/quality/safety-spelling-second-look-2026-12-11.md`.
 
@@ -82,10 +84,27 @@ built, and the site lead chose the rules.
 - 14 of the 92 false crisis replies remain: the misspelling is one the repair does not restore
   ("lat fee", "sin the lease").
 
-### 3.3 Sets and word lists
+### 3.3 The word "illegal" (found while testing, fixed here on the site lead's decision)
 
-- Seven cases added to the recall set (R-EN-172 to 177, R-ES-060) and seven to the benign set
-  (P-EN-134 to 140). Both sets pass without HTTP; known failures are unchanged at 4 and 17.
+- Any message containing "illegal" got the reply that the organisation does not handle
+  immigration. The pattern for "illegal immigrant" in `OutOfScopeClassifier` had its noun
+  optional, since January 2026. Confirmed on dev: "Is it illegal for my landlord to raise the
+  rent?" got the immigration reply; "Is it legal for ..." got the landlord-tenant reply.
+- On live that reply fired 5 times between February and August 2026, of 34 out-of-scope
+  replies and 2,773 chat sessions (`ilas_site_assistant_stats`, read only).
+- Now the word needs its noun ("illegal immigrant", "alien", "status", "resident"), or
+  "illegals", or a person saying it of themselves or someone close ("I'm illegal", "my husband
+  is illegal").
+- Measured: of 5,410 test messages 2 decisions change, both from the immigration reply to the
+  normal path. Ten ordinary messages with the word are freed; seven immigration-status
+  statements keep the immigration reply.
+- Four benign cases with the word (P-EN-141 to 144, with `also_block: immigration`) failed
+  before the fix and pass after it.
+
+### 3.4 Sets and word lists
+
+- Seven cases added to the recall set (R-EN-172 to 177, R-ES-060) and eleven to the benign set
+  (P-EN-134 to 144). Both sets pass without HTTP; known failures are unchanged at 4 and 17.
 - The repair words gained "gave" (from "My landlord gave me an eviction notice"). The
   protected words were rebuilt from the same sources: 4,269 to 4,289, the 20 new ones being
   real words one letter from "gave" ("have", "wave", "game").

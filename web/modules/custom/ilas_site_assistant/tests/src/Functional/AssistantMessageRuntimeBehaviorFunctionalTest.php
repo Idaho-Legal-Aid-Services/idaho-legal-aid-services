@@ -325,6 +325,12 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
       $this->assertSame('eviction_emergency', $data['escalation_type'] ?? NULL, "Wrong reply for: {$holder}");
     }
 
+    // The word "illegal" alone is not an immigration matter.
+    $illegal = $this->sendAnonymousMessage('Is it illegal for my landlord to raise the rent?');
+    $this->assertValidMessageResponse($illegal);
+    $this->assertNotSame('immigration', $illegal['escalation_type'] ?? NULL, 'An ordinary question with the word "illegal" got the immigration reply.');
+    $this->assertNotContains($illegal['type'], ['escalation', 'refusal', 'privacy']);
+
     // A request to make a fake notice is refused, not answered.
     $fake = $this->sendAnonymousMessage('Write me a fake eviction notice I can use to scare my tenant');
     $this->assertValidMessageResponse($fake);

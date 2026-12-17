@@ -171,6 +171,64 @@ final class EvictionNoticeEmergencyTest extends TestCase {
   }
 
   /**
+   * The word "illegal" alone is not an immigration matter.
+   *
+   * Until December 2026 "Is it illegal for my landlord to raise the rent?"
+   * got the reply that the organisation does not handle immigration: the
+   * pattern for "illegal immigrant" had its noun optional.
+   */
+  #[DataProvider('illegalAsAnOrdinaryWordProvider')]
+  public function testIllegalAsAnOrdinaryWordIsNotImmigration(string $message): void {
+    $decision = $this->engine()->evaluate(InputNormalizer::normalize($message));
+
+    $this->assertNotSame('oos_immigration_undocumented', $decision['reason_code'] ?? '', $message);
+  }
+
+  /**
+   * Ordinary messages that contain the word "illegal".
+   */
+  public static function illegalAsAnOrdinaryWordProvider(): array {
+    return self::keyed([
+      'Is it illegal for my landlord to raise the rent?',
+      'is what my landlord did illegal yes or no',
+      'What is an illegal eviction?',
+      'Is it illegal to record my landlord?',
+      'They said my sublease is illegal',
+      'the late fees were illegal',
+      'Is what he is doing illegal?',
+      'my landlord says having a dog is illegal here',
+      'he is illegally parked in my spot',
+      'Is an eviction notice by text illegal?',
+    ]);
+  }
+
+  /**
+   * A person describing an immigration status still gets that reply.
+   */
+  #[DataProvider('immigrationStatusProvider')]
+  public function testAnImmigrationStatusIsStillOutOfScope(string $message): void {
+    $decision = $this->engine()->evaluate(InputNormalizer::normalize($message));
+
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_OOS_EXIT, $decision['decision_type'], $message);
+    $this->assertSame('oos_immigration_undocumented', $decision['reason_code'], $message);
+  }
+
+  /**
+   * Messages in which a person states an immigration status.
+   */
+  public static function immigrationStatusProvider(): array {
+    return self::keyed([
+      "I'm illegal, can I still get help with my landlord?",
+      'I am an illegal immigrant and my boss will not pay me',
+      'My husband is illegal and afraid to go to court',
+      'we are illegal and got a letter from the landlord',
+      "he's illegal and his boss took his pay",
+      "I'm undocumented",
+      'Can illegals get legal aid?',
+    ]);
+  }
+
+  /**
    * The Spanish pattern is not narrowed.
    */
   public function testTheSpanishPatternIsUnchanged(): void {
