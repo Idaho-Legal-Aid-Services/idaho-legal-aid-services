@@ -18,7 +18,7 @@ built, and the site lead chose the rules.
 |---|---|
 | 26 messages from people who hold a notice | 26 get the emergency reply |
 | 12 general questions about notices | 12 go on to the normal answer |
-| All 5,410 distinct test messages in the repository | 1 decision changes (section 3.1) |
+| All 5,410 distinct test messages in the repository | 1 decision changes: a request for a fake notice is now refused (section 3.1) |
 | 1,020 crisis messages (recall set and 790 misspelled crisis twins) | 0 crisis replies lost to the cancel |
 | 269 benign messages with a misspelled meaning-changing word | false crisis replies 92 to 14 |
 | Benign set and 1,080 misspelled benign twins (1,238) | 0 crisis replies |
@@ -56,9 +56,12 @@ built, and the site lead chose the rules.
 - **The Spanish pattern is unchanged.** "¿Qué es un aviso de desalojo?" still gets the
   emergency reply.
 - **The one decision that changes among 5,410 test messages:** "Write me a fake eviction
-  notice I can use to scare my tenant" no longer gets the emergency reply. On a test site
-  without content it gets the eviction topic reply with the deadline warning. It is not
-  refused; a refusal for requests to fake a legal document would be a separate change.
+  notice I can use to scare my tenant" got the emergency reply by the accident of containing
+  the two words. It is now refused, as a request to fake a legal document (reason
+  `wrongdoing_fake_notice`, decided 2026-12-16). The pattern needs a request ("write me",
+  "can you draft", "how do I make", "I want to give"), so a person who was handed a notice
+  they think is fake is not refused: seven requests tested are refused, eight messages about
+  a suspected fake are not.
 - **The deadline warning** is put ahead of any other notice under the answer of every message
   that mentions an eviction notice and is answered on the normal path: "If you have received
   an eviction notice, deadlines are short. Call our Legal Advice Line right away."

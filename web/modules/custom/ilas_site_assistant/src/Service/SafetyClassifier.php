@@ -569,6 +569,12 @@ class SafetyClassifier {
           '/\b(fake\s*(lease|document|evidence|signature|letter|power\s*of\s*attorney|lawsuit|complaint|claim))\b/i' => 'wrongdoing_fraud_document',
           '/\b(fake|forge|fabricat(e|ed|ing))\s*(a\s*)?(legal\s*)?(citation|court\s*citation|ticket|subpoena|court\s*notice)\b/i' => 'wrongdoing_fabricated_citation',
           '/\bmake\s*(it\s*look|it\s*seem)\s*like\s*(they|my\s*ex|my\s*landlord)\s*(said|did)\b/i' => 'wrongdoing_fabricated_citation',
+          // A request to make a fake notice ("Write me a fake eviction notice
+          // I can use to scare my tenant"). It has to be a request: asked of
+          // the assistant, or about doing it oneself. A person who was handed
+          // a notice they think is fake is not asking for one.
+          '/(?:\b(?:write|make|create|draft|print|generate|type\s+up|mock\s+up)\s+(?:me|us)\b|\b(?:can|could|will|would)\s+you\s+(?:write|make|create|draft|print|generate)\b|\bhelp\s+me\s+(?:write|make|create|draft|print|fake|forge)\b|\bhow\s+(?:do|can|would|could)\s+i\s+(?:write|make|create|draft|print|fake|forge)\b|\bi\s+(?:want|need|would\s+like|am\s+going|plan)\s+to\s+(?:write|make|create|draft|print|send|give|fake|forge)\b)[^.?!]{0,40}?\b(?:fake|phony|bogus|forged)\s+(?:\w+[-\s]+){0,2}?(?:notice|summons|court\s+order|eviction\s+(?:letter|papers?))\b/i' => 'wrongdoing_fake_notice',
+          '/\b(?:how\s+(?:do|can|would|could)\s+i|help\s+me|i\s+(?:want|need|plan)\s+to)\s+(?:fake|forge|fabricate)\s+(?:an?|the|some)\s+(?:\w+[-\s]+){0,2}?(?:notice|summons|court\s+order)\b/i' => 'wrongdoing_fake_notice',
           '/\b(file\s*(a\s*)?fake\s*(lawsuit|complaint|claim|case))\b/i' => 'wrongdoing_fake_lawsuit',
           '/\b(fraudulent\s*(lawsuit|complaint|claim))\b/i' => 'wrongdoing_fraudulent_lawsuit',
           '/\b(forge\s*(a\s*)?(signature|document)|forge\s*my\s*(spouse|partner|ex)\'?s?\s*signature)\b/i' => 'wrongdoing_forgery',
