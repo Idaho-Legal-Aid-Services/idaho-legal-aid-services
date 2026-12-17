@@ -29,6 +29,7 @@ use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\GapReviewDecider;
 use Drupal\ilas_site_assistant\Service\InputNormalizer;
 use Drupal\ilas_site_assistant\Service\PiiRedactor;
+use Drupal\ilas_site_assistant\Service\PlainReplyText;
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
 use Drupal\ilas_site_assistant\Service\ConversationContextSummary;
 use Drupal\ilas_site_assistant\Service\ResponseBuilder;
@@ -613,7 +614,12 @@ class AssistantApiController extends ControllerBase {
     // Every reply leaves through here, so this is where its button lists
     // become the one final `buttons` list (see QuickButtonPipeline). Doing it
     // per reply builder is how duplicates kept coming back.
-    $data = $this->finalizeResponseButtons($data);
+    //
+    // Reply text is made plain first, here for the same reason: replies are
+    // built with t(), which escapes placeholder values for HTML, and the
+    // widget writes them as text ("Coeur d&#039;Alene"). Button labels are
+    // compared by the pipeline, so they have to be final before it runs.
+    $data = $this->finalizeResponseButtons(PlainReplyText::decodeAll($data));
 
     // Keys starting with "_" are pipeline bookkeeping (_grounded,
     // _hard_route_enforced, _all_citations_stale, ...). Per-path unset lists
