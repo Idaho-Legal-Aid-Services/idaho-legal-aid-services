@@ -403,6 +403,10 @@ jobs:
       - name: Set up DDEV
         uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
         with:
+          # The DDEV release the checks passed with on 2026-12-16. Without a
+          # version the action installs whatever is newest on the day of the
+          # run. Raise it by hand; see docs/codex_audits/ci_registry_reliability_audit.md.
+          version: '1.25.6'
           autostart: 'false'
 
       - name: Build Drupal site from this commit
@@ -461,6 +465,11 @@ jobs:
 
       - name: Set up DDEV
         uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
+        with:
+          # The DDEV release the checks passed with on 2026-12-16. Without a
+          # version the action installs whatever is newest on the day of the
+          # run. Raise it by hand; see docs/codex_audits/ci_registry_reliability_audit.md.
+          version: '1.25.6'
 
       - name: Ensure DDEV Composer dependencies
         run: ddev composer install --no-interaction --no-progress --prefer-dist
@@ -495,6 +504,11 @@ jobs:
 
       - name: Set up DDEV
         uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
+        with:
+          # The DDEV release the checks passed with on 2026-12-16. Without a
+          # version the action installs whatever is newest on the day of the
+          # run. Raise it by hand; see docs/codex_audits/ci_registry_reliability_audit.md.
+          version: '1.25.6'
 
       - name: Ensure DDEV Composer dependencies
         run: ddev composer install --no-interaction --no-progress --prefer-dist
@@ -557,6 +571,11 @@ jobs:
 
       - name: Set up DDEV for functional API behavior tests
         uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
+        with:
+          # The DDEV release the checks passed with on 2026-12-16. Without a
+          # version the action installs whatever is newest on the day of the
+          # run. Raise it by hand; see docs/codex_audits/ci_registry_reliability_audit.md.
+          version: '1.25.6'
 
       - name: Ensure DDEV Composer dependencies
         run: ddev composer install --no-interaction --no-progress --prefer-dist
