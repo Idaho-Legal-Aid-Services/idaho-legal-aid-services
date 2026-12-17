@@ -1,0 +1,95 @@
+{
+  "statusCheckRollup": [
+    {
+      "__typename": "CheckRun",
+      "name": "Accessibility Gate (local DDEV)",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804539914"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "PHP Static Analysis",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804540477"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Accessibility Gate (axe-core)",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804540719"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Gate Manifest Parity Check (PIPE-05)",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804540767"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Basic Quality Gate",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804540785"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "SEO Functional Tests (DDEV)",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804540830"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Detect Assistant Path Changes",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804541004"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Kernel Tests (DDEV)",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804541122"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Assistant Mocked Playwright Smoke",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153804787826"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Assistant PR Quality Gate",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153805959722"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Hosted Manual Assistant Gate",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635693/job/153805964566"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "GitGuardian CI Scan",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/actions/runs/49905635687/job/153804537670"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "CodeQL",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/site/runs/153804848455"
+    }
+  ]
+}

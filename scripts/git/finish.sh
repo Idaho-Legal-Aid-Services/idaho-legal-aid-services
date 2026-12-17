@@ -553,6 +553,7 @@ main() {
     info "Waiting for GitHub checks to finish on PR #$pr_number..."
     if ! gh pr checks "$pr_number" --watch; then
       err "GitHub checks failed on PR #$pr_number."
+      describe_failed_checks "$(gh pr view "$pr_number" --json statusCheckRollup 2>/dev/null || true)" >&2 || true
       err "Inspect with: gh pr checks $pr_number"
       exit 1
     fi
@@ -562,8 +563,16 @@ main() {
     not_passed="$(gh pr view "$pr_number" --json statusCheckRollup | checks_not_passed)"
     if [[ -n "$not_passed" ]]; then
       err "Not every check passed on PR #$pr_number; it will not be merged:"
-      printf '%s\n' "$not_passed" | sed 's/^/  /' >&2
-      err "Re-run a cancelled or flaky job with: gh run rerun <run-id> --failed"
+      # Name the step each one stopped at and the command that runs it again.
+      # If that cannot be read, fall back to the plain list.
+      local failed_detail=""
+      failed_detail="$(describe_failed_checks "$(gh pr view "$pr_number" --json statusCheckRollup 2>/dev/null || true)" 2>/dev/null || true)"
+      if [[ -n "$failed_detail" ]]; then
+        printf '%s\n' "$failed_detail" >&2
+      else
+        printf '%s\n' "$not_passed" | sed 's/^/  /' >&2
+        err "Run a cancelled or failed job again with: gh run rerun <run-id> --failed"
+      fi
       exit 1
     fi
 
