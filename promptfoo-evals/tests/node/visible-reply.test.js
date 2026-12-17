@@ -80,7 +80,12 @@ test('link buttons are the actions, in the order drawn', () => {
     meta.secondary_actions.map((action) => action.label),
     ['Apply for Help', 'Call 911 (if in danger)', 'Housing Resources'],
   );
-  assert.ok(meta.link_urls.includes('tel:911'));
+  assert.deepEqual(meta.link_urls, [
+    `${SITE}/Legal-Advice-Line`,
+    `${SITE}/apply-for-help`,
+    'tel:911',
+    `${SITE}/what-we-do/resources`,
+  ]);
 
   const text = humanText(renderAssistantOutput(finalized, SITE));
   assert.equal(text.match(/Apply for Help/g).length, 1, 'Apply for Help is listed once, as it is drawn once');
@@ -114,9 +119,16 @@ test('chips are listed as options, a menu and a follow-up alike', () => {
 test('links the widget draws from other fields are actions too', () => {
   const apply = buildIlasProviderMeta(reply('finalized_replies.json', 'apply'), SITE);
   assert.equal(apply.primary_action.label, 'Start online application');
-  assert.ok(apply.action_urls.includes('https://idaholegalaid.org/apply-for-help'));
-  assert.ok(apply.action_urls.includes('tel:208-746-7541'));
-  assert.ok(apply.action_urls.includes('https://idaholegalaid.org/contact/offices'));
+  // The whole list, in the order the cards are drawn: the online
+  // application, the apply page, the phone number, the advice-line page,
+  // the offices page.
+  assert.deepEqual(apply.action_urls, [
+    'https://example.com/intake',
+    `${SITE}/apply-for-help`,
+    'tel:208-746-7541',
+    `${SITE}/Legal-Advice-Line`,
+    `${SITE}/contact/offices`,
+  ]);
 
   const navigation = buildIlasProviderMeta({
     type: 'navigation',
