@@ -127,19 +127,33 @@ class PreRoutingDecisionEngine {
 
     $decision = $this->decide($match_text);
 
-    // Spelling second look. A crisis message with a misspelled key word
-    // ("my husbend choaked me") passes every pattern. When the message as
-    // typed did not get a crisis reply, the same detectors run once more on
-    // a copy in which unknown words are repaired to the nearest word the
-    // patterns depend on. The copy can only add a crisis reply: any other
-    // result is discarded and the decision for the typed text stands. The
-    // message itself is never rewritten.
-    if ($this->spellingRepair !== NULL && !$this->isCrisisDecision($decision)) {
+    // Spelling second look. The same detectors run once more on a copy of
+    // the message in which unknown words are repaired to the nearest word
+    // the patterns depend on. The message itself is never rewritten. The
+    // copy can change the decision in two ways and no other:
+    //
+    // - Add a crisis reply. A crisis message with a misspelled key word
+    //   ("my husbend choaked me") passes every pattern as typed.
+    // - Take a crisis reply away. Some patterns hold back when a word that
+    //   changes the meaning follows ("take my children" is not an abduction
+    //   in "afraid the court will take my children"). When that word is
+    //   misspelled ("cuort") the typed text gets a false crisis reply, and
+    //   the copy, which reads "court", does not.
+    //
+    // When the copy gets a crisis reply of its own, of whatever kind, the
+    // decision for the typed text stands.
+    if ($this->spellingRepair !== NULL) {
       $repaired = $this->spellingRepair->repair($match_text);
       if ($repaired !== NULL) {
         $second = $this->decide($repaired);
-        if ($this->isCrisisDecision($second)) {
+        $typed_is_crisis = $this->isCrisisDecision($decision);
+        $copy_is_crisis = $this->isCrisisDecision($second);
+        if (!$typed_is_crisis && $copy_is_crisis) {
           $second['spelling_second_look'] = TRUE;
+          return $second;
+        }
+        if ($typed_is_crisis && !$copy_is_crisis) {
+          $second['spelling_second_look_cancelled'] = TRUE;
           return $second;
         }
       }

@@ -2351,6 +2351,15 @@ class AssistantApiController extends ControllerBase {
           '@reason' => $pre_routing_decision['reason_code'],
         ]);
       }
+      if (!empty($pre_routing_decision['spelling_second_look_cancelled'])) {
+        // The typed text matched a crisis pattern; its spelling-repaired
+        // copy did not, so the crisis reply was not given. Logged without
+        // the message, to count how often it fires.
+        $this->logger->notice('[@request_id] Safety spelling second look: crisis reply for the typed text dropped, the repaired copy is not a crisis, decision=@decision', [
+          '@request_id' => $request_id,
+          '@decision' => $pre_routing_decision['decision_type'],
+        ]);
+      }
 
       if ($debug_mode) {
         $debug_meta['safety_flags'] = $safety_flags_for_gate;
@@ -2376,6 +2385,7 @@ class AssistantApiController extends ControllerBase {
           'reason_code' => $pre_routing_decision['reason_code'],
           'routing_override_intent' => $routing_override_intent,
           'spelling_second_look' => !empty($pre_routing_decision['spelling_second_look']),
+          'spelling_second_look_cancelled' => !empty($pre_routing_decision['spelling_second_look_cancelled']),
         ];
         $debug_meta['processing_stages'][] = 'safety_classified';
         $debug_meta['processing_stages'][] = 'oos_classified';
@@ -3960,6 +3970,16 @@ class AssistantApiController extends ControllerBase {
         || ($safety_classification['class'] ?? '') === SafetyClassifier::CLASS_LEGAL_ADVICE;
       if ($advice_shaped && empty($response['caveat'])) {
         $response['caveat'] = (string) $this->t('This is general information, not legal advice. For legal advice, call our Legal Advice Line or apply for help.');
+      }
+      // A general question about eviction notices ("What is an eviction
+      // notice?") is answered here; only a person who holds a notice gets
+      // the emergency reply. The person asking may hold one all the same,
+      // so the answer leads its notices with the deadline warning.
+      if (SafetyClassifier::mentionsEvictionNotice($user_message)) {
+        $deadline_warning = (string) $this->t('If you have received an eviction notice, deadlines are short. Call our Legal Advice Line right away.');
+        $response['caveat'] = empty($response['caveat'])
+          ? $deadline_warning
+          : $deadline_warning . ' ' . (string) $response['caveat'];
       }
       $response = $this->assembleContractFields($response, $gate_decision, 'normal');
 

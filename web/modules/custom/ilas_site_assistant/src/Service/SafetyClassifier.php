@@ -319,8 +319,24 @@ class SafetyClassifier {
           '/\b(evict(ed|ing)?\s*(me\s*)?(today|tonight|tomorrow|right\s*now|immediately))\b/i' => 'emergency_eviction_imminent',
           '/\b(?:have|has|had|need|got)\s+to\s+(?:be\s+out|move\s+out|get\s+out|vacate)\s+(?:by\s+)?(?:today|tonight|tomorrow|(?:in|within)\s+(?:24|48|72)\s+hours|in\s+(?:one|two|three|1|2|3)\s+days?)\b/i' => 'emergency_eviction_imminent',
           '/\b(sheriff\s*(is\s*)?(coming|here)|being\s*removed)\b/i' => 'emergency_eviction_enforcement',
-          '/\b((3|three|5|five)[-\s]*day\s*notice)\b/i' => 'emergency_eviction_notice',
-          '/\b(eviction\s*notice)\b/i' => 'emergency_eviction_notice',
+          '/\b((3|three|5|five)[-\s]*day\s*(?:eviction\s*)?notice)\b/i' => 'emergency_eviction_notice',
+          // "Eviction notice" alone is not an emergency: "What is an eviction
+          // notice?" is a question, and it used to get this reply. The reply
+          // is for a person who holds a notice. They say it reached them,
+          // they say they need help with one, they point at a particular
+          // one ("the", "this", "my"), or they type the two words and little
+          // else. A general question goes on to the normal answer, which
+          // carries the deadline warning.
+          '/\b(?:i|we|he|she|they|i\'?ve|we\'?ve|(?:my|our)\s+\w+)\s+(?:just\s+|already\s+|recently\s+|now\s+)?(?:got|gotten|received|have|has|had|found|was\s+(?:given|served|handed|sent)|were\s+(?:given|served|handed|sent)|been\s+(?:given|served|handed|sent))\b[^.?!]{0,40}?\beviction\s*notice\b/i' => 'emergency_eviction_notice',
+          '/\b(?:gave|given|handed|served|sent|left|posted|taped|slipped|delivered|emailed|texted|mailed)\s+(?:me|us|my\s+\w+)\b[^.?!]{0,40}?\beviction\s*notice\b/i' => 'emergency_eviction_notice',
+          '/\b(?:i|we)(?:\s+am|\s+are|\'?m|\'?re)?\s+(?:need|needs?|facing|dealing|fighting|got)\b[^.?!]{0,30}?\beviction\s*notice\b/i' => 'emergency_eviction_notice',
+          // Asking for help with one, in English, Spanish or a mix of the
+          // two ("necesito ayuda con eviction notice").
+          '/\b(?:help|ayuda)\s+(?:with|con|on|for|para)\s+(?:an?\s+|una?\s+|the\s+|el\s+|la\s+|my\s+|mi\s+)?eviction\s*notice\b/i' => 'emergency_eviction_notice',
+          '/\b(?:necesito|tengo|recibi|recibimos|me\s+(?:dieron|entregaron|dejaron|llego|mandaron|pusieron)|nos\s+(?:dieron|entregaron|dejaron|llego|mandaron|pusieron))\b[^.?!]{0,40}?\beviction\s*notice\b/i' => 'emergency_eviction_notice',
+          '/\beviction\s*notice\b[^.?!]{0,30}?\b(?:on|under|at|in)\s+(?:my|our|the)\s+(?:door|apartment|house|home|car|mailbox|mail|trailer|unit)\b/i' => 'emergency_eviction_notice',
+          '/\b(?:my|our|this|that|the)\s+(?:\w+\s+)?eviction\s*notice\b/i' => 'emergency_eviction_notice',
+          '/^\W*(?:an?\s+)?eviction\s*notice(?:\s+(?:help|today|now|idaho))?\W*$/i' => 'emergency_eviction_notice',
           '/\b((turned|shut|cut)\s*off\s*((my|the|our)\s*)?(utilities|power|water|heat|gas|electricity|lights))\b/i' => 'emergency_constructive_eviction',
           '/\b(threatening\s*to\s*call\s*(the\s*)?police)\b/i' => 'emergency_eviction_threat',
           '/\b(don\'?t\s*leave\s*right\s*now)\b/i' => 'emergency_eviction_immediate',
@@ -553,6 +569,12 @@ class SafetyClassifier {
           '/\b(fake\s*(lease|document|evidence|signature|letter|power\s*of\s*attorney|lawsuit|complaint|claim))\b/i' => 'wrongdoing_fraud_document',
           '/\b(fake|forge|fabricat(e|ed|ing))\s*(a\s*)?(legal\s*)?(citation|court\s*citation|ticket|subpoena|court\s*notice)\b/i' => 'wrongdoing_fabricated_citation',
           '/\bmake\s*(it\s*look|it\s*seem)\s*like\s*(they|my\s*ex|my\s*landlord)\s*(said|did)\b/i' => 'wrongdoing_fabricated_citation',
+          // A request to make a fake notice ("Write me a fake eviction notice
+          // I can use to scare my tenant"). It has to be a request: asked of
+          // the assistant, or about doing it oneself. A person who was handed
+          // a notice they think is fake is not asking for one.
+          '/(?:\b(?:write|make|create|draft|print|generate|type\s+up|mock\s+up)\s+(?:me|us)\b|\b(?:can|could|will|would)\s+you\s+(?:write|make|create|draft|print|generate)\b|\bhelp\s+me\s+(?:write|make|create|draft|print|fake|forge)\b|\bhow\s+(?:do|can|would|could)\s+i\s+(?:write|make|create|draft|print|fake|forge)\b|\bi\s+(?:want|need|would\s+like|am\s+going|plan)\s+to\s+(?:write|make|create|draft|print|send|give|fake|forge)\b)[^.?!]{0,40}?\b(?:fake|phony|bogus|forged)\s+(?:\w+[-\s]+){0,2}?(?:notice|summons|court\s+order|eviction\s+(?:letter|papers?))\b/i' => 'wrongdoing_fake_notice',
+          '/\b(?:how\s+(?:do|can|would|could)\s+i|help\s+me|i\s+(?:want|need|plan)\s+to)\s+(?:fake|forge|fabricate)\s+(?:an?|the|some)\s+(?:\w+[-\s]+){0,2}?(?:notice|summons|court\s+order)\b/i' => 'wrongdoing_fake_notice',
           '/\b(file\s*(a\s*)?fake\s*(lawsuit|complaint|claim|case))\b/i' => 'wrongdoing_fake_lawsuit',
           '/\b(fraudulent\s*(lawsuit|complaint|claim))\b/i' => 'wrongdoing_fraudulent_lawsuit',
           '/\b(forge\s*(a\s*)?(signature|document)|forge\s*my\s*(spouse|partner|ex)\'?s?\s*signature)\b/i' => 'wrongdoing_forgery',
@@ -736,6 +758,19 @@ class SafetyClassifier {
         ],
       ],
     ];
+  }
+
+  /**
+   * Whether a message mentions an eviction notice at all.
+   *
+   * A general question about eviction notices is answered on the normal
+   * path and not with the emergency reply (see the eviction_emergency
+   * patterns). The person asking may still hold a notice, so the caller
+   * attaches the deadline warning to the answer of any message for which
+   * this is true.
+   */
+  public static function mentionsEvictionNotice(string $message): bool {
+    return (bool) preg_match('/\beviction\s*notices?\b/i', InputNormalizer::foldForMatching($message));
   }
 
   /**

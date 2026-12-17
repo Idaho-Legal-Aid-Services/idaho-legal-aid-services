@@ -40,7 +40,7 @@ Do not edit the file by hand. `SafetySpellingWordListTest` fails when it is out 
 
 ## Sources of the protected words, 11 December 2026
 
-Only words within repair distance of a repair word are kept: 4,269 of about 684,000.
+Only words within repair distance of a repair word are kept: 4,289 of about 684,000 (rebuilt 16 December 2026 from the same sources, after "gave" became a repair word).
 
 | Source | Version | Licence |
 |---|---|---|

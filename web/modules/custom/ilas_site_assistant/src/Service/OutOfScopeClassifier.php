@@ -168,7 +168,13 @@ class OutOfScopeClassifier {
           '/\b(i-589|asylum\s*(application|interview|hearing))\b/i' => 'oos_immigration_asylum_process',
           '/\b(withholding\s*of\s*removal|convention\s*against\s*torture)\b/i' => 'oos_immigration_protection',
           // Status issues.
-          '/\b(undocumented|illegal\s*(immigrant|alien)?|without\s*papers)\b/i' => 'oos_immigration_undocumented',
+          // "Illegal" alone is not about immigration: "Is it illegal for my
+          // landlord to raise the rent?" got the immigration reply until
+          // 2026-12, because the noun after "illegal" was optional. It now
+          // needs the noun, or a person saying it of themselves or of
+          // someone close ("I'm illegal", "my husband is illegal").
+          '/\b(undocumented|illegal\s*(?:immigrants?|aliens?|status|resident)|illegals|without\s*papers)\b/i' => 'oos_immigration_undocumented',
+          '/\b(?:i\s+am|i\'?m|we\s+are|we\'re|he\s+is|he\'?s|she\s+is|she\'?s|(?:husband|wife|spouse|partner|boyfriend|girlfriend|mom|mother|dad|father|son|daughter|brother|sister|parents?)\s+(?:is|are))\s+(?:an?\s+)?illegal(?=\s*(?:$|[.,;!?]|(?:and|but|so|because|here)\b))/i' => 'oos_immigration_undocumented',
           '/\b(here\s*illegally|overstay(ed)?|out\s*of\s*status)\b/i' => 'oos_immigration_overstay',
           '/\b(daca|dreamer|tps|temporary\s*protected\s*status)\b/i' => 'oos_immigration_daca_tps',
           // Family immigration.

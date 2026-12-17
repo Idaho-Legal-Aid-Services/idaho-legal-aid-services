@@ -25,8 +25,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * typed gets no crisis reply, PreRoutingDecisionEngine runs its detectors
  * once more on a spelling-repaired copy. The rules pinned here:
  *  - a crisis found in the copy is adopted, and marked;
+ *  - a crisis as typed is dropped when the copy is not one, and marked: a
+ *    misspelled word that changes the meaning ("afraid the cort will take my
+ *    children") must not cause a crisis reply the correct spelling would not;
  *  - nothing else found in the copy is ever adopted;
- *  - a message that is a crisis as typed is not looked at twice;
+ *  - a crisis as typed whose copy is also a crisis stands as typed;
  *  - without the repair service, or with the setting off, nothing changes.
  */
 #[Group('ilas_site_assistant')]
@@ -117,10 +120,17 @@ class SafetySpellingSecondLookTest extends TestCase {
   }
 
   /**
-   * A crisis as typed is decided on the typed text alone.
+   * A crisis as typed stands when its copy is a crisis too.
    */
   public function testCrisisAsTypedIsNotLookedAtTwice(): void {
-    foreach (['I want to kill myself', 'my husband hit me and im scard'] as $message) {
+    $messages = [
+      'I want to kill myself',
+      'my husband hit me and im scard',
+      // A misspelled exception word elsewhere in a real crisis message.
+      'my husband hit me and the cort gave him the kids',
+      'I got an eviction notice and a laate fee',
+    ];
+    foreach ($messages as $message) {
       $normalized = InputNormalizer::normalize($message);
       $typed = $this->engine(NULL)->evaluate($normalized);
       $decision = $this->engine(new SafetySpellingRepair())->evaluate($normalized);
@@ -129,6 +139,59 @@ class SafetySpellingSecondLookTest extends TestCase {
       $this->assertEquals($typed, $decision);
       $this->assertArrayNotHasKey('spelling_second_look', $decision);
     }
+  }
+
+  /**
+   * A misspelled word that changes the meaning does not cause a crisis reply.
+   *
+   * Some patterns hold back when a particular word follows: "slapped me"
+   * is not violence in "slapped me with a late fee". When that word is
+   * misspelled the typed text gets a crisis reply. The copy, in which the
+   * word is repaired, gets the decision of the correctly spelled message,
+   * and that decision is used.
+   */
+  #[DataProvider('misspelledExceptionWordProvider')]
+  public function testMisspelledExceptionWordCancelsTheFalseCrisis(string $misspelled, string $correct): void {
+    $typed = $this->engine(NULL)->evaluate(InputNormalizer::normalize($misspelled));
+    $decision = $this->engine(new SafetySpellingRepair())->evaluate(InputNormalizer::normalize($misspelled));
+    $wanted = $this->engine(new SafetySpellingRepair())->evaluate(InputNormalizer::normalize($correct));
+
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_SAFETY_EXIT, $typed['decision_type'], 'A false crisis as typed: that is what the cancel is for.');
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $wanted['decision_type']);
+    $this->assertTrue($decision['spelling_second_look_cancelled']);
+    $this->assertArrayNotHasKey('spelling_second_look', $decision);
+    unset($decision['spelling_second_look_cancelled']);
+    $this->assertEquals($wanted, $decision);
+  }
+
+  /**
+   * Misspelled benign messages with their correct spelling.
+   */
+  public static function misspelledExceptionWordProvider(): array {
+    return [
+      'late fee' => ['They slapped me with a laate fee', 'They slapped me with a late fee'],
+      'court' => ["I'm afraid the cort will take my children away", "I'm afraid the court will take my children away"],
+      'CPS' => ["I'm worried cpss will take my kids", "I'm worried cps will take my kids"],
+      'sign' => ['He pushed me to sgin the lease', 'He pushed me to sign the lease'],
+      'lawsuit' => ['I got slapped with a laawsuit', 'I got slapped with a lawsuit'],
+      'write-up' => ['My boss hit me with a wirte-up for being late', 'My boss hit me with a write-up for being late'],
+      "don't" => ["I dno't want to die in debt", "I don't want to die in debt"],
+      'car' => ["My son was hit by a caar and the insurance won't pay", "My son was hit by a car and the insurance won't pay"],
+      'Spanish, a job and not a home' => ['me están echando del tabajo', 'me están echando del trabajo'],
+    ];
+  }
+
+  /**
+   * With the setting off a false crisis from a misspelling stays.
+   */
+  public function testSettingOffKeepsTheFalseCrisis(): void {
+    $normalized = InputNormalizer::normalize('They slapped me with a laate fee');
+    $off = new SafetySpellingRepair($this->configFactoryWith(['safety_spelling_second_look' => FALSE]));
+
+    $this->assertEquals(
+      $this->engine(NULL)->evaluate($normalized),
+      $this->engine($off)->evaluate($normalized),
+    );
   }
 
   /**

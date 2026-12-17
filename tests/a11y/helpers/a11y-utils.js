@@ -15,10 +15,9 @@ const ROUTES = {
   impactCards: process.env.A11Y_ROUTE_IMPACT_CARDS ?? '/',
   // resources_by_service view is only placed on /legal-help/<topic> pages.
   resources: process.env.A11Y_ROUTE_RESOURCES ?? '/legal-help/housing',
-  // /assistant has known legacy color-contrast violations on .text-muted
-  // footer text (#6c757d on #f8f9fa = 4.44:1, below 4.5:1 AA threshold).
-  // Tracked as a follow-up in CONCERNS.md; opt-in via env var once fixed.
-  assistant: process.env.A11Y_ROUTE_ASSISTANT ?? '',
+  // The assistant page: its contrast failure was fixed in 2026-12, and both
+  // gates scan it.
+  assistant: process.env.A11Y_ROUTE_ASSISTANT ?? '/assistant',
   standard: process.env.A11Y_ROUTE_STANDARD ?? '/what-we-do/resources',
 };
 
