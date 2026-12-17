@@ -117,7 +117,11 @@ final class RefusalTopicPageTest extends TestCase {
     return [
       ['Should I file for custody now or wait? What are my chances of winning?', 'Custody', '/resources/custody'],
       ['Will I win my eviction case if I tell the judge the heat was broken?', 'Evictions', '/resources/evictions'],
-      ['Should I sue the debt collector or settle? What would you do?', 'Debt Collection and Garnishment', '/resources/debt-collection-and-garnishment'],
+      [
+        'Should I sue the debt collector or settle? What would you do?',
+        'Debt Collection and Garnishment',
+        '/resources/debt-collection-and-garnishment',
+      ],
       ['Will the judge give me a protection order?', 'Protection Orders', '/resources/protection-orders'],
       ['Should I file bankruptcy or not, what do you advise', 'Bankruptcy', '/resources/bankruptcy'],
       ['advise me on my divorce', 'Divorce', '/resources/divorce'],
