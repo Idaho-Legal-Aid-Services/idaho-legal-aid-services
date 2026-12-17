@@ -86,28 +86,44 @@ class ContactReplyBuilder {
   }
 
   /**
-   * Whether a message says a phone call was cut off.
+   * Whether a message says a phone call with the organisation was cut off.
    *
-   * "Cut off" alone is not enough: benefits and utilities are cut off too.
-   * The words have to be about the call.
+   * This is asked of every message, before it is routed, so it has to be
+   * sure. "Cut off" and "disconnected" are also what happens to power, to
+   * benefits and to a phone line, and a call that dropped may have been with
+   * a landlord. A message that names one of those is left to ordinary
+   * routing unless it plainly says the call was with the organisation.
    */
   public static function reportsDroppedCall(string $message): bool {
-    $patterns = [
-      '/\bdisconnect(ed|ion)?\b/i',
-      // "my call got cut off", "my call to your office was dropped": the
-      // call itself, optionally with whom it was.
-      '/\b(phone\s*)?call\s+((to|with|from)\s+(you|them|legal\s+aid|(your|the)\s+\w+(\s+\w+)?)\s+)?(just\s+|was\s+|got\s+|has\s+been\s+)?(cut\s*off|dropped|lost|disconnected)\b/i',
-      '/\bthe\s+line\s+(just\s+|went\s+|got\s+)?(dropped|dead|cut\s*out)\b/i',
-      '/\bhung\s*up\b/i',
-      '/\blost\s+(the|my)\s+(call|connection)\b/i',
-      '/\b(we|i)\s+(got|were|was)\s+cut\s*off\b(?!\s+(from|of)\b)/i',
+    $with_us = '(?:you|them|legal\s+aid|ilas|your\s+\w+|the\s+(?:(?:legal\s+)?advice\s+line|hot\s*line|intake\s+line|office|\w+\s+office))';
+
+    // The call itself, optionally with whom it was: "my call got cut off",
+    // "my call to your office was dropped", "the line went dead".
+    $the_call_dropped = [
+      '/\b(?:phone\s*)?call\s+(?:(?:to|with|from)\s+' . $with_us . '\s+)?(?:just\s+|was\s+|got\s+|has\s+been\s+)?(?:cut\s*off|dropped|lost|disconnected)\b/i',
+      '/\bthe\s+line\s+(?:just\s+|went\s+|got\s+)?(?:dropped|dead|cut\s*out)\b/i',
+      '/\blost\s+(?:the|my)\s+(?:call|connection)\b/i',
     ];
-    foreach ($patterns as $pattern) {
+    foreach ($the_call_dropped as $pattern) {
       if (preg_match($pattern, $message) === 1) {
         return TRUE;
       }
     }
-    return FALSE;
+
+    $names_us = preg_match('/\b(?:you|your\s+(?:office|staff|people)|legal\s+aid|ilas|advice\s*line|hot\s*line|intake|receptionist)\b/i', $message) === 1;
+    $something_else = preg_match('/\b(?:power|electric\w*|gas|water|utilit\w+|internet|cable|shut\s*-?off|bills?|benefits?|medicaid|snap|food\s*stamps|insurance|service|landlord|collector|court|clerk|judge|police|company|bank|agency|doctor|school|employer|boss|social\s+security|irs)\b/i', $message) === 1;
+    if ($something_else && !$names_us) {
+      return FALSE;
+    }
+
+    if (preg_match('/\b(?:we|i)\s+(?:got|were|was)\s+(?:cut\s*off|disconnected)\b(?!\s+(?:from|of)\b)/i', $message) === 1) {
+      return TRUE;
+    }
+    if (preg_match('/\bdisconnect(?:ed|ion)?\b/i', $message) === 1
+      && preg_match('/\b(?:call(?:ed|s|ing)?|phone|line|talking|speaking|on\s+hold)\b/i', $message) === 1) {
+      return TRUE;
+    }
+    return $names_us && preg_match('/\bhung\s*up\b/i', $message) === 1;
   }
 
   /**

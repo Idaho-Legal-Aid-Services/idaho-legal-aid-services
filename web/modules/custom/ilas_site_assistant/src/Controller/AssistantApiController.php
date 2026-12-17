@@ -1305,6 +1305,7 @@ class AssistantApiController extends ControllerBase {
       'selection_recovery',
       'typed_child_selection',
       'dropped_call_choice',
+      'dropped_call_report',
     ], TRUE);
   }
 
@@ -2856,6 +2857,15 @@ class AssistantApiController extends ControllerBase {
         $resolved_selection = $this->resolveTurnSelection($context, $user_message, $active_selection);
       }
 
+      // A report of a dropped call is recognised here, before routing: the
+      // same report is otherwise routed by whichever other word it carries
+      // ("office", "call", "phone") and only one of those routes asks which
+      // office it was.
+      $dropped_call_report = $resolved_selection === NULL
+        && $dropped_call_choice === NULL
+        && ContactReplyBuilder::reportsDroppedCall($user_message)
+        && $this->contactReplyBuilder()->droppedCallAsk() !== NULL;
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($dropped_call_choice !== NULL) {
@@ -2872,6 +2882,21 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'dropped_call_choice';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'dropped_call_choice_shortcircuit';
+        }
+      }
+      elseif ($dropped_call_report) {
+        $intent = [
+          'type' => 'offices_contact',
+          'confidence' => 1.0,
+          'source' => 'dropped_call_report',
+          'extraction' => [],
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'dropped_call_report';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'dropped_call_report_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -3029,7 +3054,8 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      if (!empty($server_history) && ($intent['source'] ?? '') !== 'dropped_call_choice' && $this->isOfficeDetailRequest($user_message)) {
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report'], TRUE);
+      if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
         if ($office_from_context) {
@@ -3057,7 +3083,7 @@ class AssistantApiController extends ControllerBase {
         '/\b(next\s*step|what\s*do\s*i\s*do|what\s*should\s*i\s*do|how\s*do\s*i\s+(?:start|proceed))\b/iu',
         mb_strtolower($user_message)
       );
-      if (($intent['source'] ?? '') !== 'dropped_call_choice' && self::shouldApplyHousingEvictionContinuityGuard(
+      if (!$is_dropped_call_turn && self::shouldApplyHousingEvictionContinuityGuard(
         $intent,
         $generic_followup_intents,
         $server_history,

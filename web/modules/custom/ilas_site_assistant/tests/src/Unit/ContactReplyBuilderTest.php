@@ -284,6 +284,17 @@ final class ContactReplyBuilderTest extends TestCase {
       ['I was on a call with legal aid and the line went dead', TRUE, FALSE, FALSE, FALSE],
       // A phone line cut off by the phone company is not a dropped call.
       ['my phone line was cut off for nonpayment, where is your office', FALSE, FALSE, FALSE, FALSE],
+      ['we got disconnected', TRUE, FALSE, FALSE, FALSE],
+      ['I was on the phone with you and we got cut off', TRUE, FALSE, FALSE, FALSE],
+      ['your office hung up on me', TRUE, FALSE, FALSE, FALSE],
+      ['I lost the call', TRUE, FALSE, FALSE, FALSE],
+      // Calls with somebody else, and things other than calls.
+      ['I was on the phone with my landlord and we got cut off', FALSE, FALSE, FALSE, FALSE],
+      ['my call to the power company got cut off', FALSE, FALSE, FALSE, FALSE],
+      ['I hung up on a debt collector', FALSE, FALSE, FALSE, FALSE],
+      ['My utilities were disconnected', FALSE, FALSE, FALSE, FALSE],
+      ['I was disconnected yesterday and need help with my electric bill', FALSE, FALSE, FALSE, FALSE],
+      ['my phone service got disconnected', FALSE, FALSE, FALSE, FALSE],
       ['we got cut off, how do I reach the Boise office', TRUE, FALSE, FALSE, FALSE],
       // Cut off, but not a call.
       ['my food stamps got cut off', FALSE, FALSE, FALSE, FALSE],
