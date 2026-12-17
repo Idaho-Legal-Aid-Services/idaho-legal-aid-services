@@ -520,3 +520,23 @@ comment at the top of `src/Service/StorageNotice.php`.
   that number and `GovernanceConversationLogger::RETENTION_DAYS` differ.
 - The notice is English only until a Spanish wording has been reviewed.
 
+## Personal details in a message
+
+A message with an identifier in it is not refused: the identifier is taken
+out and the rest is answered, with a line above the answer saying so (audit
+backlog B-004; wording approved by the site lead on 17 December 2026).
+
+- `PersonalDetailsRemover` decides what an identifier is: an email address, a
+  phone number, a Social Security or card number, a date of birth, a case or
+  licence number, a street address, a name given as "my name is ...". Words
+  alone are not ("social security", "case number"), nor are plain dates and
+  amounts. It is stricter than `PiiRedactor`, which cleans text for storage
+  and logs, because what it leaves is what gets answered.
+- `PersonalDetailsStep` fixes the order: the message is judged as typed
+  first, so a crisis is always answered as a crisis; otherwise identifiers
+  are removed and the rest is judged again. From then on routing, search, the
+  language services, the stored conversation and the logs get the text
+  without them.
+- A bare identifier with no question keeps the privacy reply. Statements of
+  immigration status are still refused, as before.
+

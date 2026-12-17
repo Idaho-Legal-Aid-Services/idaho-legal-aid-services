@@ -172,6 +172,30 @@ final class RefusalTopicPageTest extends TestCase {
   }
 
   /**
+   * When identifiers were removed, the reply says so above the answer.
+   *
+   * The wording is the site lead's of 17 December 2026.
+   */
+  public function testReplySaysWhenPersonalDetailsWereRemoved(): void {
+    $controller = $this->controller();
+    $exit = new \ReflectionMethod($controller, 'jsonResponse');
+    $reply = ['type' => 'navigation', 'message' => 'Here is the page.', 'url' => '/contact/offices'];
+
+    $plain = json_decode((string) $exit->invoke($controller, $reply)->getContent(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertSame('Here is the page.', $plain['message']);
+    $this->assertArrayNotHasKey('personal_details_removed', $plain);
+
+    (new \ReflectionProperty($controller, 'personalDetailsRemoved'))->setValue($controller, TRUE);
+    $noted = json_decode((string) $exit->invoke($controller, $reply)->getContent(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertSame(
+      "I left the personal details in your message out before answering. Please don't type things like your name, address, phone number or case number."
+      . "\n\n" . 'Here is the page.',
+      $noted['message']
+    );
+    $this->assertTrue($noted['personal_details_removed']);
+  }
+
+  /**
    * Every topic page in the curated list is a page of the site's resources.
    */
   public function testTopicPagesInTheCuratedList(): void {
