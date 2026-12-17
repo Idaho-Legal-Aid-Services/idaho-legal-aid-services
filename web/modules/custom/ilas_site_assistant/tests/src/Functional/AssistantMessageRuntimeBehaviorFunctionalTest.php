@@ -625,6 +625,30 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * A reply about reaching ILAS cites its own page and nothing else.
+   *
+   * "How do I apply for help?" once carried Social Security, Medicaid and
+   * Personal Safety as its sources, and an out-of-date notice with them.
+   */
+  public function testRepliesAboutReachingIlasCiteTheirOwnPageThroughApi(): void {
+    $replies = [
+      'apply_cta' => $this->sendAnonymousMessage('How do I apply for help?'),
+      'eligibility' => $this->sendMessage('Do I qualify?'),
+    ];
+
+    foreach ($replies as $type => $reply) {
+      $this->assertValidMessageResponse($reply);
+      $this->assertSame($type, $reply['type'], "Reply type: {$reply['message']}");
+      $this->assertSame([], $reply['results'] ?? [], "A $type reply carries no search results");
+      $this->assertSame([], $reply['sources'] ?? [], "A $type reply carries no search sources");
+      $this->assertArrayNotHasKey('freshness_caveat', $reply, "A $type reply shows no out-of-date notice");
+      $this->assertCount(1, $reply['citations'], "A $type reply cites one page");
+      $this->assertSame('own_page', $reply['citations'][0]['source']);
+      $this->assertStringEndsWith('/apply-for-help', $reply['citations'][0]['url']);
+    }
+  }
+
+  /**
    * LLM-disabled runtime remains conservative and still serves known routes.
    */
   public function testNoLlmConservativeBehaviorThroughApi(): void {
