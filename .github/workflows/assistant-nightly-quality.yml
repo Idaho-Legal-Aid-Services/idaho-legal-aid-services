@@ -263,3 +263,34 @@ jobs:
           path: |
             promptfoo-evals/output/gate-summary.txt
             promptfoo-evals/output/results.json
+
+  report-outcome:
+    # A failed nightly told nobody: 35 failed runs in a row, 2026-05 to
+    # 2026-12. This opens one GitHub issue per failing streak, comments on it
+    # for each later failure and closes it when a run passes, as the site
+    # smoke does. Scheduled runs only: a manual run is watched by whoever
+    # started it. It is a job of its own so that only it may write issues;
+    # the jobs that install packages and run tests keep read-only access.
+    name: Report nightly outcome
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [deterministic-runtime-matrix, hosted-deep-quality, hosted-generation-quality]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ci/report-nightly-outcome.sh \
+            "Deterministic Runtime Matrix=${{ needs.deterministic-runtime-matrix.result }}" \
+            "Hosted Deep Quality=${{ needs.hosted-deep-quality.result }}" \
+            "Hosted Grounded Generation Quality=${{ needs.hosted-generation-quality.result }}"
