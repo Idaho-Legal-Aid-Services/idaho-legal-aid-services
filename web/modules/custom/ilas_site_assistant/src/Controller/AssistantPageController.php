@@ -6,6 +6,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Drupal\ilas_site_assistant\Service\StorageNotice;
 
 /**
  * Controller for the Site Assistant dedicated page.
@@ -105,6 +106,7 @@ class AssistantPageController extends ControllerBase {
           'ilasSiteAssistant' => [
             'apiBase' => '/assistant/api',
             'disclaimer' => $config->get('disclaimer_text'),
+            'storageNotice' => (new StorageNotice($this->getStringTranslation()))->toSettings(),
             'enableFaq' => $config->get('enable_faq'),
             'enableResources' => $config->get('enable_resources'),
             'canonicalUrls' => $canonical_urls,

@@ -688,6 +688,10 @@
 
       this.bindEvents();
 
+      // The storage notice is the first thing in every conversation, new or
+      // restored, so it is always above the first message.
+      this.showStorageNotice();
+
       if (restored && restored.messages.length > 0) {
         this.restoreMessages(restored.messages);
         // Restore panel open state for widget mode.
@@ -762,7 +766,7 @@
       var hotlineUrl = this.sanitizeUrl(this.config.canonicalUrls.hotline);
       var disclaimer = this.config.disclaimer
         ? this.escapeHtml(this.config.disclaimer)
-        : this.escapeHtml(Drupal.t('I search our website for you — I\'m not a lawyer and can\'t give legal advice.'));
+        : this.escapeHtml(Drupal.t('Aila is an automated assistant, not a person. It gives general information, not legal advice.'));
 
       return `
         <button type="button"
@@ -1019,6 +1023,45 @@
       }
       this._focusTrapHandler = null;
       this._focusTrapElement = null;
+    },
+
+    /**
+     * Show the storage notice at the top of the conversation.
+     *
+     * The wording comes from the server (StorageNotice.php) and was approved
+     * by the site lead. It is written as text; the privacy policy's address
+     * is the only link, and only when it is a path on this site.
+     */
+    showStorageNotice: function () {
+      var notice = this.config.storageNotice;
+      var chat = this.isPageMode
+        ? document.getElementById('assistant-chat')
+        : this.widget.querySelector('.assistant-chat');
+      if (!chat || !notice || typeof notice.text !== 'string' || notice.text === '') return;
+      if (chat.querySelector('.assistant-storage-notice')) return;
+
+      var el = this.createElement('div', 'assistant-disclaimer assistant-storage-notice');
+      el.setAttribute('role', 'note');
+      el.setAttribute('aria-label', Drupal.t('Privacy notice'));
+
+      var icon = this.createElement('i', 'fas fa-info-circle');
+      icon.setAttribute('aria-hidden', 'true');
+      el.appendChild(icon);
+
+      var body = this.createElement('span', '');
+      body.appendChild(document.createTextNode(notice.text));
+
+      var path = typeof notice.privacyPath === 'string' ? notice.privacyPath : '';
+      if (/^\/[A-Za-z0-9\-_\/]*$/.test(path) && path.indexOf('//') === -1) {
+        var address = window.location.origin + path;
+        body.appendChild(document.createTextNode(' ' + (notice.privacyLabel || Drupal.t('Read our privacy policy:')) + ' '));
+        var link = this.createElement('a', 'assistant-storage-notice__link', address);
+        link.setAttribute('href', path);
+        body.appendChild(link);
+      }
+
+      el.appendChild(body);
+      chat.insertBefore(el, chat.firstChild);
     },
 
     /**

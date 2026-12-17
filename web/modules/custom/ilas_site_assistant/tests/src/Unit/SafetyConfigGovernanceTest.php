@@ -63,9 +63,11 @@ class SafetyConfigGovernanceTest extends TestCase {
     $install = self::installConfig();
     $this->assertArrayHasKey('disclaimer_text', $install);
 
+    // Wording approved by the site lead on 16 December 2026: the line says
+    // what Aila is and that it does not give legal advice.
     $disclaimer = strtolower($install['disclaimer_text']);
-    $this->assertStringContainsString('cannot', $disclaimer, 'Install disclaimer must contain "cannot"');
-    $this->assertStringContainsString('legal advice', $disclaimer, 'Install disclaimer must contain "legal advice"');
+    $this->assertStringContainsString('automated assistant, not a person', $disclaimer, 'Install disclaimer must say Aila is automated');
+    $this->assertStringContainsString('not legal advice', $disclaimer, 'Install disclaimer must say "not legal advice"');
   }
 
   /**
@@ -76,8 +78,8 @@ class SafetyConfigGovernanceTest extends TestCase {
     $this->assertArrayHasKey('disclaimer_text', $active);
 
     $disclaimer = strtolower($active['disclaimer_text']);
-    $this->assertStringContainsString('cannot', $disclaimer, 'Active disclaimer must contain "cannot"');
-    $this->assertStringContainsString('legal advice', $disclaimer, 'Active disclaimer must contain "legal advice"');
+    $this->assertStringContainsString('automated assistant, not a person', $disclaimer, 'Active disclaimer must say Aila is automated');
+    $this->assertStringContainsString('not legal advice', $disclaimer, 'Active disclaimer must say "not legal advice"');
   }
 
   /**

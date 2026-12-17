@@ -497,3 +497,20 @@ wording the site lead approved on 16 December 2026. The text is in
 - Reply text leaves the controller as plain text (`PlainReplyText`), because
   the widget writes it as text and `t()` escapes placeholder values for HTML.
 
+## Notice before the first message
+
+Wording approved by the site lead on 16 December 2026; the full text is in the
+comment at the top of `src/Service/StorageNotice.php`.
+
+- Its first two sentences (what Aila is, and that it does not give legal
+  advice) are the setting `disclaimer_text`, the line always shown above the
+  chat.
+- The rest (do not type personal details, what is stored and for how long, the
+  privacy policy) comes from `StorageNotice` and is drawn by the widget as the
+  first thing in every conversation (`showStorageNotice()`), on every page and
+  on `/assistant`.
+- The 30 days in the notice is `StorageNotice::RETENTION_DAYS`. The governance
+  module keeps and deletes the text; its `StorageNoticeRetentionTest` fails if
+  that number and `GovernanceConversationLogger::RETENTION_DAYS` differ.
+- The notice is English only until a Spanish wording has been reviewed.
+
