@@ -94,7 +94,10 @@ class ContactReplyBuilder {
   public static function reportsDroppedCall(string $message): bool {
     $patterns = [
       '/\bdisconnect(ed|ion)?\b/i',
-      '/\b(call|line|phone(\s*call)?)\s+(just\s+|was\s+|got\s+|has\s+been\s+)?(cut\s*off|dropped|lost)\b/i',
+      // "my call got cut off", "my call to your office was dropped": the
+      // call itself, optionally with whom it was.
+      '/\b(phone\s*)?call\s+((to|with|from)\s+(you|them|legal\s+aid|(your|the)\s+\w+(\s+\w+)?)\s+)?(just\s+|was\s+|got\s+|has\s+been\s+)?(cut\s*off|dropped|lost|disconnected)\b/i',
+      '/\bthe\s+line\s+(just\s+|went\s+|got\s+)?(dropped|dead|cut\s*out)\b/i',
       '/\bhung\s*up\b/i',
       '/\blost\s+(the|my)\s+(call|connection)\b/i',
       '/\b(we|i)\s+(got|were|was)\s+cut\s*off\b(?!\s+(from|of)\b)/i',

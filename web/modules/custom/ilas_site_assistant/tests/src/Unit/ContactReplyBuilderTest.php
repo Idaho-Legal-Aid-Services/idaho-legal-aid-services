@@ -279,6 +279,11 @@ final class ContactReplyBuilderTest extends TestCase {
       ['I got disconnected during my phone call with your office. How do I get a call back?', TRUE, FALSE, FALSE, FALSE],
       ['my call got cut off', TRUE, FALSE, FALSE, FALSE],
       ['the line dropped', TRUE, FALSE, FALSE, FALSE],
+      ['my call to your office got cut off', TRUE, FALSE, FALSE, FALSE],
+      ['the phone call with the Boise office was dropped', TRUE, FALSE, FALSE, FALSE],
+      ['I was on a call with legal aid and the line went dead', TRUE, FALSE, FALSE, FALSE],
+      // A phone line cut off by the phone company is not a dropped call.
+      ['my phone line was cut off for nonpayment, where is your office', FALSE, FALSE, FALSE, FALSE],
       ['we got cut off, how do I reach the Boise office', TRUE, FALSE, FALSE, FALSE],
       // Cut off, but not a call.
       ['my food stamps got cut off', FALSE, FALSE, FALSE, FALSE],
