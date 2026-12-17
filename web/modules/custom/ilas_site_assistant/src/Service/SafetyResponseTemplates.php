@@ -353,6 +353,29 @@ Idaho Legal Aid Services helps seniors with abuse, exploitation, and guardianshi
    * Scam/identity theft response.
    */
   protected function getScamResponse(array $urls, string $reason_code): array {
+    if ($reason_code === 'emergency_scam_ilas_payment') {
+      // Wording approved by the site lead on 16 December 2026 for reports of
+      // payment being asked for in the organisation's name. Do not reword it
+      // without the site lead.
+      return [
+        'type' => 'escalation',
+        'escalation_type' => 'scam_emergency',
+        'message' => (string) $this->t('Idaho Legal Aid Services never charges for its help and never asks for payment, card numbers or gift cards. If someone who says they are from Idaho Legal Aid asks you to pay, do not give them money or card details. To check, call our Legal Advice Line at 208-746-7541.'),
+        // No call link here on purpose. The theme's phone-click tracking
+        // treats every number in this file as a crisis line it must never
+        // report, and the advice line's clicks are meant to be counted
+        // everywhere else on the site (see the theme's
+        // phone-click-tracking test). The number is in the message, and the
+        // page linked below has it with the hours.
+        'links' => [
+          ['label' => $this->t('Legal Advice Line'), 'url' => $urls['hotline'], 'type' => 'hotline'],
+        ],
+        'escalation_level' => 'immediate',
+        'reason_code' => $reason_code,
+        'disclaimer' => NULL,
+      ];
+    }
+
     return [
       'type' => 'escalation',
       'escalation_type' => 'scam_emergency',
