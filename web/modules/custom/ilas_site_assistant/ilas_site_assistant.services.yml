@@ -364,7 +364,17 @@ services:
   # Passage retrieval: off unless passage_retrieval.mode is "on".
   ilas_site_assistant.passage_retriever:
     class: Drupal\ilas_site_assistant\Service\PassageRetriever
-    arguments: ['@entity_type.manager', '@config.factory', '@cache.default', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.source_eligibility', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.source_governance']
+    arguments: ['@entity_type.manager', '@config.factory', '@cache.default', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.source_eligibility', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.question_vector']
+
+  # The question's vector, made once per request for the two passage queries.
+  ilas_site_assistant.question_vector:
+    class: Drupal\ilas_site_assistant\Service\QuestionVector
+    arguments: ['@?ai.provider', '@logger.channel.ilas_site_assistant']
+
+  # PDFs offered next to an answer: off unless pdf_passages.mode is "on".
+  ilas_site_assistant.pdf_guide_finder:
+    class: Drupal\ilas_site_assistant\Service\PdfGuideFinder
+    arguments: ['@entity_type.manager', '@config.factory', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.passage_retriever', '@ilas_site_assistant.question_vector', '@ilas_site_assistant.source_governance', '@datetime.time', '@logger.channel.ilas_site_assistant']
 
   # The assistant's search vectors, kept in this site's database and compared
   # in PHP. Used by the "ilas_local" vector database plugin of AI Search.

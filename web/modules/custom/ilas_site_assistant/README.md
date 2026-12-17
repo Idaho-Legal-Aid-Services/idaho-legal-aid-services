@@ -540,3 +540,51 @@ backlog B-004; wording approved by the site lead on 17 December 2026).
 - A bare identifier with no question keeps the privacy reply. Statements of
   immigration status are still refused, as before.
 
+## PDFs offered as guides
+
+The assistant can offer up to two PDFs next to an answer ("Also in these
+guides"), each with its page number and a link that opens the PDF on that
+page. The rule was approved by the site lead on 10 December 2026.
+
+**Which PDFs.** Only a document that staff have signed off. On the document's
+edit form:
+
+| Field | Meaning |
+|---|---|
+| Assistant: use of this PDF | "May be quoted" lets the assistant read the PDF. "Link only" (or empty) and "Do not use" do not. |
+| Assistant: signed off on | The day someone read the PDF and allowed it. A sign-off lasts 12 months. |
+| Assistant: language of this PDF | English or Spanish. A PDF is offered only for questions in its language. |
+| Assistant: year of this PDF | Shown next to the link. |
+
+A sign-off ends when the file is replaced: the document goes back to "Link
+only" unless the same save gives it a new sign-off date. The document must
+also be attached to an approved item on an approved page; when the page is
+unpublished the PDF is no longer offered, at once.
+
+**When one is offered.** Page text keeps its places; PDFs are searched
+separately and never appear among the results or in the answer text. A PDF is
+offered when its best passage is at least `pdf_passages.min_score` (0.45)
+similar to the question and no more than `pdf_passages.margin` (0.04) below
+the best page text, two at most (`pdf_passages.max_offers`).
+
+**Switch.** `pdf_passages.mode` is `off` in config. An environment opts in
+with the secret `ILAS_PDF_PASSAGES_MODE=on`; it also needs passage search
+(`ILAS_PASSAGE_RETRIEVAL_MODE=on`).
+
+**Commands.**
+
+```
+drush ilas:pdf-signoff-import --dry-run   # write the decisions of 10 December 2026 to the documents
+drush ilas:pdf-signoff-status             # sign-offs that lapse soon or no longer count
+drush ilas:pdf-passages-rebuild --dry-run # passages of the signed-off PDFs
+drush ilas:vector-backfill passage_vector --until-complete
+```
+
+The text of a PDF is read through the search server's extract handler, from
+Drush or cron only (a few PDFs per cron run), when a document has no passages
+yet or its file changed.
+
+Code: `PdfSignOff`, `PdfSignOffRegister`, `PdfTextExtractor`,
+`PdfPassageBuilder`, `PdfGuideFinder`, `QuestionVector`; the reply step is
+`AssistantApiController::withPdfGuides()`; the widget draws `guides` in
+`renderGuides()`.

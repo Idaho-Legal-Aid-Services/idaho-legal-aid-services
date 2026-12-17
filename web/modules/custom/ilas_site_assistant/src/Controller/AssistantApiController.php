@@ -52,6 +52,8 @@ use Drupal\ilas_site_assistant\Service\ConversationLogger;
 use Drupal\ilas_site_assistant\Service\AbTestingService;
 use Drupal\ilas_site_assistant\Service\AssistantSessionBootstrapGuard;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
+use Drupal\ilas_site_assistant\Service\PassageRetriever;
+use Drupal\ilas_site_assistant\Service\PdfGuideFinder;
 use Drupal\ilas_site_assistant\Service\QuickButtonPipeline;
 use Drupal\ilas_site_assistant\Service\LangfuseTracer;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
@@ -251,6 +253,13 @@ class AssistantApiController extends ControllerBase {
    * @var \Drupal\ilas_site_assistant\Service\ResponseGrounder|null
    */
   protected $responseGrounder;
+
+  /**
+   * Finds PDFs to offer next to an answer; NULL when not available.
+   *
+   * @var \Drupal\ilas_site_assistant\Service\PdfGuideFinder|null
+   */
+  protected ?PdfGuideFinder $pdfGuideFinder = NULL;
 
   /**
    * The retrieval augmenter service (retrieve-first).
@@ -577,7 +586,7 @@ class AssistantApiController extends ControllerBase {
    *   retrieval_augmenter.
    */
   public static function create(ContainerInterface $container) {
-    return new static(
+    $controller = new static(
       $container->get('config.factory'),
       $container->get('ilas_site_assistant.intent_router'),
       $container->get('ilas_site_assistant.faq_index'),
@@ -619,6 +628,70 @@ class AssistantApiController extends ControllerBase {
       $container->has('ilas_site_assistant.retrieval_augmenter') ? $container->get('ilas_site_assistant.retrieval_augmenter') : NULL,
       $container->has('ilas_site_assistant.grounded_answer_generator') ? $container->get('ilas_site_assistant.grounded_answer_generator') : NULL,
     );
+    if ($container->has('ilas_site_assistant.pdf_guide_finder')) {
+      $controller->setPdfGuideFinder($container->get('ilas_site_assistant.pdf_guide_finder'));
+    }
+
+    return $controller;
+  }
+
+  /**
+   * Hands the controller the finder of PDFs to offer next to an answer.
+   */
+  public function setPdfGuideFinder(?PdfGuideFinder $finder): void {
+    $this->pdfGuideFinder = $finder;
+  }
+
+  /**
+   * Adds the PDFs to offer with a reply ("Also in these guides").
+   *
+   * PDFs are offered only with a reply that searched page text for this
+   * question, or with a search that found nothing. They are a separate block:
+   * they never enter "results", so they are not cited, not reranked and never
+   * reach the answer generator (rule of 10 December 2026, clauses 3.3, 4.1).
+   *
+   * @param array $response
+   *   The reply so far.
+   * @param string $question
+   *   The visitor's question.
+   *
+   * @return array
+   *   The reply, with "guides" and "guides_label" when a PDF qualifies.
+   */
+  protected function withPdfGuides(array $response, string $question): array {
+    if ($this->pdfGuideFinder === NULL || !$this->pdfGuideFinder->isEnabled()) {
+      return $response;
+    }
+    $results = is_array($response['results'] ?? NULL) ? $response['results'] : [];
+    $searched_page_text = FALSE;
+    $best_page_text = 0.0;
+    foreach ($results as $result) {
+      if (is_array($result) && ($result['source_class'] ?? '') === PassageRetriever::SOURCE_CLASS) {
+        $searched_page_text = TRUE;
+        $best_page_text = max($best_page_text, (float) ($result['vector_score'] ?? 0));
+      }
+    }
+    $found_nothing = $results === [] && in_array($response['type'] ?? '', ['faq', 'resources'], TRUE);
+    if (!$searched_page_text && !$found_nothing) {
+      return $response;
+    }
+
+    $offers = $this->pdfGuideFinder->find($question, $this->languageManager()->getCurrentLanguage()->getId(), $best_page_text);
+    if ($offers === []) {
+      return $response;
+    }
+
+    $public = array_flip(['title', 'label', 'url', 'format', 'page', 'year', 'language']);
+    $response['guides'] = array_map(static fn (array $offer): array => array_intersect_key($offer, $public), $offers);
+    if ($searched_page_text) {
+      $response['guides_label'] = (string) $this->t('Also in these guides:');
+    }
+    else {
+      $response['guides_label'] = (string) $this->formatPlural(count($offers), 'This guide may cover it:', 'These guides may cover it:');
+    }
+    $this->analyticsLogger->log('pdf_guide_offered', (string) count($offers));
+
+    return $response;
   }
 
   /**
@@ -3603,6 +3676,9 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['processing_stages'][] = 'response_grounded';
         }
       }
+
+      // PDFs with a current staff sign-off, offered as a block of their own.
+      $response = $this->withPdfGuides($response, $user_message);
 
       if ($debug_mode) {
         $debug_meta['final_action'] = $this->determineFinalAction($response['type']);

@@ -297,6 +297,8 @@
         'type',
         'message',
         'results',
+        'guides',
+        'guides_label',
         'generation',
         'fallback_url',
         'fallback_label',
@@ -1771,6 +1773,12 @@
           break;
       }
 
+      // PDFs offered next to the answer, whatever the response type.
+      var guides = this.renderGuides(response.guides, response.guides_label);
+      if (guides) {
+        fragment.appendChild(guides);
+      }
+
       // The "general information, not legal advice" caveat and any
       // disclaimer are shown for every response type. The eligibility and
       // resources cases above place their own; text already on screen is not
@@ -2046,6 +2054,42 @@
       }
       var container = this.createElement('div', 'assistant-sources');
       container.appendChild(this.createElement('span', 'assistant-sources__label', Drupal.t('Sources:')));
+      container.appendChild(list);
+      return container;
+    },
+
+    /**
+     * Render the PDFs offered next to an answer ("Also in these guides").
+     *
+     * The server sends at most two, each with a label that names the guide,
+     * says it is a PDF and gives the page; the link opens the PDF there.
+     *
+     * @param {Array} guides - response.guides from the API.
+     * @param {string} label - response.guides_label from the API.
+     * @return {HTMLElement|null} The block, or null when there is nothing to offer.
+     */
+    renderGuides: function (guides, label) {
+      if (!Array.isArray(guides) || guides.length === 0) {
+        return null;
+      }
+      var self = this;
+      var list = document.createElement('ul');
+      list.className = 'assistant-sources__list';
+      guides.forEach(function (guide) {
+        var text = guide && (guide.label || guide.title);
+        if (!text || !guide.url) {
+          return;
+        }
+        var item = document.createElement('li');
+        item.className = 'assistant-sources__item';
+        item.appendChild(self.createTrackedLink(guide.url, 'assistant-sources__link', String(text), 'resource_click'));
+        list.appendChild(item);
+      });
+      if (!list.firstChild) {
+        return null;
+      }
+      var container = this.createElement('div', 'assistant-sources assistant-guides');
+      container.appendChild(this.createElement('span', 'assistant-sources__label', String(label || Drupal.t('Also in these guides:'))));
       container.appendChild(list);
       return container;
     },
