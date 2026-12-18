@@ -44,9 +44,13 @@ class PdfGuideFinder {
   public const SOURCE_CLASS = 'pdf_passage';
 
   /**
-   * PDF passages asked for; several can belong to one PDF.
+   * PDF passages asked for.
+   *
+   * Several can belong to one PDF, and the index cannot filter by language:
+   * measured on 17 December 2026, a third of the test questions had passages
+   * in the other language among the first twelve.
    */
-  public const FETCH = 12;
+  public const FETCH = 30;
 
   public const DEFAULT_MIN_SCORE = 0.45;
   public const DEFAULT_MARGIN = 0.04;
