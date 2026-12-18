@@ -63,3 +63,8 @@ services:
     arguments: ['@ilas_site_assistant.retrieval_probe', '@extension.list.module']
     tags:
       - { name: drush.command }
+  ilas_site_assistant.passage_commands:
+    class: \Drupal\ilas_site_assistant\Commands\PassageCommands
+    arguments: ['@ilas_site_assistant.passage_builder']
+    tags:
+      - { name: drush.command }

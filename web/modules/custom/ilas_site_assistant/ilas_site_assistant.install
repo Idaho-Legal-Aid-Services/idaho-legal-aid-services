@@ -1015,6 +1015,25 @@ function ilas_site_assistant_update_10015() {
 }
 
 /**
+ * Installs the assistant passage store (entity type assistant_passage).
+ *
+ * The store is empty after this update. Fill it with
+ * "drush ilas:passages-rebuild"; from then on page saves and cron keep it in
+ * line with the approved pages.
+ */
+function ilas_site_assistant_update_10016() {
+  $update_manager = \Drupal::entityDefinitionUpdateManager();
+  if ($update_manager->getEntityType('assistant_passage')) {
+    return t('The assistant passage store already exists; no change.');
+  }
+
+  \Drupal::entityTypeManager()->clearCachedDefinitions();
+  $update_manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('assistant_passage'));
+
+  return t('Installed the assistant passage store. Fill it with: drush ilas:passages-rebuild');
+}
+
+/**
  * Creates a lexical Search API index from canonical config when missing.
  *
  * @param string $index_id

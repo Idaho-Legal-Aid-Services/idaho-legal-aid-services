@@ -87,7 +87,7 @@ services:
 
   ilas_site_assistant.faq_index:
     class: Drupal\ilas_site_assistant\Service\FaqIndex
-    arguments: ['@entity_type.manager', '@cache.default', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility']
+    arguments: ['@entity_type.manager', '@cache.default', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility', '@ilas_site_assistant.passage_retriever']
 
   ilas_site_assistant.resource_finder:
     class: Drupal\ilas_site_assistant\Service\ResourceFinder
@@ -343,6 +343,16 @@ services:
     class: Drupal\ilas_site_assistant\Service\SourceEligibility
     arguments: ['@config.factory']
 
+  # Passage store: one row per quotable piece of an approved page.
+  ilas_site_assistant.passage_builder:
+    class: Drupal\ilas_site_assistant\Service\PassageBuilder
+    arguments: ['@entity_type.manager', '@config.factory', '@ilas_site_assistant.source_eligibility', '@database', '@state']
+
+  # Passage retrieval: off unless passage_retrieval.mode is "on".
+  ilas_site_assistant.passage_retriever:
+    class: Drupal\ilas_site_assistant\Service\PassageRetriever
+    arguments: ['@entity_type.manager', '@config.factory', '@cache.default', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.source_eligibility', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.source_governance']
+
   # Retrieval measurement (drush ilas:retrieval-probe / ilas:retrieval-eval).
   # Copies of the two retrieval services on a null cache, so a measurement
   # never touches the query cache or the vector backoff flag.
@@ -353,7 +363,12 @@ services:
 
   ilas_site_assistant.retrieval_probe.faq_index:
     class: Drupal\ilas_site_assistant\Service\Probe\ProbeFaqIndex
-    arguments: ['@entity_type.manager', '@ilas_site_assistant.retrieval_probe.cache', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility']
+    arguments: ['@entity_type.manager', '@ilas_site_assistant.retrieval_probe.cache', '@config.factory', '@language_manager', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.ranking_enhancer', '@ilas_site_assistant.source_governance', '@ilas_site_assistant.source_eligibility', '@ilas_site_assistant.retrieval_probe.passage_retriever']
+    public: false
+
+  ilas_site_assistant.retrieval_probe.passage_retriever:
+    class: Drupal\ilas_site_assistant\Service\PassageRetriever
+    arguments: ['@entity_type.manager', '@config.factory', '@ilas_site_assistant.retrieval_probe.cache', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.source_eligibility', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.source_governance']
     public: false
 
   ilas_site_assistant.retrieval_probe.resource_finder:

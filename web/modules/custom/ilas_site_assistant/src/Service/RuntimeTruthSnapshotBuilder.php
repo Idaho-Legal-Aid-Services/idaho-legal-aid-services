@@ -148,6 +148,9 @@ class RuntimeTruthSnapshotBuilder {
       'vector_search' => [
         'enabled' => (bool) ($assistant['vector_search']['enabled'] ?? FALSE),
       ],
+      'passage_retrieval' => [
+        'mode' => (string) ($assistant['passage_retrieval']['mode'] ?? 'off'),
+      ],
       'embeddings' => $this->buildStoredEmbeddingsSummary($aiSettings, $voyageKey, $faqVectorServer, $resourceVectorServer),
       'retrieval' => [
         'faq_index_id' => $this->stringValue($retrieval['faq_index_id'] ?? ''),
@@ -255,6 +258,10 @@ class RuntimeTruthSnapshotBuilder {
       'vector_search' => [
         'enabled' => $vectorSearchEnabled,
         'override_channel' => $vectorSearchOverrideChannel,
+      ],
+      'passage_retrieval' => [
+        'mode' => (string) ($assistant->get('passage_retrieval.mode') ?? 'off'),
+        'override_channel' => $this->resolvePassageRetrievalOverrideChannel(),
       ],
       'langfuse' => [
         'enabled' => (bool) $assistant->get('langfuse.enabled'),
@@ -381,6 +388,7 @@ class RuntimeTruthSnapshotBuilder {
       'llm.last_error' => 'CohereGenerationProbe sanitized last error',
       'vector_search.enabled' => $vectorSearchOverrideChannel,
       'vector_search.override_channel' => $vectorSearchOverrideChannel,
+      'passage_retrieval.mode' => $this->resolvePassageRetrievalOverrideChannel(),
       'retrieval.faq_index_id' => 'config export',
       'retrieval.resource_index_id' => 'config export',
       'retrieval.resource_fallback_index_id' => 'config export',
@@ -527,6 +535,10 @@ class RuntimeTruthSnapshotBuilder {
       'vector_search.enabled' => [
         'stored' => $exportedStorage['vector_search']['enabled'] ?? FALSE,
         'effective' => $effectiveRuntime['vector_search']['enabled'] ?? FALSE,
+      ],
+      'passage_retrieval.mode' => [
+        'stored' => $exportedStorage['passage_retrieval']['mode'] ?? 'off',
+        'effective' => $effectiveRuntime['passage_retrieval']['mode'] ?? 'off',
       ],
       'embeddings.provider_id' => [
         'stored' => $exportedStorage['embeddings']['provider_id'] ?? '',
@@ -715,6 +727,18 @@ class RuntimeTruthSnapshotBuilder {
    */
   protected function resolveVectorSearchOverrideChannel(): string {
     $overrideChannel = Settings::get('ilas_vector_search_override_channel');
+    if (is_string($overrideChannel) && $overrideChannel !== '') {
+      return $overrideChannel;
+    }
+
+    return 'config export';
+  }
+
+  /**
+   * Resolves the authoritative source label for the passage retrieval mode.
+   */
+  protected function resolvePassageRetrievalOverrideChannel(): string {
+    $overrideChannel = Settings::get('ilas_passage_retrieval_override_channel');
     if (is_string($overrideChannel) && $overrideChannel !== '') {
       return $overrideChannel;
     }

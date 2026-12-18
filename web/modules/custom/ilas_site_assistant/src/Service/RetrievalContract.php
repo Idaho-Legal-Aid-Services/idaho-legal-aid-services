@@ -175,6 +175,7 @@ final class RetrievalContract {
     'faq_vector',
     'resource_lexical',
     'resource_vector',
+    'passage_vector',
   ];
 
   /**
@@ -191,6 +192,7 @@ final class RetrievalContract {
   public const SUPPLEMENT_SOURCE_CLASSES = [
     'faq_vector',
     'resource_vector',
+    'passage_vector',
   ];
 
   /**

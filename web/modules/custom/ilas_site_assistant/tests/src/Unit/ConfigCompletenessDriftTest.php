@@ -256,7 +256,7 @@ class ConfigCompletenessDriftTest extends TestCase {
       );
     }
 
-    foreach (['faq_vector', 'resource_vector'] as $managed_index) {
+    foreach (['faq_vector', 'resource_vector', 'passage_vector'] as $managed_index) {
       $this->assertArrayNotHasKey('index_id', $install['vector_index_hygiene']['managed_indexes'][$managed_index] ?? []);
       $this->assertArrayNotHasKey('index_id', $active['vector_index_hygiene']['managed_indexes'][$managed_index] ?? []);
     }

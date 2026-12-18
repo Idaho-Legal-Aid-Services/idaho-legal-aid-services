@@ -1,0 +1,54 @@
+uuid: 53bde34e-6fba-476b-895f-a5cc27bc5e3a
+langcode: en
+status: true
+dependencies:
+  config:
+    - search_api.server.pinecone_vector_passages
+  module:
+    - ilas_site_assistant
+id: assistant_passages_vector
+name: 'Assistant Passages (Vector)'
+description: 'Vector search index over passages of approved pages: accordion items, FAQ items and page text.'
+read_only: false
+field_settings:
+  embedding_text:
+    label: 'Embedding text'
+    datasource_id: 'entity:assistant_passage'
+    property_path: embedding_text
+    type: text
+    dependencies:
+      module:
+        - ilas_site_assistant
+  host_nid:
+    label: Page
+    datasource_id: 'entity:assistant_passage'
+    property_path: host_nid
+    type: integer
+    dependencies:
+      module:
+        - ilas_site_assistant
+  kind:
+    label: Kind
+    datasource_id: 'entity:assistant_passage'
+    property_path: kind
+    type: string
+    dependencies:
+      module:
+        - ilas_site_assistant
+datasource_settings:
+  'entity:assistant_passage':
+    languages:
+      default: true
+      selected: {  }
+processor_settings:
+  add_url: {  }
+  language_with_fallback: {  }
+tracker_settings:
+  ai_search_tracker:
+    indexing_order: fifo
+options:
+  cron_limit: 5
+  delete_on_fail: true
+  index_directly: false
+  track_changes_in_references: true
+server: pinecone_vector_passages

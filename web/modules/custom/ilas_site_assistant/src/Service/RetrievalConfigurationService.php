@@ -162,6 +162,13 @@ final class RetrievalConfigurationService {
   }
 
   /**
+   * Returns the configured vector Search API index ID for passages.
+   */
+  public function getPassageVectorIndexId(): ?string {
+    return $this->getRetrievalValue('passage_vector_index_id');
+  }
+
+  /**
    * Returns TRUE when FAQ retrieval is enabled.
    */
   public function isFaqEnabled(): bool {

@@ -21,11 +21,14 @@ final class RetrievalContractTest extends TestCase {
    * Approved source classes must be exactly 4.
    */
   public function testApprovedSourceClassesAreExhaustive(): void {
-    $this->assertCount(4, RetrievalContract::APPROVED_SOURCE_CLASSES);
+    $this->assertCount(5, RetrievalContract::APPROVED_SOURCE_CLASSES);
     $this->assertContains('faq_lexical', RetrievalContract::APPROVED_SOURCE_CLASSES);
     $this->assertContains('faq_vector', RetrievalContract::APPROVED_SOURCE_CLASSES);
     $this->assertContains('resource_lexical', RetrievalContract::APPROVED_SOURCE_CLASSES);
     $this->assertContains('resource_vector', RetrievalContract::APPROVED_SOURCE_CLASSES);
+    // Passages of approved pages, found by vector search (Release 1 of the
+    // passage store).
+    $this->assertContains('passage_vector', RetrievalContract::APPROVED_SOURCE_CLASSES);
   }
 
   /**
