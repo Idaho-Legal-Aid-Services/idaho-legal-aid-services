@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * The documents, sign-offs, pages and passages are real; only the vector
  * search is replaced, by a list of passages with the scores the test gives
- * them. The numbers are the approved ones: at least 0.45, and no more than
+ * them. The numbers are the approved ones: at least 0.43, and no more than
  * 0.04 below the best page text.
  */
 #[Group('ilas_site_assistant')]
@@ -78,7 +78,7 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
       ->set('pdf_passages', [
         'mode' => 'on',
         'extract_server' => 'pantheon_search',
-        'min_score' => 0.45,
+        'min_score' => 0.43,
         'margin' => 0.04,
         'max_offers' => 2,
       ])
@@ -110,16 +110,16 @@ final class PdfGuideFinderKernelTest extends KernelTestBase {
   }
 
   /**
-   * At least 0.45, and no more than 0.04 below the best page text.
+   * At least 0.43, and no more than 0.04 below the best page text.
    */
   public function testTheTwoNumbers(): void {
     $guide = $this->guide('custody-basics-guide.pdf');
     $cases = [
       // PDF score, best page-text score, offered.
-      [0.44, 0.00, FALSE],
-      [0.45, 0.00, TRUE],
-      [0.45, 0.49, TRUE],
-      [0.45, 0.50, FALSE],
+      [0.42, 0.00, FALSE],
+      [0.43, 0.00, TRUE],
+      [0.43, 0.47, TRUE],
+      [0.43, 0.48, FALSE],
       [0.56, 0.60, TRUE],
       [0.55, 0.60, FALSE],
       [0.70, 0.60, TRUE],

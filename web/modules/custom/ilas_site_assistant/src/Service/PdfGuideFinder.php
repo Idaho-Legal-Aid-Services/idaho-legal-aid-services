@@ -52,7 +52,7 @@ class PdfGuideFinder {
    */
   public const FETCH = 30;
 
-  public const DEFAULT_MIN_SCORE = 0.45;
+  public const DEFAULT_MIN_SCORE = 0.43;
   public const DEFAULT_MARGIN = 0.04;
   public const DEFAULT_MAX_OFFERS = 2;
 

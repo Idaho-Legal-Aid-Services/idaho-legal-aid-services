@@ -566,7 +566,7 @@ unpublished the PDF is no longer offered, at once.
 
 **When one is offered.** Page text keeps its places; PDFs are searched
 separately and never appear among the results or in the answer text. A PDF is
-offered when its best passage is at least `pdf_passages.min_score` (0.45)
+offered when its best passage is at least `pdf_passages.min_score` (0.43)
 similar to the question and no more than `pdf_passages.margin` (0.04) below
 the best page text, two at most (`pdf_passages.max_offers`).
 

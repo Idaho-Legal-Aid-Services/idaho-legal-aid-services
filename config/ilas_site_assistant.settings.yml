@@ -158,7 +158,7 @@ passage_retrieval:
 pdf_passages:
   mode: 'off'
   extract_server: pantheon_search
-  min_score: 0.45
+  min_score: 0.43
   margin: 0.04
   max_offers: 2
 retrieval_contract:
