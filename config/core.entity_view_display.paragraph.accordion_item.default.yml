@@ -7,10 +7,17 @@ dependencies:
     - field.field.paragraph.accordion_item.field_accordion_file
     - field.field.paragraph.accordion_item.field_accordion_title
     - field.field.paragraph.accordion_item.field_anchor_id
+    - field.field.paragraph.accordion_item.field_job_bilingual
     - field.field.paragraph.accordion_item.field_job_date_posted
-    - field.field.paragraph.accordion_item.field_job_valid_through
-    - field.field.paragraph.accordion_item.field_job_location
     - field.field.paragraph.accordion_item.field_job_employment_type
+    - field.field.paragraph.accordion_item.field_job_exemption
+    - field.field.paragraph.accordion_item.field_job_idaho_bar
+    - field.field.paragraph.accordion_item.field_job_location
+    - field.field.paragraph.accordion_item.field_job_open_until_filled
+    - field.field.paragraph.accordion_item.field_job_salary_range
+    - field.field.paragraph.accordion_item.field_job_valid_through
+    - field.field.paragraph.accordion_item.field_job_work_arrangement
+    - field.field.paragraph.accordion_item.field_position_family
     - paragraphs.paragraphs_type.accordion_item
   module:
     - text

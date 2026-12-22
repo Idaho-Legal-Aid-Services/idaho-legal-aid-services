@@ -8,7 +8,7 @@ dependencies:
     - image.style.large
     - media.type.image
   module:
-    - image
+    - svg_image
 _core:
   default_config_hash: XvmVZ_yi02p9yC65erQMoAF3IWDKwKjXeOuwDTrsws8
 id: media.image.large

@@ -3,13 +3,13 @@ langcode: en
 status: true
 dependencies:
   config:
-    - field.storage.media.field_document_topics
-    - field.storage.media.field_document_type
-    - field.storage.taxonomy_term.field_show_on_forms_page
+    - media.type.document
     - taxonomy.vocabulary.topics
   module:
     - media
+    - options
     - taxonomy
+    - text
     - user
 id: forms_categories
 label: 'Forms Categories'

@@ -6,6 +6,7 @@ dependencies:
     - field.field.node.reports_publications.field_main_content
     - node.type.reports_publications
   module:
+    - content_moderation
     - path
     - text
 id: node.reports_publications.default

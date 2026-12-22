@@ -11,10 +11,14 @@ dependencies:
     - node.type.event
     - node.type.press_entry
     - taxonomy.vocabulary.press_topics
+  content:
+    - 'taxonomy_term:press_topics:65213538-42f2-43eb-aa4a-99554917a296'
+    - 'taxonomy_term:press_topics:6a51d24e-e42f-406c-bb37-7bdc7ebf2852'
   module:
     - datetime
     - node
     - taxonomy
+    - text
     - user
     - views_infinite_scroll
 id: reports_publications_listing
@@ -768,7 +772,12 @@ display:
         - url.query_args
         - 'user.node_grants:view'
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.node.field_body'
+        - 'config:field.storage.node.field_byline'
+        - 'config:field.storage.node.field_featured_image'
+        - 'config:field.storage.node.field_press_topic'
+        - 'config:field.storage.node.field_publication_date'
   block_1:
     id: block_1
     display_title: 'Reports & Publications Block'
@@ -789,4 +798,9 @@ display:
         - url.query_args
         - 'user.node_grants:view'
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.node.field_body'
+        - 'config:field.storage.node.field_byline'
+        - 'config:field.storage.node.field_featured_image'
+        - 'config:field.storage.node.field_press_topic'
+        - 'config:field.storage.node.field_publication_date'

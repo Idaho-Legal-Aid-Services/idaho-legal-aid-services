@@ -5,6 +5,8 @@ dependencies:
   config:
     - block_content.type.homepage_announcement
     - field.storage.block_content.field_announcement_body
+  module:
+    - text
 id: block_content.homepage_announcement.field_announcement_body
 field_name: field_announcement_body
 entity_type: block_content

@@ -13,8 +13,8 @@ dependencies:
     - field.field.paragraph.accordion_item.field_job_exemption
     - field.field.paragraph.accordion_item.field_job_idaho_bar
     - field.field.paragraph.accordion_item.field_job_location
-    - field.field.paragraph.accordion_item.field_job_salary_range
     - field.field.paragraph.accordion_item.field_job_open_until_filled
+    - field.field.paragraph.accordion_item.field_job_salary_range
     - field.field.paragraph.accordion_item.field_job_valid_through
     - field.field.paragraph.accordion_item.field_job_work_arrangement
     - field.field.paragraph.accordion_item.field_position_family
@@ -22,7 +22,6 @@ dependencies:
   module:
     - datetime
     - media_library
-    - options
     - text
 id: paragraph.accordion_item.default
 targetEntityType: paragraph

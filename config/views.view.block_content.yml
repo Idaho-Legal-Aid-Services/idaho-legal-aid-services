@@ -4,7 +4,6 @@ status: true
 dependencies:
   module:
     - block_content
-    - language
     - user
 _core:
   default_config_hash: HfvTcWhiVuvxchoh4DjIkXhKkj9ow2TGgHkLHSvRLq8

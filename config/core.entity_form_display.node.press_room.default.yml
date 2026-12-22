@@ -6,6 +6,7 @@ dependencies:
     - field.field.node.press_room.field_main_content
     - node.type.press_room
   module:
+    - content_moderation
     - path
     - text
 id: node.press_room.default

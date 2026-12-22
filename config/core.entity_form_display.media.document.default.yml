@@ -10,7 +10,6 @@ dependencies:
     - media.type.document
   module:
     - file
-    - options
     - path
 _core:
   default_config_hash: j3PwHXJrIDYYTMBtwbGTChh6m3fzbh9KJyHZ4wJdb1U

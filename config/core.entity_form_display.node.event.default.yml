@@ -4,28 +4,28 @@ status: true
 dependencies:
   config:
     - field.field.node.event.field_content
+    - field.field.node.event.field_description
     - field.field.node.event.field_event__contact
     - field.field.node.event.field_event__date
-    - field.field.node.event.field_description
-    - field.field.node.event.field_featured_image
     - field.field.node.event.field_event__file
-    - field.field.node.event.field_geofield
+    - field.field.node.event.field_event__format
     - field.field.node.event.field_event__link
     - field.field.node.event.field_event__location_address
     - field.field.node.event.field_event__location_name
+    - field.field.node.event.field_featured_image
+    - field.field.node.event.field_geofield
     - field.field.node.event.field_press_topic
     - field.field.node.event.field_tags
     - node.type.event
     - workflows.workflow.basic_editorial
   module:
     - address
+    - content_moderation
     - link
     - media_library
     - path
     - smart_date
     - text
-    - content_moderation
-    - scheduler
 id: node.event.default
 targetEntityType: node
 bundle: event

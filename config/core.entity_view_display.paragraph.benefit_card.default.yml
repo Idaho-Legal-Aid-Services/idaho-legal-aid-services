@@ -9,7 +9,6 @@ dependencies:
     - field.field.paragraph.benefit_card.field_benefit_title
     - paragraphs.paragraphs_type.benefit_card
   module:
-    - options
     - text
 id: paragraph.benefit_card.default
 targetEntityType: paragraph
