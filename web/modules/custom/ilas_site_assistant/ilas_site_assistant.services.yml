@@ -359,6 +359,12 @@ services:
     class: Drupal\ilas_site_assistant\Service\LocalVectorStore
     arguments: ['@database']
 
+  # Finds indexed items whose vectors were lost to a failed embedding request
+  # and has them indexed again (cron and drush ilas:vector-backfill).
+  ilas_site_assistant.vector_chunk_audit:
+    class: Drupal\ilas_site_assistant\Service\VectorChunkAudit
+    arguments: ['@database', '@entity_type.manager', '@ilas_site_assistant.retrieval_configuration', '@state', '@logger.channel.ilas_site_assistant']
+
   # Retrieval measurement (drush ilas:retrieval-probe / ilas:retrieval-eval).
   # Copies of the two retrieval services on a null cache, so a measurement
   # never touches the query cache or the vector backoff flag.

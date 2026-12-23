@@ -50,7 +50,7 @@ services:
       - { name: drush.command }
   ilas_site_assistant.vector_maintenance_commands:
     class: \Drupal\ilas_site_assistant\Commands\VectorMaintenanceCommands
-    arguments: ['@ilas_site_assistant.vector_index_hygiene']
+    arguments: ['@ilas_site_assistant.vector_index_hygiene', '@ilas_site_assistant.vector_chunk_audit']
     tags:
       - { name: drush.command }
   ilas_site_assistant.disambiguation_review_commands:

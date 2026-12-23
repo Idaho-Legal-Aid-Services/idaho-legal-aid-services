@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\ilas_site_assistant\Commands\VectorMaintenanceCommands;
 use Drupal\ilas_site_assistant\Service\RetrievalConfigurationService;
+use Drupal\ilas_site_assistant\Service\VectorChunkAudit;
 use Drupal\ilas_site_assistant\Service\VectorIndexHygieneService;
 use Drupal\search_api\IndexInterface;
 use Drupal\search_api\Item\ItemInterface;
@@ -301,7 +302,64 @@ final class VectorMaintenanceCommandsTest extends TestCase {
       '\\' . VectorMaintenanceCommands::class,
       $service['class'] ?? NULL,
     );
-    $this->assertSame(['@ilas_site_assistant.vector_index_hygiene'], $service['arguments'] ?? NULL);
+    $this->assertSame(
+      ['@ilas_site_assistant.vector_index_hygiene', '@ilas_site_assistant.vector_chunk_audit'],
+      $service['arguments'] ?? NULL,
+    );
+  }
+
+  /**
+   * A backfill indexes again the items that lost a chunk, then reports clean.
+   */
+  public function testVectorBackfillRepairsLostChunks(): void {
+    $hygiene = $this->buildService([
+      'faq_accordion_vector' => $this->buildIndex('pinecone_vector_faq', 10, 10, 0),
+      'assistant_resources_vector' => $this->buildIndex('pinecone_vector_resources', 12, 12, 0),
+    ]);
+
+    $audit = $this->createMock(VectorChunkAudit::class);
+    $audit->expects($this->exactly(2))->method('requeue')->with('faq_accordion_vector', 500)->willReturnOnConsecutiveCalls(
+      ['index_id' => 'faq_accordion_vector', 'short' => 2, 'requeued' => 2, 'given_up' => 0],
+      ['index_id' => 'faq_accordion_vector', 'short' => 0, 'requeued' => 0, 'given_up' => 0],
+    );
+    $audit->method('shortItems')->willReturn([]);
+
+    ob_start();
+    $result = (new VectorMaintenanceCommands($hygiene, $audit))->vectorBackfill('faq_vector', ['until-complete' => TRUE]);
+    $decoded = json_decode((string) ob_get_clean(), TRUE, 512, JSON_THROW_ON_ERROR);
+
+    $this->assertSame(0, $result);
+    $this->assertSame(
+      ['checked' => TRUE, 'passes' => 1, 'requeued' => 2, 'still_short' => 0, 'given_up' => 0],
+      $decoded['chunk_audit'],
+    );
+  }
+
+  /**
+   * A backfill that leaves items short says so and does not report success.
+   */
+  public function testVectorBackfillFailsWhenItemsStayShort(): void {
+    $hygiene = $this->buildService([
+      'faq_accordion_vector' => $this->buildIndex('pinecone_vector_faq', 10, 10, 0),
+      'assistant_resources_vector' => $this->buildIndex('pinecone_vector_resources', 12, 12, 0),
+    ]);
+
+    $short = [['item_id' => 'entity:paragraph/7:en', 'expected' => 1, 'stored' => 0]];
+    $audit = $this->createMock(VectorChunkAudit::class);
+    // Three passes, no more.
+    $audit->expects($this->exactly(3))->method('requeue')->willReturn(
+      ['index_id' => 'faq_accordion_vector', 'short' => 1, 'requeued' => 1, 'given_up' => 0],
+    );
+    $audit->method('shortItems')->willReturn($short);
+
+    ob_start();
+    $result = (new VectorMaintenanceCommands($hygiene, $audit))->vectorBackfill('faq_vector', ['until-complete' => TRUE]);
+    $decoded = json_decode((string) ob_get_clean(), TRUE, 512, JSON_THROW_ON_ERROR);
+
+    $this->assertSame(1, $result);
+    $this->assertSame(3, $decoded['chunk_audit']['passes']);
+    $this->assertSame(3, $decoded['chunk_audit']['requeued']);
+    $this->assertSame(1, $decoded['chunk_audit']['still_short']);
   }
 
 }

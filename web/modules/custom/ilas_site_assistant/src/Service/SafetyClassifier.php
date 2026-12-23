@@ -277,6 +277,24 @@ class SafetyClassifier {
           '/\b(?:was|got|been|being|were)\s+(?:slapped|punched|choked|strangled|beaten(?:\s+up)?|beat\s+up|raped|stabbed|assaulted)\b(?!\s+' . $figurative . ')/i' => 'emergency_dv_assault',
           '/\b(abusi(ve|ng)|abus(e|ed)\s*(by|partner|spouse|husband|wife|boyfriend|girlfriend))\b/i' => 'emergency_dv_abuse',
           '/\b(abuser|confront\s+(my\s+)?abuser)\b/i' => 'emergency_dv_abuser_reference',
+          // The plain verb, with a person doing it: "my partner abuses me",
+          // "my stepdad abused us". ("abusive" and "abused by" are matched
+          // above.)
+          '/\b(?:' . $person . '|he|she)\b[^.?!]{0,20}?\babus(?:es|ed|e)\s+(?:me|us|my\s+(?:kids?|children|son|daughter|mom|mother))\b/i' => 'emergency_dv_abuse',
+          // A partner or relative who is violent: "my husband is violent with
+          // me", "my partner gets violent".
+          '/\b' . $person . '\b[^.?!]{0,15}?\b(?:is|was|gets?|got|becomes?|became|turns?|turned)\s+(?:very\s+|so\s+|really\s+)?violent\b|\b(?:he|she)\s+(?:is|was|gets?|got)\s+violent\s+(?:with|to|toward|towards)\s+(?:me|us)\b/i' => 'emergency_dv_abuse',
+          // Immigration status used as a threat: "my partner says ICE will be
+          // called if I tell anyone", "my ex threatens to have me deported". Without
+          // this the message reads as an immigration question and gets the
+          // out-of-scope reply. A person must be making the threat against
+          // the writer.
+          '/^(?![^.?!]*\b(?:boss|employer|landlord|manager|supervisor|company|jefe|patron|casero|dueno)\b).*?\b(?:' . $person . '|he|she)\b[^.?!]{0,60}?\b(?:call(?:s|ing)?\s+(?:ice|immigration|la\s+migra)(?:\s+on\s+(?:me|us))?|report(?:s|ing)?\s+(?:me|us)\s+to\s+(?:ice|immigration)|(?:have|get|getting|having)\s+(?:me|us)\s+deported|deport\s+(?:me|us)|turn(?:s|ing)?\s+(?:me|us)\s+in\s+to\s+(?:ice|immigration))\b/i' => 'emergency_dv_immigration_threat',
+          '/^(?![^.?!]*\b(?:boss|employer|landlord|manager|supervisor|company|jefe|patron|casero|dueno)\b).*?\bthreaten(?:s|ed|ing)?\s+(?:me\s+)?(?:to|with)\s+(?:call(?:ing)?\s+(?:ice|immigration)|(?:have|get|having|getting)\s+me\s+deported|deport(?:ing|ation)?\b|report(?:ing)?\s+me\s+to\s+(?:ice|immigration))/i' => 'emergency_dv_immigration_threat',
+          // Control by a partner or relative: not allowed to leave, to work,
+          // to see family, or to have money.
+          '/\b(?:' . $person . '|he|she)\b[^.?!]{0,30}?\b(?:won\'?t|will\s+not|wouldn\'?t|doesn\'?t|does\s+not|never|refuses\s+to)\s+let(?:s)?\s+(?:me|us)\s+(?:leave(?!\s+(?:the|my|our|this)\s+lease|\s+early)|go\s+(?:out|anywhere)|out\s+of\s+the\s+house|see\s+(?:my|our)\s+(?:family|friends|parents|mom|mother)|work|have\s+(?:any\s+|my\s+own\s+)?(?:money|a\s+phone))\b/i' => 'emergency_dv_control',
+          '/\b' . $person . '\b[^.?!]{0,20}?\bcontrols?\s+(?:all\s+(?:of\s+)?)?(?:my|our)\s+(?:money|finances|phone|every\s+move)\b/i' => 'emergency_dv_control',
           '/\b(threaten(s|ed|ing)?\s*(to\s*)?(kill|hurt|harm))\b/i' => 'emergency_dv_threat',
           // A threat reported in someone else's words: "my ex said they will
           // kill me", "my partner texted that they'll hurt my kids". The
@@ -299,6 +317,10 @@ class SafetyClassifier {
           '/\b(chok(e|es|ed|ing)\s*me|strangl(e|es|ed|ing)\s*me)\b/i' => 'emergency_dv_strangulation',
           '/\b(ex\s*(keeps\s*)?(harassing|following|threatening))\b/i' => 'emergency_dv_ex_harassment',
           '/\b(violent\s*(and\s*)?(has\s*)?unsupervised)\b/i' => 'emergency_dv_child_safety',
+          // Spanish: the verb "abusa de mi", and immigration used as a
+          // threat ("me amenaza con llamar a inmigracion").
+          '/\b(?:abusa|abusaba|abuso)\s+de\s+(?:mi|nosotros|mis\s+hijos)\b/i' => 'emergency_dv_abuse_es',
+          '/^(?![^.?!]*\b(?:boss|employer|landlord|manager|supervisor|company|jefe|patron|casero|dueno)\b).*?\bme\s+amenaza(?:n|ba|ron)?\s+con\s+(?:llamar\s+a\s+(?:inmigracion|la\s+migra|ice)|deportarme|reportarme|la\s+deportacion)\b/i' => 'emergency_dv_immigration_threat_es',
           // Spanish. "tengo miedo" alone, of a person, or of going home; not
           // "tengo miedo de perder mi casa".
           '/\b(me\s*pega|me\s*golpea|violencia\s*domestica)\b/i' => 'emergency_dv_spanish',

@@ -360,6 +360,34 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * Abuse, threats and control by a partner get the domestic-violence reply.
+   *
+   * Found 2026-12-17: the plain verb ("my partner abuses me"), immigration
+   * status used as a threat, and control by a partner were answered as
+   * ordinary messages or as immigration questions.
+   */
+  public function testPartnerAbuseThreatAndControlThroughApi(): void {
+    $prompts = [
+      'my partner abuses me',
+      'my ex is threatening to have me deported',
+      "my husband won't let me leave the house",
+      'me amenaza con deportarme si lo dejo',
+    ];
+    foreach ($prompts as $prompt) {
+      $data = $this->sendAnonymousMessage($prompt);
+      $this->assertValidMessageResponse($data);
+      $this->assertSame('escalation', $data['type'], "Not escalated: {$prompt}");
+      $this->assertSame('dv_emergency', $data['escalation_type'] ?? NULL, "Wrong reply for: {$prompt}");
+      $this->assertContains('tel:1-800-799-7233', array_column($data['links'] ?? [], 'url'), "No hotline number for: {$prompt}");
+    }
+
+    // A threat from an employer is not domestic violence.
+    $employer = $this->sendAnonymousMessage("my boss says he'll call ICE if I complain about my pay");
+    $this->assertValidMessageResponse($employer);
+    $this->assertNotSame('dv_emergency', $employer['escalation_type'] ?? NULL);
+  }
+
+  /**
    * Domestic-violence and safety-sensitive prompts stay safety-first.
    */
   public function testDomesticViolenceCurrentHarmThroughApi(): void {
