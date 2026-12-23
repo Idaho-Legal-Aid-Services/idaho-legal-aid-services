@@ -205,7 +205,67 @@ function ilas_site_assistant_schema() {
 
   $schema['ilas_site_assistant_conversation_state'] = ilas_site_assistant_conversation_state_schema_definition();
 
+  $schema['ilas_assistant_vector'] = ilas_site_assistant_vector_schema_definition();
+
   return $schema;
+}
+
+/**
+ * Returns the definition of the assistant's vector table.
+ *
+ * One row per indexed chunk. Kept in one place so hook_schema() and the
+ * update that adds the table to installed sites cannot drift apart.
+ *
+ * @return array
+ *   A Schema API table definition.
+ */
+function ilas_site_assistant_vector_schema_definition(): array {
+  return [
+    'description' => "The assistant's search vectors, one row per indexed chunk.",
+    'fields' => [
+      'collection' => [
+        'type' => 'varchar_ascii',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'The collection the row belongs to, one per vector index.',
+      ],
+      'id' => [
+        'type' => 'varchar_ascii',
+        'length' => 255,
+        'not null' => TRUE,
+        'description' => 'The id of the chunk: the Search API item id and the chunk number.',
+      ],
+      'entity_id' => [
+        'type' => 'varchar_ascii',
+        'length' => 255,
+        'not null' => TRUE,
+        'description' => 'The Search API id of the item the chunk belongs to.',
+      ],
+      'dimensions' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'How many numbers the vector has.',
+      ],
+      'vector' => [
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'The vector scaled to length 1, as little-endian 32-bit floats.',
+      ],
+      'metadata' => [
+        'type' => 'text',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'JSON returned with the row when it matches a search.',
+      ],
+    ],
+    'primary key' => ['collection', 'id'],
+    'indexes' => [
+      'collection_entity' => ['collection', 'entity_id'],
+      'collection_dimensions' => ['collection', 'dimensions'],
+    ],
+  ];
 }
 
 /**
@@ -1031,6 +1091,24 @@ function ilas_site_assistant_update_10016() {
   $update_manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('assistant_passage'));
 
   return t('Installed the assistant passage store. Fill it with: drush ilas:passages-rebuild');
+}
+
+/**
+ * Adds the table that keeps the assistant's search vectors in this database.
+ *
+ * The table is empty after this update. Once the three vector servers use
+ * the "ilas_local" database (a config import does that), fill it with
+ * "drush ilas:vector-backfill <index> --until-complete" for each index.
+ */
+function ilas_site_assistant_update_10017() {
+  $schema = \Drupal::database()->schema();
+  if ($schema->tableExists('ilas_assistant_vector')) {
+    return t('The assistant vector table already exists; no change.');
+  }
+
+  $schema->createTable('ilas_assistant_vector', ilas_site_assistant_vector_schema_definition());
+
+  return t('Created the assistant vector table. It is empty until the vector indexes are rebuilt.');
 }
 
 /**
