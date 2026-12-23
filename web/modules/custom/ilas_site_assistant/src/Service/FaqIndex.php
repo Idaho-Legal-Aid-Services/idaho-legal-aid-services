@@ -755,7 +755,34 @@ class FaqIndex {
   }
 
   /**
-   * Returns static identity describing the vector + embedding stack.
+   * Names the vector database a vector index is kept in.
+   *
+   * Read from the index's server, so the response contract reports the
+   * database that answered and not a name written into the code.
+   *
+   * @param string $index_id
+   *   The Search API index id.
+   *
+   * @return string
+   *   The AI Search vector database id, or "unknown".
+   */
+  protected function vectorDatabaseOfIndex(string $index_id): string {
+    try {
+      if ($index_id === '') {
+        return 'unknown';
+      }
+      $index = $this->entityTypeManager->getStorage('search_api_index')->load($index_id);
+      $server = $index ? $index->getServerInstance() : NULL;
+      $database = $server ? (string) ($server->getBackendConfig()['database'] ?? '') : '';
+      return $database !== '' ? $database : 'unknown';
+    }
+    catch (\Throwable $e) {
+      return 'unknown';
+    }
+  }
+
+  /**
+   * Returns the identity describing the vector + embedding stack.
    *
    * Safe to expose: contains no secrets. Used by the response contract to
    * prove which provider/model is wired to FAQ vector retrieval.
@@ -766,7 +793,7 @@ class FaqIndex {
     [$embedding_provider, $embedding_model] = $this->splitEmbeddingsEngine(self::EXPECTED_VECTOR_EMBEDDINGS_ENGINE);
     return [
       'service' => 'faq',
-      'vector_provider' => 'pinecone',
+      'vector_provider' => $this->vectorDatabaseOfIndex($this->hasRetrievalConfiguration() ? (string) $this->retrievalConfiguration->getFaqVectorIndexId() : ''),
       'vector_index_id' => $this->hasRetrievalConfiguration()
         ? $this->retrievalConfiguration->getFaqVectorIndexId()
         : '',

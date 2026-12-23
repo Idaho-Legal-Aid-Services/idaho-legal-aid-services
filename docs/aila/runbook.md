@@ -11,6 +11,54 @@ Related docs:
 
 ## Vector retrieval — live enablement (Pinecone + Voyage)
 
+### Where the vectors are kept (since December 2026)
+
+The search vectors are kept in each environment's own database, in the table
+`ilas_assistant_vector`, and compared in PHP (`LocalVectorStore`, used by AI
+Search through the vector database plugin `ilas_local`). Pinecone is no longer
+called. Voyage still makes the embeddings, for indexing and for each question.
+
+- **Why:** in December 2026 the shared Pinecone account reached its monthly
+  1 GB egress allowance and refused every read on dev, test, live and DDEV.
+  The collections are small (about 1,300 items), so an exact search in the
+  site database is fast (5 to 30 ms on DDEV) and has no allowance to run out.
+- **The server ids still say "pinecone"** (`pinecone_vector_faq`,
+  `pinecone_vector_resources`, `pinecone_vector_passages`). Only their
+  `backend_config.database` changed, from `pinecone` to `ilas_local`. Sections
+  below that speak of Pinecone namespaces describe the collections of that
+  table.
+- **After a deploy that first brings this to an environment**, the table is
+  empty and vector search returns nothing until the indexes are rebuilt:
+
+  ```bash
+  drush ilas:vector-backfill faq_vector --clear-first --until-complete
+  drush ilas:vector-backfill resource_vector --clear-first --until-complete
+  drush ilas:passages-rebuild
+  drush ilas:vector-backfill passage_vector --clear-first --until-complete
+  drush ilas:providers-health
+  ```
+
+  `--clear-first` only empties that environment's own collection.
+- **Check that no chunk was lost.** A Voyage timeout while indexing drops the
+  chunk and still marks the item indexed. This query must return no rows:
+
+  ```sql
+  SELECT sai.index_id, sai.item_id, sai.total_chunks, COUNT(v.id) AS stored
+  FROM search_api_item sai
+  LEFT JOIN ilas_assistant_vector v ON v.entity_id = sai.item_id
+  WHERE sai.index_id IN ('faq_accordion_vector', 'assistant_resources_vector', 'assistant_passages_vector')
+  GROUP BY sai.index_id, sai.item_id, sai.total_chunks
+  HAVING COUNT(v.id) < COALESCE(sai.total_chunks, 1) OR COUNT(v.id) = 0;
+  ```
+
+  Re-index an item it lists by marking it changed first
+  (`$index->trackItemsUpdated('entity:paragraph', ['<id>:<langcode>'])`, then
+  `drush search-api:index <index>`). Indexing it directly without that step
+  deletes its vectors and stores none.
+- **Going back to Pinecone** is a config change: set
+  `backend_config.database` of the three servers back to `pinecone` and
+  rebuild the indexes there.
+
 Vector retrieval and Voyage rerank are *operationally proven*, not merely
 configured. The active config flips both master switches:
 
@@ -25,7 +73,8 @@ voyage:
 Each request returns a public retrieval contract under `response.retrieval`
 that proves which provider/model/index were exercised:
 
-- `vector_provider: pinecone`
+- `vector_provider: ilas_local` (the vectors are kept in the site's own
+  database; `pinecone` until December 2026)
 - `embedding_provider: voyage`
 - `embedding_model: voyage-law-2`
 - `expected_dimensions: 1024`

@@ -4,15 +4,15 @@ status: true
 dependencies:
   module:
     - ai_search
-    - ai_vdb_provider_pinecone
+    - ilas_site_assistant
     - ilas_voyage_ai_provider
 id: pinecone_vector_passages
-name: 'Pinecone Vector Search (Passages)'
-description: 'AI Search backend using Pinecone for semantic search over passages of approved pages.'
+name: 'Vector Search (Passages)'
+description: 'AI Search backend for semantic search over passages of approved pages. The vectors are kept in this site''s database.'
 backend: search_api_ai_search
 backend_config:
   chat_model: gemini__models/gemini-2.0-flash
-  database: pinecone
+  database: ilas_local
   database_settings:
     database_name: ilas-assistant-voyage-1024
     collection: assistant_passages_vector

@@ -1,8 +1,8 @@
 # ILAS Site Assistant — Vector provenance contract tests
 #
-# Asserts that Pinecone + Voyage are operationally proven on representative
-# retrieval queries:
-#   - response.retrieval.vector_provider === 'pinecone'
+# Asserts that vector search + Voyage are operationally proven on
+# representative retrieval queries:
+#   - response.retrieval.vector_provider is 'ilas_local' or 'pinecone'
 #   - response.retrieval.embedding_provider === 'voyage'
 #   - response.retrieval.embedding_model is set
 #   - response.retrieval.vector_result_count > 0

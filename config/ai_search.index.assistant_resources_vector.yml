@@ -1,5 +1,5 @@
 control_field_max_length: false
-exclude_chunk_from_metadata: false
+exclude_chunk_from_metadata: true
 exclude_title: false
 indexing_options:
   field_main_content:

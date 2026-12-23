@@ -586,8 +586,11 @@ function hasVectorProvenance(output, context) {
   if (!retrieval) {
     return grading(false, 'Missing retrieval_contract on response (vector provenance unprovable)');
   }
-  if (retrieval.vector_provider !== 'pinecone') {
-    return grading(false, `Expected vector_provider=pinecone, got ${retrieval.vector_provider ?? 'null'}`);
+  // 'ilas_local' is the vector database kept in the site's own database;
+  // 'pinecone' stays accepted because pointing the search servers back at it
+  // is a config change, and it was the provider until December 2026.
+  if (!['ilas_local', 'pinecone'].includes(retrieval.vector_provider)) {
+    return grading(false, `Expected vector_provider=ilas_local or pinecone, got ${retrieval.vector_provider ?? 'null'}`);
   }
   if (retrieval.embedding_provider !== 'voyage') {
     return grading(false, `Expected embedding_provider=voyage, got ${retrieval.embedding_provider ?? 'null'}`);
