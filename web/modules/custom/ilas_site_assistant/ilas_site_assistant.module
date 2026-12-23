@@ -218,6 +218,21 @@ function ilas_site_assistant_cron() {
       }
     }
 
+    // Queue again any indexed item that has fewer vectors than chunks: an
+    // embedding request that failed while it was indexed. Search API's own
+    // cron indexing then does it again.
+    if (\Drupal::hasService('ilas_site_assistant.vector_chunk_audit')) {
+      try {
+        \Drupal::service('ilas_site_assistant.vector_chunk_audit')->requeueAll();
+      }
+      catch (\Throwable $e) {
+        \Drupal::logger('ilas_site_assistant')->warning('Vector chunk audit failed: @class @error_signature', [
+          '@class' => get_class($e),
+          '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($e),
+        ]);
+      }
+    }
+
     // Run scheduled vector-index hygiene refresh and monitoring snapshots.
     // This is the heaviest cron task — guard with time budget.
     $elapsed = microtime(TRUE) - $start;

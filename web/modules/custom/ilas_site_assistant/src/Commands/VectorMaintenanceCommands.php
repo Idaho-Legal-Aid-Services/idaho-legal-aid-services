@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\ilas_site_assistant\Commands;
 
+use Drupal\ilas_site_assistant\Service\VectorChunkAudit;
 use Drupal\ilas_site_assistant\Service\VectorIndexHygieneService;
 use Drush\Commands\DrushCommands;
 
@@ -17,6 +18,7 @@ final class VectorMaintenanceCommands extends DrushCommands {
    */
   public function __construct(
     protected VectorIndexHygieneService $vectorIndexHygiene,
+    protected ?VectorChunkAudit $chunkAudit = NULL,
   ) {
     parent::__construct();
   }
@@ -133,8 +135,49 @@ final class VectorMaintenanceCommands extends DrushCommands {
       return 1;
     }
 
+    $report['chunk_audit'] = $this->repairLostChunks($index_key, max(1, (int) ($options['batch-size'] ?? 5)));
+
     print json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
-    return 0;
+    return ($report['chunk_audit']['still_short'] ?? 0) > 0 ? 1 : 0;
+  }
+
+  /**
+   * Indexes again the items that lost a chunk to a failed embedding request.
+   *
+   * An embedding request that times out drops its chunk while the item is
+   * still marked as indexed, so a backfill can report "complete" with items
+   * missing. This looks for them, queues them and indexes them, up to three
+   * times.
+   *
+   * @param string $index_key
+   *   The managed index key.
+   * @param int $batch_size
+   *   Search API items per indexing call.
+   *
+   * @return array<string, int|bool>
+   *   What was repaired and what is still short.
+   */
+  protected function repairLostChunks(string $index_key, int $batch_size): array {
+    $result = ['checked' => FALSE, 'passes' => 0, 'requeued' => 0, 'still_short' => 0, 'given_up' => 0];
+    $index_id = $this->vectorIndexHygiene->getManagedIndexId($index_key);
+    if ($this->chunkAudit === NULL || $index_id === NULL) {
+      return $result;
+    }
+    $result['checked'] = TRUE;
+
+    for ($pass = 1; $pass <= 3; $pass++) {
+      $audit = $this->chunkAudit->requeue($index_id, 500);
+      $result['given_up'] = $audit['given_up'];
+      if ($audit['requeued'] === 0) {
+        break;
+      }
+      $result['passes'] = $pass;
+      $result['requeued'] += $audit['requeued'];
+      $this->vectorIndexHygiene->backfillIndex($index_key, $batch_size, 1, 0, TRUE, FALSE);
+    }
+
+    $result['still_short'] = count($this->chunkAudit->shortItems($index_id, 500));
+    return $result;
   }
 
   /**

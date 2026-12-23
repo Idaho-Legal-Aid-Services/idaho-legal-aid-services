@@ -39,22 +39,33 @@ called. Voyage still makes the embeddings, for indexing and for each question.
   ```
 
   `--clear-first` only empties that environment's own collection.
-- **Check that no chunk was lost.** A Voyage timeout while indexing drops the
-  chunk and still marks the item indexed. This query must return no rows:
+- **Lost chunks are found and indexed again automatically.** A Voyage timeout
+  while indexing drops the chunk and still marks the item indexed.
+  `VectorChunkAudit` compares the tracker's chunk count of each indexed item
+  with the vectors stored, and marks the short items changed:
+  - `drush ilas:vector-backfill` does this after indexing, up to three times,
+    and prints the result under `chunk_audit`. It exits 1 when
+    `still_short` is not 0.
+  - cron does it on every run, so an item an editor saved during a Voyage
+    timeout is indexed again by a later run. Each queued item is logged as a
+    warning; after five tries an item is left alone and logged as an error.
+
+  To look by hand, this query must return no rows:
 
   ```sql
   SELECT sai.index_id, sai.item_id, sai.total_chunks, COUNT(v.id) AS stored
   FROM search_api_item sai
   LEFT JOIN ilas_assistant_vector v ON v.entity_id = sai.item_id
   WHERE sai.index_id IN ('faq_accordion_vector', 'assistant_resources_vector', 'assistant_passages_vector')
+    AND sai.status = 0
   GROUP BY sai.index_id, sai.item_id, sai.total_chunks
   HAVING COUNT(v.id) < COALESCE(sai.total_chunks, 1) OR COUNT(v.id) = 0;
   ```
 
-  Re-index an item it lists by marking it changed first
-  (`$index->trackItemsUpdated('entity:paragraph', ['<id>:<langcode>'])`, then
-  `drush search-api:index <index>`). Indexing it directly without that step
-  deletes its vectors and stores none.
+  Never index an item directly (`$index->indexSpecificItems()`) without
+  marking it changed first (`$index->trackItemsUpdated()`): AI Search resumes
+  from the chunk count it recorded, deletes the item's vectors and stores
+  none.
 - **Going back to Pinecone** is a config change: set
   `backend_config.database` of the three servers back to `pinecone` and
   rebuild the indexes there.
