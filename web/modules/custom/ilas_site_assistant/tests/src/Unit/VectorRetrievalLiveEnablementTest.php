@@ -70,8 +70,8 @@ final class VectorRetrievalLiveEnablementTest extends TestCase {
     $this->assertFileExists($script);
     $contents = file_get_contents($script) ?: '';
 
-    $this->assertStringContainsString("'pinecone'", $contents,
-      'Smoke must assert vector_provider === pinecone.');
+    $this->assertStringContainsString("['ilas_local', 'pinecone'].includes(retrieval.vector_provider)", $contents,
+      'Smoke must assert vector_provider is a real vector database.');
     $this->assertStringContainsString("'voyage'", $contents,
       'Smoke must assert embedding_provider === voyage.');
     $this->assertStringContainsString('vector_result_count_zero', $contents,
@@ -90,7 +90,7 @@ final class VectorRetrievalLiveEnablementTest extends TestCase {
     $this->assertFileExists($runbook);
     $contents = file_get_contents($runbook) ?: '';
 
-    $this->assertStringContainsString('vector_provider: pinecone', $contents);
+    $this->assertStringContainsString('vector_provider: ilas_local', $contents);
     $this->assertStringContainsString('embedding_provider: voyage', $contents);
     $this->assertStringContainsString('embedding_model: voyage-law-2', $contents);
     $this->assertStringContainsString('run-vector-provenance-smoke.js', $contents);

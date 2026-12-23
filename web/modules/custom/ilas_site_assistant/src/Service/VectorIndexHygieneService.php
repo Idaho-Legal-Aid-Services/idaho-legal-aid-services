@@ -533,6 +533,7 @@ final class VectorIndexHygieneService {
     $server = $index->getServerInstanceIfAvailable();
     if ($server instanceof ServerInterface) {
       $backend = $server->getBackendConfig();
+      $observed['database'] = $backend['database'] ?? NULL;
       $observed['metric'] = $backend['database_settings']['metric'] ?? NULL;
       $observed['embeddings_engine'] = $backend['embeddings_engine'] ?? NULL;
       $observed['dimensions'] = isset($backend['embeddings_engine_configuration']['dimensions'])

@@ -163,7 +163,9 @@ final class VectorMaintenanceCommands extends DrushCommands {
     return [
       'index_id' => $index_snapshot['index_id'] ?? '',
       'backend_id' => $observed['server_id'] ?? ($expected['server_id'] ?? NULL),
-      'vector_provider' => $this->inferVectorProvider($observed['server_id'] ?? ($expected['server_id'] ?? NULL)),
+      'vector_provider' => is_string($observed['database'] ?? NULL) && $observed['database'] !== ''
+        ? $observed['database']
+        : $this->inferVectorProvider($observed['server_id'] ?? ($expected['server_id'] ?? NULL)),
       'embeddings_engine' => $embeddings_engine,
       'embedding_provider' => $embedding_provider,
       'embedding_model' => $embedding_model,
@@ -213,6 +215,10 @@ final class VectorMaintenanceCommands extends DrushCommands {
 
   /**
    * Infers the vector provider from the Search API server identifier.
+   *
+   * Only used when the snapshot does not say which vector database the server
+   * uses. The server ids still carry "pinecone" from when the vectors were
+   * kept there, so this guess is wrong once they are kept elsewhere.
    */
   protected function inferVectorProvider(?string $server_id): ?string {
     if (!is_string($server_id) || $server_id === '') {

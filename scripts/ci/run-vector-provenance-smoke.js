@@ -11,7 +11,8 @@
  *   - For retrieval-eligible queries:
  *     * retrieval.vector_result_count > 0
  *     * at least one source_class ends in '_vector'
- *   - retrieval.vector_provider === 'pinecone'
+ *   - retrieval.vector_provider is 'ilas_local' (the site's own database) or
+ *     'pinecone'
  *   - retrieval.embedding_provider === 'voyage'
  *   - retrieval.embedding_model is set (e.g. voyage-law-2)
  *   - If voyage rerank is enabled, retrieval.rerank.used === true on at
@@ -128,7 +129,7 @@ function assertContract(report, item, data) {
   const summary = summarizeAssistantResponse(data);
 
   // Provider/model identity must always be present.
-  if (retrieval.vector_provider !== 'pinecone') {
+  if (!['ilas_local', 'pinecone'].includes(retrieval.vector_provider)) {
     fail(report, 'missing_vector_provider', { query, got: retrieval.vector_provider ?? null });
     return false;
   }

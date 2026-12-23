@@ -353,6 +353,12 @@ services:
     class: Drupal\ilas_site_assistant\Service\PassageRetriever
     arguments: ['@entity_type.manager', '@config.factory', '@cache.default', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.source_eligibility', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.source_governance']
 
+  # The assistant's search vectors, kept in this site's database and compared
+  # in PHP. Used by the "ilas_local" vector database plugin of AI Search.
+  ilas_site_assistant.local_vector_store:
+    class: Drupal\ilas_site_assistant\Service\LocalVectorStore
+    arguments: ['@database']
+
   # Retrieval measurement (drush ilas:retrieval-probe / ilas:retrieval-eval).
   # Copies of the two retrieval services on a null cache, so a measurement
   # never touches the query cache or the vector backoff flag.

@@ -664,15 +664,16 @@ if ($pinecone_key) {
 }
 
 /**
- * Per-environment Pinecone namespaces.
+ * Per-environment vector collections.
  *
- * Every environment shares the one Pinecone index and API key. Live keeps the
- * namespaces committed in search_api.server.pinecone_vector_*.yml; every other
- * environment (Pantheon dev/test/multidev, DDEV) writes to "<namespace>-<env>"
- * so a reindex or clear there can never touch live's vectors, and stale
- * vectors from one environment can no longer surface in another.
+ * The assistant's search vectors are kept in each environment's own database
+ * (table ilas_assistant_vector, vector database "ilas_local"), so one
+ * environment can never read another's. The collection names below still get
+ * an "-<env>" suffix outside live. That mattered while every environment
+ * shared one Pinecone index, and it is kept so that pointing the servers back
+ * at Pinecone stays a config change.
  *
- * After changing environments (or on first use) rebuild the local namespaces:
+ * To fill or rebuild an environment's collections:
  *   drush ilas:vector-backfill faq_vector --clear-first --until-complete
  *   drush ilas:vector-backfill resource_vector --clear-first --until-complete
  *   drush ilas:passages-rebuild
