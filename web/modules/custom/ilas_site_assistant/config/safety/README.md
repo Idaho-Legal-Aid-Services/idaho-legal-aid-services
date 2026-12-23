@@ -38,9 +38,23 @@ Do not edit the file by hand. `SafetySpellingWordListTest` fails when it is out 
 3. Run `npm run test:fast`. `SafetyMisspelledTwinsTest` holds 1,870 generated misspellings that
    must each keep their result.
 
+## An incremental update, 17 December 2026
+
+The rebuild above needs every source file. The site-vocabulary file of the first build was not
+kept, and a vocabulary regenerated from the site's pages is not the same list: used for a full
+rebuild it protected a stray word ("nother") and one misspelled crisis message stopped being
+recognised. So the update of 17 December, after eleven repair words were added, was incremental:
+
+- every protected word of the previous build is kept, except words that became repair words;
+- from a full rebuild with the re-fetched sources, only the words within repair distance of a
+  **new** repair word are added.
+
+4,289 words became 4,467. When the repair words change again and the previous build's sources are
+not all at hand, do the same: it never changes how an existing repair word behaves.
+
 ## Sources of the protected words, 11 December 2026
 
-Only words within repair distance of a repair word are kept: 4,289 of about 684,000 (rebuilt 16 December 2026 from the same sources, after "gave" became a repair word).
+Only words within repair distance of a repair word are kept: 4,289 of about 684,000 (rebuilt 16 December 2026 from the same sources, after "gave" became a repair word; 4,467 after the incremental update of 17 December, above).
 
 | Source | Version | Licence |
 |---|---|---|
