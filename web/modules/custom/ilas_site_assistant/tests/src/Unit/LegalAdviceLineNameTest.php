@@ -104,6 +104,26 @@ final class LegalAdviceLineNameTest extends TestCase {
   }
 
   /**
+   * A form that will not work is not a legal question.
+   *
+   * "What should I do?" after a report that the online application fails
+   * asks how to get past the form. It was refused as a request for advice.
+   */
+  public function testFormTroubleIsNotRefused(): void {
+    foreach ([
+      'The online application will not let me pick my county. What should I do?',
+      'Your website form is broken, what should I do',
+      "I can't submit the application form online, what do I do?",
+    ] as $message) {
+      $this->assertFalse((bool) ($this->filter->check($message)['violation'] ?? FALSE), $message);
+    }
+
+    // The same words about a legal problem are still a request for advice.
+    $refused = $this->filter->check('My landlord will not fix the heat. What should I do, should I sue him?');
+    $this->assertTrue((bool) ($refused['violation'] ?? FALSE));
+  }
+
+  /**
    * A request for advice is still a request for advice.
    */
   #[DataProvider('askingForAdvice')]

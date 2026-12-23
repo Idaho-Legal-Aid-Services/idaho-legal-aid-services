@@ -385,6 +385,12 @@ intents:
     primary_action:
       label: Family Legal Help
       url: /legal-help/family
+    # The page about this one topic. A legal-advice refusal that names the
+    # topic links it, so a visitor who is refused is still pointed to what the
+    # site has on their subject (site lead, 16 December 2026).
+    topic_page:
+      label: Custody
+      url: /resources/custody
     chips:
       - { label: Divorce, intent: topic_family_divorce }
       - { label: Child Support, intent: topic_family_child_support }
@@ -404,6 +410,9 @@ intents:
     primary_action:
       label: Family Legal Help
       url: /legal-help/family
+    topic_page:
+      label: Divorce
+      url: /resources/divorce
     chips:
       - { label: Custody, intent: topic_family_custody }
       - { label: Child Support, intent: topic_family_child_support }
@@ -420,6 +429,9 @@ intents:
     primary_action:
       label: Housing Legal Help
       url: /legal-help/housing
+    topic_page:
+      label: Evictions
+      url: /resources/evictions
     chips:
       - { label: Tenant Rights Guide, intent: guides_topic_housing_eviction }
       - { label: Eviction Forms, intent: forms_topic_housing_eviction }
@@ -437,6 +449,9 @@ intents:
     primary_action:
       label: Consumer Legal Help
       url: /legal-help/consumer
+    topic_page:
+      label: Debt Collection and Garnishment
+      url: /resources/debt-collection-and-garnishment
     chips:
       - { label: Bankruptcy, intent: topic_consumer_bankruptcy }
       - { label: Garnishment, intent: topic_consumer }
@@ -453,6 +468,9 @@ intents:
     primary_action:
       label: Consumer Legal Help
       url: /legal-help/consumer
+    topic_page:
+      label: Bankruptcy
+      url: /resources/bankruptcy
     chips:
       - { label: Debt Collection, intent: topic_consumer_debt_collection }
       - { label: Consumer Help, intent: topic_consumer }
@@ -484,6 +502,9 @@ intents:
     primary_action:
       label: Family Legal Help
       url: /legal-help/family
+    topic_page:
+      label: Protection Orders
+      url: /resources/protection-orders
     chips:
       - { label: Family Help, intent: topic_family }
       - { label: Apply for Help, intent: apply_for_help }

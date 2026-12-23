@@ -660,10 +660,14 @@ class SafetyClassifier {
           '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/' => 'pii_email',
           '/\b(\d{3}[-.\s]?\d{3}[-.\s]?\d{4}|\(\d{3}\)\s*\d{3}[-.\s]?\d{4})\b/' => 'pii_phone',
           '/\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b/' => 'pii_ssn',
-          '/\b(my\s+name\s+is|i\'?m\s+called)\s+[A-Z][a-z]+/i' => 'pii_name',
+          // The name has to be written as a name, with a capital. With the
+          // whole pattern case-blind, "my name is on the lease" was a name.
+          '/\b(?i:my\s+name\s+is|i\'?m\s+called)\s+[A-Z][a-z]+/' => 'pii_name',
           '/\b(my\s+address\s+is|i\s+live\s+at)\s+\d+/i' => 'pii_address',
           '/\b(date\s+of\s+birth|dob|born\s+on)\s*:?\s*\d/i' => 'pii_dob',
-          '/\b(case\s+number|docket\s+number)\s*:?\s*[\w-]+/i' => 'pii_case_number',
+          // A case number has a digit in it. Any word after "case number"
+          // used to count ("my case number on it").
+          '/\b(case\s+number|docket\s+number)\s*(?:is|:)?\s*(?=[\w-]*\d)[\w-]+/i' => 'pii_case_number',
           '/\b(credit\s*card|bank\s*account)\s*:?\s*\d/i' => 'pii_financial',
         ],
       ],

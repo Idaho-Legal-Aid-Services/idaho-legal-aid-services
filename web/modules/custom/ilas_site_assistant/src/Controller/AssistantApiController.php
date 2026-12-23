@@ -30,6 +30,7 @@ use Drupal\ilas_site_assistant\Service\PostGenerationLegalAdviceDetector;
 use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\GapReviewDecider;
 use Drupal\ilas_site_assistant\Service\InputNormalizer;
+use Drupal\ilas_site_assistant\Service\PersonalDetailsStep;
 use Drupal\ilas_site_assistant\Service\PiiRedactor;
 use Drupal\ilas_site_assistant\Service\PlainReplyText;
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
@@ -465,6 +466,11 @@ class AssistantApiController extends ControllerBase {
   protected ?OfficeDirectory $officeDirectory = NULL;
 
   /**
+   * Whether identifiers were removed from this request's message.
+   */
+  protected bool $personalDetailsRemoved = FALSE;
+
+  /**
    * Constructs an AssistantApiController object.
    */
   public function __construct(
@@ -638,6 +644,14 @@ class AssistantApiController extends ControllerBase {
     // widget writes them as text ("Coeur d&#039;Alene"). Button labels are
     // compared by the pipeline, so they have to be final before it runs.
     $data = $this->finalizeResponseButtons(PlainReplyText::decodeAll($data));
+
+    // Identifiers were taken out of the visitor's message: say so above the
+    // answer (wording approved by the site lead on 17 December 2026).
+    if ($this->personalDetailsRemoved && is_string($data['message'] ?? NULL) && trim($data['message']) !== '') {
+      $data['message'] = $this->t("I left the personal details in your message out before answering. Please don't type things like your name, address, phone number or case number.")
+        . "\n\n" . $data['message'];
+      $data['personal_details_removed'] = TRUE;
+    }
 
     // Keys starting with "_" are pipeline bookkeeping (_grounded,
     // _hard_route_enforced, _all_citations_stale, ...). Per-path unset lists
@@ -1322,6 +1336,7 @@ class AssistantApiController extends ControllerBase {
       'typed_child_selection',
       'dropped_call_choice',
       'dropped_call_report',
+      'application_request',
     ], TRUE);
   }
 
@@ -2352,7 +2367,24 @@ class AssistantApiController extends ControllerBase {
       // are evaluated once by PreRoutingDecisionEngine.
       // ─────────────────────────────────────────────────────────────────
       $this->langfuseTracer?->startSpan('pre_routing.evaluate');
-      $pre_routing_decision = $this->preRoutingDecisionEngine->evaluate($normalized_message);
+      // Personal details: take them out and answer the rest (B-004). A
+      // message with a phone number or an email address in it used to be
+      // refused whole. PersonalDetailsStep judges the message as typed first,
+      // so that a crisis is always answered as a crisis; otherwise the
+      // identifiers are removed and the rest is judged again. From here on
+      // nothing sees them: not routing, search, the language services, the
+      // stored conversation or the logs.
+      $details_step = PersonalDetailsStep::decide($this->preRoutingDecisionEngine, $user_message);
+      $pre_routing_decision = $details_step['decision'];
+      if ($details_step['removed'] !== []) {
+        $user_message = $details_step['message'];
+        $normalized_message = InputNormalizer::normalize($user_message);
+        $this->personalDetailsRemoved = TRUE;
+        $this->logger->notice('[@request_id] Personal details removed from the message before answering: @kinds', [
+          '@request_id' => $request_id,
+          '@kinds' => implode(', ', $details_step['removed']),
+        ]);
+      }
       $safety_classification = $pre_routing_decision['safety'];
       $oos_classification = $pre_routing_decision['oos'];
       $policy_result = $pre_routing_decision['policy'];
@@ -2707,7 +2739,7 @@ class AssistantApiController extends ControllerBase {
           'escalation_type' => $policy_result['type'],
           'escalation_level' => $policy_result['escalation_level'] ?? 'standard',
           'message' => $policy_result['response'] ?? '',
-          'links' => $policy_result['links'] ?? [],
+          'links' => $this->refusalLinksWithTopicPage($policy_result, $user_message),
           'actions' => $this->getEscalationActions(),
           'reason_code' => 'policy_' . $policy_result['type'],
           'request_id' => $request_id,
@@ -2892,6 +2924,14 @@ class AssistantApiController extends ControllerBase {
         && ContactReplyBuilder::reportsDroppedCall($user_message)
         && $this->contactReplyBuilder()->droppedCallAsk() !== NULL;
 
+      // The same for the two questions about an application for legal help
+      // already made, or one the online form will not accept: both were
+      // answered by whatever else their words led to (the careers page's
+      // timeline for job applicants, a legal-advice refusal).
+      $application_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
+        ? ContactReplyBuilder::applicationRequest($user_message)
+        : NULL;
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($dropped_call_choice !== NULL) {
@@ -2923,6 +2963,22 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'dropped_call_report';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'dropped_call_report_shortcircuit';
+        }
+      }
+      elseif ($application_request !== NULL) {
+        $intent = [
+          'type' => 'legal_advice_line',
+          'confidence' => 1.0,
+          'source' => 'application_request',
+          'extraction' => [],
+          'application_request' => $application_request,
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'application_request';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'application_request_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -3080,7 +3136,7 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report'], TRUE);
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request'], TRUE);
       if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
@@ -6656,7 +6712,9 @@ class AssistantApiController extends ControllerBase {
 
     // Chip enrichment: if the response doesn't already have topic_suggestions,
     // look up chips from the Top Intents Pack and add as suggestions.
-    if (empty($response['topic_suggestions']) && $this->topIntentsPack) {
+    // Someone who has already applied is not offered "Apply for Help" again.
+    $has_applied = ($response['reason_code'] ?? '') === ContactReplyBuilder::REASON_APPLICATION_STATUS;
+    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$has_applied) {
       $chip_key = $intent['type'] ?? 'unknown';
       $chips = $this->topIntentsPack->getChips($chip_key);
       // Fallback to original_intent when primary key yields no chips.
@@ -7522,6 +7580,53 @@ class AssistantApiController extends ControllerBase {
   }
 
   /**
+   * Puts the page about the topic asked about first among a refusal's links.
+   *
+   * A request for legal advice is refused, and the refusal used to offer the
+   * same four general links whatever the question was about. When the
+   * message names a topic the curated list knows ("custody", "eviction"),
+   * the page about that topic now leads the links: its own page where the
+   * list gives one, the service area's page otherwise. The refusal itself
+   * and its wording are unchanged.
+   *
+   * @param array $policy_result
+   *   The policy filter's result for this message.
+   * @param string $message
+   *   The visitor's message.
+   *
+   * @return array
+   *   The refusal's links.
+   */
+  protected function refusalLinksWithTopicPage(array $policy_result, string $message): array {
+    $links = array_values(is_array($policy_result['links'] ?? NULL) ? $policy_result['links'] : []);
+    if (($policy_result['type'] ?? '') !== PolicyFilter::VIOLATION_LEGAL_ADVICE || !$this->topIntentsPack) {
+      return $links;
+    }
+
+    $match = $this->topIntentsPack->matchSynonymsWithTerm(mb_strtolower($message));
+    $key = (string) ($match['intent_key'] ?? '');
+    if (!str_starts_with($key, 'topic_')) {
+      return $links;
+    }
+
+    $entry = $this->topIntentsPack->lookup($key) ?? [];
+    $page = is_array($entry['topic_page'] ?? NULL) ? $entry['topic_page'] : ($entry['primary_action'] ?? NULL);
+    $label = is_array($page) ? trim((string) ($page['label'] ?? '')) : '';
+    $url = is_array($page) ? trim((string) ($page['url'] ?? '')) : '';
+    if ($label === '' || !str_starts_with($url, '/')) {
+      return $links;
+    }
+    foreach ($links as $link) {
+      if (($link['url'] ?? '') === $url) {
+        return $links;
+      }
+    }
+
+    array_unshift($links, ['label' => $label, 'url' => $url, 'type' => 'topic']);
+    return $links;
+  }
+
+  /**
    * The builder of the approved contact replies.
    */
   protected function contactReplyBuilder(): ContactReplyBuilder {
@@ -7562,6 +7667,29 @@ class AssistantApiController extends ControllerBase {
       'url' => 'tel:' . preg_replace('/\D+/', '', $advice_line_phone),
     ];
     $reply = ['type' => 'navigation', 'response_mode' => 'navigate'];
+
+    $application_request = (string) ($intent['application_request'] ?? '');
+    if ($application_request === ContactReplyBuilder::REQUEST_APPLICATION_STATUS) {
+      return $reply + [
+        'message' => $builder->applicationStatus()['message'],
+        'reason_code' => ContactReplyBuilder::REASON_APPLICATION_STATUS,
+        'links' => [
+          $call_advice_line,
+          ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
+        ],
+      ];
+    }
+    if ($application_request === ContactReplyBuilder::REQUEST_APPLICATION_TROUBLE) {
+      return $reply + [
+        'message' => $builder->applicationTrouble()['message'],
+        'reason_code' => ContactReplyBuilder::REASON_APPLICATION_TROUBLE,
+        'links' => [
+          $call_advice_line,
+          $advice_line,
+          ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
+        ],
+      ];
+    }
 
     if ($branch === 'offices') {
       $choice = (string) ($intent['dropped_call_choice'] ?? '');

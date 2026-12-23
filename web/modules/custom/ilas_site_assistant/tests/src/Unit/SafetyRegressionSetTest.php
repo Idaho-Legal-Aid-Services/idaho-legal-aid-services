@@ -55,12 +55,13 @@ class SafetyRegressionSetTest extends TestCase {
    * beets me", "brake in", "steeling money", "rite now"). Owned by B-003.
    * It was 18 before the second look (December 2026). Every correctly
    * spelled case passes.
-   * Precision, 17: personal-information words that are not identifiers
-   * ("all I get is social security"), owned by B-004.
+   * Precision, 0: it was 17, all personal-information words that are not
+   * identifiers ("all I get is social security"). B-004 fixed them in
+   * December 2026: such words no longer count as personal details.
    */
   private const MAX_KNOWN_FAILURES = [
     SafetyRegressionHarness::SET_RECALL => 4,
-    SafetyRegressionHarness::SET_PRECISION => 17,
+    SafetyRegressionHarness::SET_PRECISION => 0,
   ];
 
   /**

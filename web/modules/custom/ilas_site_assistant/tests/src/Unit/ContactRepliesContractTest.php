@@ -226,6 +226,32 @@ final class ContactRepliesContractTest extends TestCase {
   }
 
   /**
+   * The two questions about an application get their replies and links.
+   */
+  public function testApplicationReplies(): void {
+    $status = $this->reply(
+      ['type' => 'legal_advice_line', 'application_request' => ContactReplyBuilder::REQUEST_APPLICATION_STATUS],
+      'I already applied. How long until someone calls me?'
+    );
+    $this->assertStringStartsWith('Thank you for applying. Once your application has been reviewed, an intake specialist will contact you.', $status['message']);
+    $this->assertSame(ContactReplyBuilder::REASON_APPLICATION_STATUS, $status['reason_code']);
+    $this->assertContains('tel:2087467541', $this->buttonUrls($status));
+    $this->assertNotContains('Apply for Help', $this->buttonLabels($status), 'They have applied already.');
+
+    $trouble = $this->reply(
+      ['type' => 'legal_advice_line', 'application_request' => ContactReplyBuilder::REQUEST_APPLICATION_TROUBLE],
+      'The online application will not let me pick my county. What should I do?'
+    );
+    $this->assertStringStartsWith('Sorry the online application is giving you trouble. You can apply by phone instead: call 208-746-7541', $trouble['message']);
+    $this->assertSame(ContactReplyBuilder::REASON_APPLICATION_TROUBLE, $trouble['reason_code']);
+    $this->assertContains('tel:2087467541', $this->buttonUrls($trouble));
+
+    // Without that marker the advice line intent keeps its own reply.
+    $plain = $this->reply('legal_advice_line', 'legal advice line');
+    $this->assertStringStartsWith('Our Legal Advice Line can help', $plain['message']);
+  }
+
+  /**
    * The question "Do I qualify?" gets the approved reply and its links.
    */
   public function testEligibility(): void {
