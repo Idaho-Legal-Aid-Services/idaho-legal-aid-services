@@ -8,8 +8,6 @@ dependencies:
     - field.field.paragraph.quick_fact.field_stat_label
     - field.field.paragraph.quick_fact.field_stat_number
     - paragraphs.paragraphs_type.quick_fact
-  module:
-    - text
 id: paragraph.quick_fact.default
 targetEntityType: paragraph
 bundle: quick_fact

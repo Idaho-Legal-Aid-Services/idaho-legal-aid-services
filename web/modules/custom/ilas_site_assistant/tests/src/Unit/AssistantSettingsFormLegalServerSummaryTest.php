@@ -122,6 +122,14 @@ final class AssistantSettingsFormLegalServerSummaryTest extends TestCase {
         return strtr((string) $template, array_map(static fn(mixed $value): string => (string) $value, $args));
       }
 
+      /**
+       * {@inheritdoc}
+       */
+      public function selectPluralForm(int|float $count, string $string, ?string $langcode = NULL): string {
+        $forms = explode("\03", $string);
+        return $count == 1 ? $forms[0] : ($forms[1] ?? $forms[0]);
+      }
+
     });
 
     return $form;

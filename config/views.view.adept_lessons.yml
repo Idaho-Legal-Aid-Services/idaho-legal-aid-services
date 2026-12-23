@@ -4,11 +4,10 @@ status: true
 dependencies:
   config:
     - core.entity_view_mode.node.teaser
-    - field.storage.node.field_adept_lesson_number
-    - field.storage.node.field_adept_module
     - node.type.adept_lesson
   module:
     - node
+    - options
     - user
 id: adept_lessons
 label: 'ADEPT Lessons'
@@ -113,6 +112,13 @@ display:
       header: {  }
       footer: {  }
       display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - 'user.node_grants:view'
+        - user.permissions
+      tags: {  }
   page_1:
     id: page_1
     display_title: 'Module 1'
@@ -194,6 +200,13 @@ display:
       display_description: 'ADEPT Module 1 lesson listing'
       display_extenders: {  }
       path: education/adept/module-1
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - 'user.node_grants:view'
+        - user.permissions
+      tags: {  }
   page_2:
     id: page_2
     display_title: 'Module 2'
@@ -275,3 +288,10 @@ display:
       display_description: 'ADEPT Module 2 lesson listing'
       display_extenders: {  }
       path: education/adept/module-2
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - 'user.node_grants:view'
+        - user.permissions
+      tags: {  }

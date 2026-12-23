@@ -6,6 +6,7 @@ dependencies:
     - core.entity_view_mode.node.teaser
     - field.field.node.press_entry.field_body
     - field.field.node.press_entry.field_byline
+    - field.field.node.press_entry.field_featured_image
     - field.field.node.press_entry.field_press_topic
     - field.field.node.press_entry.field_publication_date
     - node.type.press_entry

@@ -3,14 +3,12 @@ langcode: en
 status: true
 dependencies:
   config:
-    - field.storage.media.field_document_topics
-    - field.storage.media.field_document_type
     - field.storage.media.field_media_document
     - media.type.document
-    - taxonomy.vocabulary.topics
   module:
     - file
     - media
+    - options
     - taxonomy
     - user
 id: forms
@@ -448,7 +446,8 @@ display:
         - url
         - url.query_args
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.media.field_media_document'
   page_1:
     id: page_1
     display_title: 'Forms by Topic'
@@ -466,4 +465,5 @@ display:
         - url
         - url.query_args
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.media.field_media_document'

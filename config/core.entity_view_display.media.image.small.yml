@@ -8,7 +8,7 @@ dependencies:
     - image.style.medium
     - media.type.image
   module:
-    - image
+    - svg_image
 _core:
   default_config_hash: oNuUpNpfOugaAqlzHs15IqaiRyvOkSFLkrel0JSPaCs
 id: media.image.small

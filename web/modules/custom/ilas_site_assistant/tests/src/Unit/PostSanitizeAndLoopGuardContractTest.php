@@ -13,7 +13,6 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Flood\FloodInterface;
-use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\ilas_site_assistant\Controller\AssistantApiController;
 use Drupal\ilas_site_assistant\Service\AnalyticsLogger;
 use Drupal\ilas_site_assistant\Service\AssistantFlowRunner;
@@ -23,6 +22,7 @@ use Drupal\ilas_site_assistant\Service\IntentRouter;
 use Drupal\ilas_site_assistant\Service\LlmEnhancer;
 use Drupal\ilas_site_assistant\Service\PolicyFilter;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
+use Drupal\Tests\ilas_site_assistant\Support\PassThroughTranslation;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -72,7 +72,7 @@ class PostSanitizeAndLoopGuardContractTest extends TestCase {
       }
 
     });
-    $container->set('string_translation', $this->createStub(TranslationInterface::class));
+    $container->set('string_translation', new PassThroughTranslation());
     $container->set('config.factory', $configFactory);
 
     \Drupal::setContainer($container);

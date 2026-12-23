@@ -156,6 +156,7 @@ module:
   tagify_user_list: 0
   taxonomy: 0
   text: 0
+  text_with_summary: 0
   tmgmt: 0
   tmgmt_config: 0
   tmgmt_content: 0

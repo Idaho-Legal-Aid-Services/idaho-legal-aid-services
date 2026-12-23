@@ -7,7 +7,6 @@ dependencies:
   module:
     - file
     - media
-    - svg_image
     - user
 _core:
   default_config_hash: kOTUk5XWeupgBOJuRRarCiDcFKVZcvaW-FT5MTzrML8
@@ -880,7 +879,8 @@ display:
         - url.query_args
         - user
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.media.field_media_document'
   media_page_list:
     id: media_page_list
     display_title: Media
@@ -908,4 +908,5 @@ display:
         - url.query_args
         - user
         - user.permissions
-      tags: {  }
+      tags:
+        - 'config:field.storage.media.field_media_document'

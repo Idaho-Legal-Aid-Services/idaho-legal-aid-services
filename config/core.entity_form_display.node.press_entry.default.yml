@@ -10,6 +10,7 @@ dependencies:
     - field.field.node.press_entry.field_publication_date
     - node.type.press_entry
   module:
+    - content_moderation
     - datetime
     - media_library
     - path

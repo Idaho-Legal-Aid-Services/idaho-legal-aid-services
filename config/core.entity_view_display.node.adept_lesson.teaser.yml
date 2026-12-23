@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - core.entity_view_mode.node.teaser
+    - field.field.node.adept_lesson.field_adept_attachments
     - field.field.node.adept_lesson.field_adept_downloads
     - field.field.node.adept_lesson.field_adept_est_time
     - field.field.node.adept_lesson.field_adept_external_url

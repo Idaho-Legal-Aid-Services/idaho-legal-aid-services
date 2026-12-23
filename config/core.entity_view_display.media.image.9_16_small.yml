@@ -8,7 +8,7 @@ dependencies:
     - image.style.9_16_171x304_focal_point_webp
     - media.type.image
   module:
-    - image
+    - svg_image
 _core:
   default_config_hash: Qg47l0nztaKlmUP88POsslRft9_59Yv-5F2xEfztWgA
 id: media.image.9_16_small

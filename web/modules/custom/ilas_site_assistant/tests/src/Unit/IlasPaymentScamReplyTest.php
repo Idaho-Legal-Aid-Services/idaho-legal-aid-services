@@ -69,6 +69,14 @@ final class IlasPaymentScamReplyTest extends TestCase {
         return $count == 1 ? $singular : $plural;
       }
 
+      /**
+       * {@inheritdoc}
+       */
+      public function selectPluralForm(int|float $count, string $string, ?string $langcode = NULL): string {
+        $forms = explode("\03", $string);
+        return $count == 1 ? $forms[0] : ($forms[1] ?? $forms[0]);
+      }
+
     });
     \Drupal::setContainer($container);
   }

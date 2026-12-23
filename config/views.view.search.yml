@@ -5,8 +5,6 @@ dependencies:
   config:
     - search_api.index.content_solr
   module:
-    - file
-    - media
     - search_api
     - user
 _core:
@@ -475,7 +473,7 @@ display:
         - user.permissions
       tags:
         - 'config:search_api.index.content_solr'
-        - 'search_api_list:content'
+        - 'search_api_list:content_solr'
   page_1:
     id: page_1
     display_title: Page
@@ -495,4 +493,4 @@ display:
         - user.permissions
       tags:
         - 'config:search_api.index.content_solr'
-        - 'search_api_list:content'
+        - 'search_api_list:content_solr'

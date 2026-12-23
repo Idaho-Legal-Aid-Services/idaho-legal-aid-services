@@ -5,6 +5,8 @@ dependencies:
   config:
     - field.storage.media.field_document_type
     - media.type.document
+  module:
+    - options
 id: media.document.field_document_type
 field_name: field_document_type
 entity_type: media
