@@ -432,4 +432,65 @@ final class ContactReplyBuilderTest extends TestCase {
     $this->assertSame('746-7541', ContactReplyBuilder::displayPhone('746-7541'));
   }
 
+  /**
+   * Questions about our hours are recognised, other hours are not.
+   */
+  #[DataProvider('hoursQuestions')]
+  public function testAsksForHours(string $message, bool $asks, bool $calls_only = FALSE): void {
+    $this->assertSame($asks, ContactReplyBuilder::asksForHours($message));
+    if ($asks) {
+      $this->assertSame($calls_only, ContactReplyBuilder::asksAboutCalling($message));
+    }
+  }
+
+  /**
+   * Messages, whether they ask for our hours, and whether only for calling.
+   */
+  public static function hoursQuestions(): array {
+    return [
+      ['What are your hours?', TRUE],
+      ["what're your hours", TRUE],
+      ['what are the hours... can i go after work', TRUE],
+      ['hours', TRUE],
+      ['What about hours?', TRUE],
+      ['Hours of operation and phone number', TRUE],
+      ['Hi, when are you open?', TRUE],
+      ['are you open on friday', TRUE],
+      ['is the Boise office open today', TRUE],
+      ['how late are you open', TRUE],
+      ['do you have weekend hours', TRUE],
+      ['what are your phone hours', TRUE, TRUE],
+      ['when can I call', TRUE, TRUE],
+      ['what hours can i call', TRUE, TRUE],
+      ['My hours got cut and I need food assistance right now', FALSE],
+      ['My hearing is in 24 hours and I need immediate guidance', FALSE],
+      ['my boss changed my hours', FALSE],
+      ['what are the court hours', FALSE],
+      ['when can I call the police', FALSE],
+      ['are you open to taking my case', FALSE],
+      ['how much will my lawyer charge per hour', FALSE],
+      ['I got an eviction notice and I need to know when you are open because I have to be out by Friday', FALSE],
+    ];
+  }
+
+  /**
+   * The hours reply gives the line's hours and asks which office.
+   */
+  public function testHours(): void {
+    $reply = $this->builder()->hours();
+    $this->assertSame(
+      "The Legal Advice Line takes calls Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time. Call 208-746-7541. The line is closed on holidays.\n\n"
+      . 'Each office has its own hours. Which office do you want to visit?',
+      $reply['message'],
+    );
+    // Nampa's details were withheld, so it is not offered.
+    $this->assertSame(['boise' => 'Boise', 'coeur_dalene' => "Coeur d'Alene", 'lewiston' => 'Lewiston'], $reply['offices']);
+
+    $calls = $this->builder()->hours(TRUE);
+    $this->assertStringNotContainsString('office', $calls['message']);
+    $this->assertSame([], $calls['offices']);
+
+    $this->assertStringEndsWith('You can find them on the page of the office.', $this->builder([])->hours()['message']);
+  }
+
 }

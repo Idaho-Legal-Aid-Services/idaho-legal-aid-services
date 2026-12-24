@@ -3154,7 +3154,8 @@ class AssistantApiController extends ControllerBase {
           'conversation_id' => $conversation_id,
           'user_message' => $user_message,
           'is_location_like' => $this->isLocationLikeOfficeReply($user_message),
-          'is_explicit_office_followup' => $this->isExplicitOfficeFollowupTurn($user_message),
+          'is_explicit_office_followup' => $this->isExplicitOfficeFollowupTurn($user_message)
+          && !ContactReplyBuilder::asksForHours($user_message),
           'session_fingerprint' => $session_fingerprint,
           'conversation_context_summary' => $conversation_context_summary,
           'server_history' => $server_history,
@@ -3243,6 +3244,12 @@ class AssistantApiController extends ControllerBase {
         ? ContactReplyBuilder::applicationRequest($user_message)
         : NULL;
 
+      // The organisation's hours were answered with a menu or with whatever
+      // FAQs share a word with the question.
+      $hours_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
+        && $application_request === NULL && $routing_override_intent === NULL
+        && $this->isAboutOurHours($user_message, $server_history);
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($dropped_call_choice !== NULL) {
@@ -3290,6 +3297,21 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'application_request';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'application_request_shortcircuit';
+        }
+      }
+      elseif ($hours_request) {
+        $intent = [
+          'type' => 'offices_contact',
+          'confidence' => 1.0,
+          'source' => 'hours_request',
+          'extraction' => [],
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'hours_request';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'hours_request_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -8172,6 +8194,26 @@ class AssistantApiController extends ControllerBase {
       }
     }
 
+    // A named office is answered with that office's details, hours included.
+    if (($intent['source'] ?? '') === 'hours_request'
+      && !ContactReplyBuilder::namesAdviceLine($message)
+      && $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message) === NULL) {
+      $hours = $builder->hours(ContactReplyBuilder::asksAboutCalling($message));
+      return $reply + [
+        'message' => $hours['message'],
+        'reason_code' => ContactReplyBuilder::REASON_HOURS,
+        // A click sends the label, which names the office. Every button needs
+        // an action of its own: the same action twice counts as a repeat.
+        'topic_suggestions' => array_map(fn(string $slug, string $office): array => [
+          'label' => $this->t('@office office', ['@office' => $office]),
+          'action' => 'office_hours:' . $slug,
+        ], array_keys($hours['offices']), $hours['offices']),
+        'links' => $hours['offices'] === []
+          ? [$call_advice_line, $apply, ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices']]
+          : [$call_advice_line],
+      ];
+    }
+
     $about_advice_line = $branch === 'hotline' || ContactReplyBuilder::namesAdviceLine($message);
     if ($about_advice_line && ContactReplyBuilder::asksWhenAdviceLineIsOpen($message)) {
       $open = $builder->adviceLineOpenNow($this->currentMoment());
@@ -8186,6 +8228,21 @@ class AssistantApiController extends ControllerBase {
     }
 
     return NULL;
+  }
+
+  /**
+   * Whether a message asks for our hours, or answers "Which office?".
+   */
+  protected function isAboutOurHours(string $message, array $server_history): bool {
+    if (ContactReplyBuilder::asksForHours($message)) {
+      return TRUE;
+    }
+
+    $previous = $server_history === [] ? [] : $server_history[array_key_last($server_history)];
+    return is_array($previous)
+      && ($previous['reason_code'] ?? NULL) === ContactReplyBuilder::REASON_HOURS
+      && str_word_count($message) <= 5
+      && $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message) !== NULL;
   }
 
   /**

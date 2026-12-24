@@ -134,6 +134,44 @@ final class ContactRepliesContractTest extends TestCase {
   }
 
   /**
+   * "What are your hours?" gets the line's hours and a choice of offices.
+   */
+  public function testHours(): void {
+    $intent = ['type' => 'offices_contact', 'source' => 'hours_request'];
+    $reply = $this->reply($intent, 'What are your hours?');
+
+    $this->assertSame(ContactReplyBuilder::REASON_HOURS, $reply['reason_code']);
+    $this->assertStringStartsWith('The Legal Advice Line takes calls Monday to Wednesday', $reply['message']);
+    foreach (['Boise office', "Coeur d'Alene office", 'Lewiston office'] as $office) {
+      $this->assertContains($office, $this->buttonLabels($reply));
+    }
+    $this->assertContains('tel:2087467541', $this->buttonUrls($reply));
+
+    // A click sends the button's label; a named office gets its details.
+    $boise = $this->reply($intent, 'Boise office');
+    $this->assertSame('office_location', $boise['type']);
+    $this->assertStringContainsString('Hours: Monday, Tuesday, and Thursday: 8:30 a.m. to 4:30 p.m.', $boise['message']);
+
+    $calls = $this->reply($intent, 'what are your phone hours');
+    $this->assertStringNotContainsString('office', $calls['message']);
+  }
+
+  /**
+   * Which messages are answered with our hours.
+   */
+  public function testWhichTurnIsAboutOurHours(): void {
+    $controller = $this->controller();
+    $asked = [['text' => 'hours', 'reason_code' => ContactReplyBuilder::REASON_HOURS]];
+    $other = [['text' => 'I got an eviction notice', 'reason_code' => 'intent_pack_topic_housing_eviction']];
+
+    $this->assertTrue($this->invoke($controller, 'isAboutOurHours', 'what are your hours', []));
+    $this->assertTrue($this->invoke($controller, 'isAboutOurHours', 'Boise', $asked));
+    $this->assertFalse($this->invoke($controller, 'isAboutOurHours', 'Boise', $other));
+    $this->assertFalse($this->invoke($controller, 'isAboutOurHours', 'my landlord in Boise locked me out of my house', $asked));
+    $this->assertFalse($this->invoke($controller, 'isAboutOurHours', 'My hours got cut', []));
+  }
+
+  /**
    * The question "Is there an email address?" gets the office pages' address.
    */
   public function testEmail(): void {
