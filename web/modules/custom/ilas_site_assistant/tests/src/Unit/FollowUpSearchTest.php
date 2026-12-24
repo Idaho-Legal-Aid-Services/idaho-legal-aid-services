@@ -24,61 +24,45 @@ use Psr\Log\NullLogger;
 final class FollowUpSearchTest extends TestCase {
 
   /**
-   * A page is shown when either score is strong, best match first.
+   * The search score decides what is shown, the reranker only the order.
    */
-  public function testKeepsPagesEitherScoreFindsRelevant(): void {
-    // Link => [reranker score, search score].
-    $scores = [
-      '/relevant' => [0.71, 20],
-      '/just-relevant' => [0.40, 0],
-      '/vague-question' => [0.31, 56],
-      '/neither' => [0.39, 44],
-      '/same-words-only' => [0.22, 48],
-    ];
+  public function testTheSearchScoreDecidesAndTheRerankerOrders(): void {
     $reranker = $this->createStub(VoyageReranker::class);
     $reranker->method('rerank')->willReturnCallback(static fn(string $query, array $items): array => [
-      'items' => array_map(static fn(array $item): array => ['voyage_score' => $scores[$item['url']][0]] + $item, $items),
+      'items' => array_map(static fn(array $item): array => ['voyage_score' => 0.9] + $item, array_reverse($items)),
       'meta' => ['applied' => TRUE],
     ]);
-    $pages = array_map(fn(string $url, array $score): array => $this->page('Page', $url, $score[1]), array_keys($scores), $scores);
+    $search = $this->search([], [$this->page('Evictions', '/evictions', 56), $this->page('Forms', '/forms', 34), $this->page('Pensions', '/pensions', 33.9)], $reranker);
 
-    $found = $this->search([], $pages, $reranker)->search('eviction how long do I have', 6);
+    $found = $search->search('eviction how long do I have', 6);
 
-    $this->assertSame(['/relevant', '/just-relevant', '/vague-question'], array_column($found['items'], 'url'));
+    $this->assertSame(['/forms', '/evictions'], array_column($found['items'], 'url'));
     $this->assertSame(['applied' => TRUE], $found['rerank_meta']);
   }
 
   /**
-   * Without a reranker score the search score decides.
+   * The scores the hosted sites give for a short follow-up.
+   *
+   * Asked as "what does plaintiff mean", then "and defendant".
    */
-  public function testFallsBackToTheSearchScore(): void {
-    $search = $this->search([$this->faq('Debt', '/faq#debt', 49)], [$this->page('Parking', '/parking', 35)]);
+  public function testAShortFollowUpFindsItsPages(): void {
+    $found = $this->search([], [
+      $this->page('Preparing for Trial - Plaintiff', '/plaintiff', 40.7),
+      $this->page('Responding to a Lawsuit - Defendant', '/defendant', 36.8),
+      $this->page('Housing Guide', '/housing', 25.4),
+    ])->search('what does plaintiff mean and defendant');
 
-    $found = $search->search('debt collector');
-
-    $this->assertSame(['/faq#debt'], array_column($found['items'], 'url'));
+    $this->assertSame(['/plaintiff', '/defendant'], array_column($found['items'], 'url'));
     $this->assertNull($found['rerank_meta']);
   }
 
   /**
-   * Without the reranker, words searched with their topic need a lower score.
-   *
-   * The scores are those of the dev site, which runs without the reranker, for
-   * "what does plaintiff mean and defendant".
+   * A match by words alone does not carry a follow-up.
    */
-  public function testATopicLowersTheScoreThatIsEnough(): void {
-    $search = $this->search([], [
-      $this->page('Preparing for Trial - Plaintiff', '/plaintiff', 40.7),
-      $this->page('Responding to a Lawsuit - Defendant', '/defendant', 36.8),
-      $this->page('Small Claims', '/small-claims', 34.0),
-      $this->page('Housing Guide', '/housing', 25.4),
-    ]);
+  public function testAMatchByWordsAloneIsNotEnough(): void {
+    $by_words = ['source_class' => 'resource_lexical'] + $this->page('Custody', '/custody', 35);
 
-    $this->assertSame(['/plaintiff'], array_column($search->search('defendant')['items'], 'url'));
-    $this->assertSame(
-      ['/plaintiff', '/defendant'],
-      array_column($search->search('what does plaintiff mean and defendant', 3, [], TRUE)['items'], 'url'),
-    );
+    $this->assertSame([], $this->search([], [$by_words])->search('custody')['items']);
   }
 
   /**
@@ -177,28 +161,29 @@ final class FollowUpSearchTest extends TestCase {
    * An FAQ result as the index returns it.
    */
   private function faq(string $question, string $url, float $score): array {
-    return ['id' => 'faq_1', 'question' => $question, 'answer' => 'An answer.', 'url' => $url, 'score' => $score];
+    return ['id' => 'faq_1', 'question' => $question, 'answer' => 'An answer.', 'url' => $url, 'score' => $score, 'source_class' => 'passage_vector'];
   }
 
   /**
    * A page result as the finder returns it.
    */
   private function page(string $title, string $url, float $score): array {
-    return ['id' => '9', 'title' => $title, 'description' => 'About it.', 'url' => $url, 'score' => $score];
+    return ['id' => '9', 'title' => $title, 'description' => 'About it.', 'url' => $url, 'score' => $score, 'source_class' => 'resource_vector'];
   }
 
   /**
-   * Weak matches are left out; a page nothing has scored is not judged.
+   * Weak matches are left out, unless the vector search found nothing at all.
    */
   public function testWeakMatchesAreLeftOut(): void {
-    $items = [
-      ['url' => '/fits', 'score' => 30, 'voyage_score' => 0.5],
-      ['url' => '/weak', 'score' => 30, 'voyage_score' => 0.3],
-      ['url' => '/weak-search', 'score' => 30],
-      ['url' => '/unscored'],
+    $by_words = ['url' => '/words', 'score' => NULL, 'source_class' => 'faq_lexical'];
+    $scored = [
+      ['url' => '/fits', 'score' => 34, 'source_class' => 'passage_vector'],
+      ['url' => '/weak', 'score' => 33, 'source_class' => 'faq_vector', 'voyage_score' => 0.9],
     ];
 
-    $this->assertSame(['/fits', '/unscored'], array_column(FollowUpSearch::withoutWeak($items), 'url'));
+    $this->assertSame(['/fits'], array_column(FollowUpSearch::withoutWeak([...$scored, $by_words]), 'url'));
+    $this->assertSame([], FollowUpSearch::withoutWeak([$scored[1], $by_words]));
+    $this->assertSame(['/words'], array_column(FollowUpSearch::withoutWeak([$by_words]), 'url'), 'The vector search is down.');
   }
 
 }

@@ -325,7 +325,7 @@ final class ConversationMemoryContractTest extends TestCase {
    */
   public function testWeakFaqMatchesAreNotAnAnswer(): void {
     $this->faqs['towed'] = [
-      ['id' => 'faq_8', 'question' => 'Vehicle Repossession', 'answer' => 'When a lender takes a car.', 'url' => '/faq#repossession', 'score' => 28, 'voyage_score' => 0.29],
+      ['id' => 'faq_8', 'question' => 'Vehicle Repossession', 'answer' => 'When a lender takes a car.', 'url' => '/faq#repossession', 'score' => 28],
     ];
     $reply = $this->say('what does it mean that my car got towed');
 
@@ -345,13 +345,24 @@ final class ConversationMemoryContractTest extends TestCase {
    */
   public function testFittingFaqsStay(): void {
     $this->faqs['pro bono'] = [
-      ['id' => 'faq_5', 'question' => 'What do "Pro Bono" and "Pro Se" mean?', 'answer' => 'Pro bono means free.', 'url' => '/faq#pro-bono', 'score' => 60, 'voyage_score' => 0.7],
-      ['id' => 'faq_6', 'question' => 'Credit Repair', 'answer' => 'About credit.', 'url' => '/faq#credit', 'score' => 30, 'voyage_score' => 0.2],
+      ['id' => 'faq_5', 'question' => 'What do "Pro Bono" and "Pro Se" mean?', 'answer' => 'Pro bono means free.', 'url' => '/faq#pro-bono', 'score' => 60],
+      ['id' => 'faq_6', 'question' => 'Credit Repair', 'answer' => 'About credit.', 'url' => '/faq#credit', 'score' => 30],
     ];
     $reply = $this->say('what does pro bono mean');
 
     $this->assertSame('faq', $reply['type']);
     $this->assertSame(['/faq#pro-bono'], array_column($reply['results'], 'url'));
+  }
+
+  /**
+   * Matches by words stay when the vector search finds nothing.
+   */
+  public function testWordMatchesStayWhenTheVectorSearchIsDown(): void {
+    $this->faqs['pro bono'] = [
+      ['id' => 'faq_5', 'question' => 'What do "Pro Bono" and "Pro Se" mean?', 'answer' => 'Pro bono means free.', 'url' => '/faq#pro-bono', 'score' => NULL, 'source_class' => 'faq_lexical'],
+    ];
+
+    $this->assertSame(['/faq#pro-bono'], array_column($this->say('what does pro bono mean')['results'], 'url'));
   }
 
   /**
@@ -426,7 +437,7 @@ final class ConversationMemoryContractTest extends TestCase {
     $faq_index->method('search')->willReturnCallback(function (string $query): array {
       foreach ($this->faqs as $word => $entries) {
         if (str_contains(mb_strtolower($query), $word)) {
-          return $entries;
+          return array_map(static fn(array $entry): array => $entry + ['source_class' => 'passage_vector'], $entries);
         }
       }
       return [];
@@ -438,7 +449,7 @@ final class ConversationMemoryContractTest extends TestCase {
       foreach ($this->pages as $word => $pages) {
         $titles = array_column($pages, 'title');
         if (str_contains(mb_strtolower($query), $word) || in_array($query, $titles, TRUE)) {
-          return $pages;
+          return array_map(static fn(array $page): array => $page + ['source_class' => 'resource_vector'], $pages);
         }
       }
       return [];
