@@ -782,7 +782,8 @@
 
 // Semantic source indicator (vector results)
 .source-indicator {
-  display: inline-block;
+  // On its own line: inline, it ran into the result link that follows it.
+  display: block;
   font-size: 0.75rem;
   color: $color-gray-text;
   margin-bottom: $spacer-xs;
