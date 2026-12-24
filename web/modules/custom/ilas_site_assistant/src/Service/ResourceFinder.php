@@ -488,7 +488,7 @@ class ResourceFinder {
 
     if ($node->hasField('field_main_content') && !$node->get('field_main_content')->isEmpty()) {
       $body = $node->get('field_main_content')->value;
-      $resource['description'] = $this->cleanDescription(strip_tags($body), $node->getTitle());
+      $resource['description'] = $this->cleanDescription(PlainReplyText::withoutTags($body), $node->getTitle());
     }
 
     $resource['keywords'] = $this->extractKeywords(
@@ -1396,7 +1396,7 @@ class ResourceFinder {
     // Get description/body if available.
     if ($node->hasField('field_main_content') && !$node->get('field_main_content')->isEmpty()) {
       $body = $node->get('field_main_content')->value;
-      $item['description'] = $this->cleanDescription(strip_tags($body), $node->getTitle());
+      $item['description'] = $this->cleanDescription(PlainReplyText::withoutTags($body), $node->getTitle());
     }
 
     $item['source'] = 'lexical';

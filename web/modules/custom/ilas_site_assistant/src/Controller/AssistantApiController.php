@@ -2127,7 +2127,8 @@ class AssistantApiController extends ControllerBase {
       }
 
       $response[$key] = trim(str_replace('I may be repeating myself.', '', $response[$key]));
-      $response[$key] = (string) preg_replace('/\s{2,}/', ' ', $response[$key]);
+      // Spaces only: line breaks separate the paragraphs of a reply.
+      $response[$key] = (string) preg_replace('/\h{2,}/u', ' ', $response[$key]);
     }
 
     if (($response['message'] ?? '') === '') {
@@ -8277,6 +8278,7 @@ class AssistantApiController extends ControllerBase {
       return $reply + [
         'message' => $hours['message'],
         'reason_code' => ContactReplyBuilder::REASON_HOURS,
+        'cta' => $this->t('Find Offices'),
         // A click sends the label, which names the office. Every button needs
         // an action of its own: the same action twice counts as a repeat.
         'topic_suggestions' => array_map(fn(string $slug, string $office): array => [

@@ -211,7 +211,7 @@ final class ReplyMemory {
    * Returns the start of a page's text, ending at a full sentence.
    */
   public static function excerpt(string $text, int $length = 600): string {
-    $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
+    $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(PlainReplyText::withoutTags($text), ENT_QUOTES | ENT_HTML5)));
     if (mb_strlen($text) <= $length) {
       return $text;
     }

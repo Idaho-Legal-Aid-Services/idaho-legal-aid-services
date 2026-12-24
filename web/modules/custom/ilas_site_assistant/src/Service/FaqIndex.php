@@ -1053,7 +1053,7 @@ class FaqIndex {
     $value = $paragraph->get($field_name)->value ?? '';
 
     if ($strip_tags) {
-      $value = strip_tags($value);
+      $value = PlainReplyText::withoutTags($value);
       $value = preg_replace('/\s+/', ' ', $value);
       $value = trim($value);
     }

@@ -17,6 +17,15 @@ use PHPUnit\Framework\TestCase;
 final class PlainReplyTextTest extends TestCase {
 
   /**
+   * Page content keeps a space between its paragraphs, and none inside words.
+   */
+  public function testPageContentKeepsParagraphsApart(): void {
+    $text = PlainReplyText::withoutTags("<p>Visit the office directly.</p><p>Idaho Legal Aid has a <strong>guide</strong>.</p><ul><li>One</li><li>Two</li></ul>Three<br>Four");
+
+    $this->assertSame('Visit the office directly. Idaho Legal Aid has a guide. One Two Three Four', trim((string) preg_replace('/\s+/', ' ', $text)));
+  }
+
+  /**
    * An office name or a topic label put into a reply by t() reads normally.
    */
   public function testNamesAndLabelsReadNormally(): void {

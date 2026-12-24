@@ -30,6 +30,20 @@ final class PlainReplyText {
   ];
 
   /**
+   * Tags that end a line on the page: the text on either side is separate.
+   */
+  private const LINE_TAGS = 'p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|section|article|figure|figcaption|hr';
+
+  /**
+   * Returns the text of page content, with a space where a line ended.
+   *
+   * With strip_tags() alone two paragraphs read as one: "directly.Idaho".
+   */
+  public static function withoutTags(string $html): string {
+    return strip_tags((string) preg_replace('/<(?=\/?(?:' . self::LINE_TAGS . ')\b)/i', ' <', $html));
+  }
+
+  /**
    * Returns one piece of reply text as plain text.
    */
   public static function decode(\Stringable|string $text): string {

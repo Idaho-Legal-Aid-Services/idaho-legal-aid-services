@@ -139,7 +139,7 @@ class FollowUpSearch {
   public static function withListFields(array $item): array {
     $item['title'] = (string) ($item['title'] ?? $item['question'] ?? '');
     if (trim((string) ($item['description'] ?? '')) === '' && !empty($item['answer'])) {
-      $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));
+      $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(PlainReplyText::withoutTags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));
       $item['description'] = mb_strlen($text) > self::DESCRIPTION_LENGTH
         ? rtrim(mb_substr($text, 0, self::DESCRIPTION_LENGTH)) . '…'
         : $text;

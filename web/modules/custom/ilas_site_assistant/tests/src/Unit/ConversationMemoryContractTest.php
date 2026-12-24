@@ -383,6 +383,13 @@ final class ConversationMemoryContractTest extends TestCase {
   }
 
   /**
+   * A reply leaves with the paragraphs it was written with.
+   */
+  public function testParagraphsReachTheVisitor(): void {
+    $this->assertMatchesRegularExpression('/closed on holidays\.\n\nEach office/', $this->say('what are your hours')['message']);
+  }
+
+  /**
    * "The buttons are not showing" after a forms menu gets the forms links.
    */
   public function testAMenuThatDoesNotShowIsReplacedByItsLinks(): void {
