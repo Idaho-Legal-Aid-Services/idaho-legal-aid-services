@@ -12,6 +12,7 @@ use Drupal\ilas_site_assistant\Service\PdfTextExtractor;
 use Drupal\ilas_site_assistant\Service\PdfTextUnavailableException;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 /**
@@ -127,33 +128,58 @@ XML;
    * @param bool $file_exists
    *   Whether the file can be read.
    */
-  private function extractor(array $answers, bool $file_exists = TRUE): PdfTextExtractor {
+  private function extractor(array $answers, bool $file_exists = TRUE): CountingPdfTextExtractor {
     $file_system = $this->createStub(FileSystemInterface::class);
     $file_system->method('realpath')->willReturn($file_exists ? __FILE__ : FALSE);
 
-    return new class($this->createStub(EntityTypeManagerInterface::class), $file_system, $this->createStub(ConfigFactoryInterface::class), new NullLogger(), $answers) extends PdfTextExtractor {
+    return new CountingPdfTextExtractor(
+      $this->createStub(EntityTypeManagerInterface::class),
+      $file_system,
+      $this->createStub(ConfigFactoryInterface::class),
+      new NullLogger(),
+      $answers,
+    );
+  }
 
-      /**
-       * Requests made.
-       */
-      public int $requests = 0;
+}
 
-      public function __construct($entity_type_manager, $file_system, $config_factory, $logger, private array $answers) {
-        parent::__construct($entity_type_manager, $file_system, $config_factory, $logger);
-      }
+/**
+ * Extractor whose requests give listed answers in turn and are counted.
+ */
+final class CountingPdfTextExtractor extends PdfTextExtractor {
 
-      /**
-       * {@inheritdoc}
-       */
-      protected function extractXhtml(string $path): string {
-        $answer = $this->answers[$this->requests++];
-        if ($answer instanceof \Throwable) {
-          throw $answer;
-        }
-        return $answer;
-      }
+  /**
+   * Requests made.
+   */
+  public int $requests = 0;
 
-    };
+  /**
+   * Constructs the double.
+   *
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   *   The entity type manager.
+   * @param \Drupal\Core\File\FileSystemInterface $file_system
+   *   The file system.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+   *   The config factory.
+   * @param \Psr\Log\LoggerInterface $logger
+   *   The logger.
+   * @param array<int, string|\Throwable> $answers
+   *   What each request returns or throws.
+   */
+  public function __construct(EntityTypeManagerInterface $entity_type_manager, FileSystemInterface $file_system, ConfigFactoryInterface $config_factory, LoggerInterface $logger, private array $answers) {
+    parent::__construct($entity_type_manager, $file_system, $config_factory, $logger);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function extractXhtml(string $path): string {
+    $answer = $this->answers[$this->requests++];
+    if ($answer instanceof \Throwable) {
+      throw $answer;
+    }
+    return $answer;
   }
 
 }

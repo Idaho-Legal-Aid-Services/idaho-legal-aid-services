@@ -404,6 +404,7 @@ final class PdfPassageBuilderKernelTest extends KernelTestBase {
     $storage->resetCache();
     $rows = [];
     foreach ($storage->loadByProperties(['kind' => AssistantPassage::KIND_PDF, 'source_id' => $mid]) as $row) {
+      $this->assertInstanceOf(AssistantPassage::class, $row);
       $rows[$row->getPassageKey()] = $row;
     }
     ksort($rows);
