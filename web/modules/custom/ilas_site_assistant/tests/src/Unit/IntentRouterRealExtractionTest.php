@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\ilas_site_assistant\Unit;
+
+use Drupal\Component\Datetime\Time;
+use Drupal\Core\Cache\MemoryBackend;
+use Drupal\Core\Cache\NullBackend;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\ImmutableConfig;
+use Drupal\Core\StringTranslation\TranslationInterface;
+use Drupal\ilas_site_assistant\Service\AcronymExpander;
+use Drupal\ilas_site_assistant\Service\Disambiguator;
+use Drupal\ilas_site_assistant\Service\IntentRouter;
+use Drupal\ilas_site_assistant\Service\KeywordExtractor;
+use Drupal\ilas_site_assistant\Service\NavigationIntent;
+use Drupal\ilas_site_assistant\Service\TopicResolver;
+use Drupal\ilas_site_assistant\Service\TopicRouter;
+use Drupal\ilas_site_assistant\Service\TopIntentsPack;
+use Drupal\ilas_site_assistant\Service\TypoCorrector;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+/**
+ * Routes whole sentences through the shipped synonym, phrase and typo files.
+ *
+ * The other router tests replace KeywordExtractor with a stub, so a rewrite
+ * rule that sends ordinary sentences to the wrong topic passes them all.
+ */
+#[Group('ilas_site_assistant')]
+final class IntentRouterRealExtractionTest extends TestCase {
+
+  /**
+   * The router under test, with every collaborator real.
+   */
+  private IntentRouter $router;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $configFactory->method('get')->willReturn($this->createStub(ImmutableConfig::class));
+
+    $translation = $this->createStub(TranslationInterface::class);
+    $translation->method('translateString')->willReturnCallback(
+      static fn($markup) => $markup->getUntranslatedString()
+    );
+
+    $modulePath = dirname(__DIR__, 3);
+    $moduleList = new class($modulePath) {
+
+      public function __construct(private string $modulePath) {}
+
+      /**
+       * Returns the module directory.
+       */
+      public function getPath(string $module): string {
+        return $this->modulePath;
+      }
+
+    };
+
+    $container = new ContainerBuilder();
+    $container->set('string_translation', $translation);
+    $container->set('config.factory', $configFactory);
+    $container->set('extension.list.module', $moduleList);
+    \Drupal::setContainer($container);
+
+    $topicRouter = new TopicRouter();
+    $acronyms = new AcronymExpander(NULL);
+
+    $this->router = new IntentRouter(
+      $configFactory,
+      $this->topicResolver(),
+      new KeywordExtractor(new NullBackend('test'), $acronyms, new TypoCorrector(NULL, $topicRouter, $acronyms)),
+      $topicRouter,
+      NavigationIntent::fromYaml($modulePath . '/config/routing/navigation_pages.yml'),
+      new Disambiguator(),
+      new TopIntentsPack(NULL),
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    \Drupal::unsetContainer();
+    parent::tearDown();
+  }
+
+  /**
+   * The verb "will" says nothing about a visitor's topic.
+   */
+  #[DataProvider('willAsVerbProvider')]
+  public function testWillAsVerbDoesNotMeanProbate(string $message): void {
+    $this->assertNotSame('seniors', $this->routeArea($message), "'$message' has nothing to do with wills");
+  }
+
+  /**
+   * Sentences that use "will" as a verb.
+   */
+  public static function willAsVerbProvider(): array {
+    return [
+      ['my boss says he will call ICE if I ask for my pay'],
+      ['my ex will not return my car'],
+      ['will this cost me anything'],
+      ['they said they will shut off my power tomorrow'],
+      ['a friend will drive me to the hearing'],
+      ['I will lose my job if I go'],
+    ];
+  }
+
+  /**
+   * A will as a document still reaches the Seniors area.
+   */
+  #[DataProvider('willAsDocumentProvider')]
+  public function testWillAsDocumentReachesSeniors(string $message): void {
+    $this->assertSame('seniors', $this->routeArea($message), "'$message' asks about a will");
+  }
+
+  /**
+   * Sentences about a will, the document.
+   */
+  public static function willAsDocumentProvider(): array {
+    return [
+      ['how do I make a will'],
+      ['My mother needs help with her will'],
+      ['I need a will'],
+      ['my dad left a last will and testament'],
+      ['do I need a living will'],
+      ['my mom died without a will'],
+      ['My father is dying and has no will'],
+      ["my grandmother's will was never filed"],
+      ['who gets the house if there was no will'],
+      ['I want to change my will'],
+      ['how do I write my will'],
+    ];
+  }
+
+  /**
+   * Returns the service area a message is routed to, or '' when there is none.
+   */
+  private function routeArea(string $message): string {
+    return (string) ($this->router->route($message)['area'] ?? '');
+  }
+
+  /**
+   * Builds a topic resolver over a few of the site's real topic names.
+   */
+  private function topicResolver(): TopicResolver {
+    $topics = [];
+    foreach (['Eviction', 'SSI', 'POA', 'SNAP', 'Wills', 'Guardianship'] as $id => $name) {
+      $topics[$id + 1] = [
+        'id' => $id + 1,
+        'name' => $name,
+        'name_lower' => strtolower($name),
+        'service_areas' => [],
+        'service_area_urls' => [],
+      ];
+    }
+
+    $cache = new MemoryBackend(new Time());
+    $cache->set(TopicResolver::CACHE_ID, $topics);
+
+    $resolver = (new \ReflectionClass(TopicResolver::class))->newInstanceWithoutConstructor();
+    (new \ReflectionProperty(TopicResolver::class, 'cache'))->setValue($resolver, $cache);
+    return $resolver;
+  }
+
+}

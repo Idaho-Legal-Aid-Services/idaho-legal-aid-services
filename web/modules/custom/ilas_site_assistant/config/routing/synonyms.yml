@@ -135,9 +135,10 @@ forms:
     - descargar      # Spanish
   custody:
     - custodia       # Spanish
+  # Never list "will" here: it is an ordinary verb, and a synonym rewrites it in
+  # every sentence. A will as a document is matched by topic_seniors instead.
   probate:
     - estate         # Estate forms
-    - will           # Will forms
 
 # Estate/Probate synonyms (NEW - from Gem real traffic)
 estate_probate:

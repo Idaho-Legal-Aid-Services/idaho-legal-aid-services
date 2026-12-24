@@ -563,6 +563,10 @@ class IntentRouter {
           '/\b(probate|estate\s*plan|inherit(ance)?)\b/i',
           '/\b(died|passed\s*away)\s*(and\s*)?(without|no|didn\'?t\s*have)\s*(a\s*)?(will|trust)/i',
           '/\b(parent|mom|dad|mother|father)\s*(just\s*)?(died|passed)\b/i',
+          // A will as a document, never the verb ("he will call"): it needs a
+          // word that makes it a noun in front, or the plural.
+          '/(?:\b(?:a|no|any|my|your|his|her|their|our|the)|[\'’]s)\s+(?:(?:simple|new|old|last|living|valid|handwritten|joint)\s+)?will\b(?!\s+(?:be|not|have)\b)/iu',
+          '/\bwills\b|\btestament(?:s|os?)?\b/i',
         ],
         'keywords' => ['senior', 'seniors', 'elderly', 'older_adult', 'elder_law', 'nursing_home', 'guardianship', 'anciano', 'caretaker', 'probate', 'estate', 'inheritance', 'power_of_attorney'],
         'service_area' => 'seniors',
