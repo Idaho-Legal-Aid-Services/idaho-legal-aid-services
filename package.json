@@ -54,16 +54,19 @@
     "view:promptfoo": "bash promptfoo-evals/scripts/run-promptfoo.sh view",
     "view:promptfoo:win": "powershell -ExecutionPolicy Bypass -File promptfoo-evals/scripts/run-promptfoo.ps1 -Action view"
   },
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.66.1",
     "jest-environment-jsdom": "^30.3.0",
-    "promptfoo": "^0.121.19"
+    "js-yaml": "^4.3.3",
+    "jsdom": "^29.0.1",
+    "promptfoo": "^0.126.0"
   },
   "overrides": {
     "protobufjs": "8.8.1",
-    "mathjs": "15.2.0",
-    "drizzle-orm": "0.45.2",
     "node-forge": "1.4.5",
     "follow-redirects": "1.16.3",
     "picomatch": "4.0.4",
@@ -78,9 +81,10 @@
     "ws@^8": "8.23.4",
     "body-parser@^2": "2.4.0",
     "@hono/node-server@^2": "2.1.6",
-    "js-yaml@^4": "4.3.3",
+    "js-yaml@^4": "$js-yaml",
     "promptfoo": {
       "js-yaml": "5.6.1"
-    }
+    },
+    "parse5@^8": "8.1.1"
   }
 }
