@@ -28,6 +28,11 @@ final class ReplyMemory {
   public const CONTEXT_TURNS = 2;
 
   /**
+   * How many of the visitor's questions are searched together at most.
+   */
+  private const CONTEXT_QUESTIONS = 3;
+
+  /**
    * Longest message still read as pointing at a listed page.
    *
    * "The second one my landlord gave me was a three day notice" is a story,
@@ -77,6 +82,13 @@ final class ReplyMemory {
    * with a later message.
    */
   private const GUARDED_INTENTS = ['high_risk', 'urgent_safety', 'escalation', 'out_of_scope'];
+
+  /**
+   * Intents of messages that say nothing about the visitor's question.
+   *
+   * "Tell me more about the second one" is not what the conversation is about.
+   */
+  private const EMPTY_INTENTS = ['greeting', 'thanks', 'shown_page', 'more_pages', 'ui_troubleshooting'];
 
   /**
    * Returns the pages a reply lists, in the order the visitor sees them.
@@ -245,13 +257,13 @@ final class ReplyMemory {
     }
 
     $questions = [];
-    foreach (array_reverse(array_slice($history, -3)) as $turn) {
+    foreach (array_reverse($history) as $turn) {
       $text = is_array($turn) ? trim((string) ($turn['text'] ?? '')) : '';
-      if ($text === '' || self::isGuarded($turn) || in_array($turn['intent'] ?? '', ['greeting', 'thanks'], TRUE)) {
+      if ($text === '' || self::isGuarded($turn) || in_array($turn['intent'] ?? '', self::EMPTY_INTENTS, TRUE)) {
         continue;
       }
       array_unshift($questions, $text);
-      if (!self::leansOnContext($text)) {
+      if (!self::leansOnContext($text) || count($questions) === self::CONTEXT_QUESTIONS) {
         break;
       }
     }

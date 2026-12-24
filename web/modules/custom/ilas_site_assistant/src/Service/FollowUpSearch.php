@@ -20,20 +20,27 @@ use Psr\Log\LoggerInterface;
 class FollowUpSearch {
 
   /**
-   * Lowest reranker score (0 to 1) of a page that is shown.
+   * Reranker score (0 to 1) that is enough on its own.
    *
-   * Measured on 24 December 2026 with 24 messages: pages about the question
-   * scored 0.41 to 0.75, pages about something else mostly 0.15 to 0.35.
+   * Measured on 24 December 2026 with 66 messages: pages about something else
+   * mostly stayed under 0.35.
    */
   public const MIN_RERANK_SCORE = 0.40;
 
   /**
-   * Lowest search score (0 to 100) when the reranker gave none.
+   * Search score (0 to 100) that is enough with some support of the reranker.
    *
-   * It needs two pages and can be unavailable. In the same measurement a lone
-   * right page scored 49, lone wrong ones 25 to 35.
+   * The reranker scores vague questions low: for "eviction how long do I have"
+   * the eviction pages got 0.26 to 0.31, but 45 to 56 here. In the same
+   * measurement pages about something else stayed under 40. The reranker needs
+   * two pages and can be unavailable; then this score decides alone.
    */
-  public const MIN_SEARCH_SCORE = 40.0;
+  public const MIN_SEARCH_SCORE = 45.0;
+
+  /**
+   * Reranker score below which a high search score does not count.
+   */
+  public const MIN_RERANK_SUPPORT = 0.25;
 
   /**
    * Longest description copied from an FAQ entry.
@@ -111,11 +118,13 @@ class FollowUpSearch {
    * Whether a page is relevant enough to show.
    */
   protected function fits(array $item): bool {
-    if (is_numeric($item['voyage_score'] ?? NULL)) {
-      return (float) $item['voyage_score'] >= self::MIN_RERANK_SCORE;
+    $found = (float) ($item['score'] ?? 0) >= self::MIN_SEARCH_SCORE;
+    if (!is_numeric($item['voyage_score'] ?? NULL)) {
+      return $found;
     }
 
-    return (float) ($item['score'] ?? 0) >= self::MIN_SEARCH_SCORE;
+    $relevance = (float) $item['voyage_score'];
+    return $relevance >= self::MIN_RERANK_SCORE || ($found && $relevance >= self::MIN_RERANK_SUPPORT);
   }
 
   /**

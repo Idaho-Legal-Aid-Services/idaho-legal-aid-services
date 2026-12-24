@@ -24,27 +24,27 @@ use Psr\Log\NullLogger;
 final class FollowUpSearchTest extends TestCase {
 
   /**
-   * The reranker's score decides, whatever the search score was.
+   * A page is shown when either score is strong, best match first.
    */
-  public function testKeepsPagesTheRerankerFindsRelevant(): void {
+  public function testKeepsPagesEitherScoreFindsRelevant(): void {
+    // Link => [reranker score, search score].
+    $scores = [
+      '/relevant' => [0.71, 20],
+      '/just-relevant' => [0.40, 0],
+      '/vague-question' => [0.31, 56],
+      '/neither' => [0.39, 44],
+      '/same-words-only' => [0.22, 48],
+    ];
     $reranker = $this->createStub(VoyageReranker::class);
     $reranker->method('rerank')->willReturnCallback(static fn(string $query, array $items): array => [
-      'items' => [
-        ['voyage_score' => 0.71] + $items[1],
-        ['voyage_score' => 0.40] + $items[2],
-        ['voyage_score' => 0.39] + $items[0],
-      ],
+      'items' => array_map(static fn(array $item): array => ['voyage_score' => $scores[$item['url']][0]] + $item, $items),
       'meta' => ['applied' => TRUE],
     ]);
-    $search = $this->search(
-      [$this->faq('Right to Appeal', '/faq#appeal', 95)],
-      [$this->page('Answering an Eviction', '/eviction', 20), $this->page('Eviction Timeline', '/timeline', 20)],
-      $reranker,
-    );
+    $pages = array_map(fn(string $url, array $score): array => $this->page('Page', $url, $score[1]), array_keys($scores), $scores);
 
-    $found = $search->search('eviction how long do I have');
+    $found = $this->search([], $pages, $reranker)->search('eviction how long do I have', 6);
 
-    $this->assertSame(['/eviction', '/timeline'], array_column($found['items'], 'url'));
+    $this->assertSame(['/relevant', '/just-relevant', '/vague-question'], array_column($found['items'], 'url'));
     $this->assertSame(['applied' => TRUE], $found['rerank_meta']);
   }
 

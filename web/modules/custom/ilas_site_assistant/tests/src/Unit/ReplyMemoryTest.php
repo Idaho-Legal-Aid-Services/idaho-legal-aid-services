@@ -189,6 +189,13 @@ final class ReplyMemoryTest extends TestCase {
     $questions = [$turn('my cousin sold his old truck last week'), $turn('what does plaintiff in a lawsuit papers mean'), $turn('and defendant')];
     $this->assertSame('what does plaintiff in a lawsuit papers mean and defendant', ReplyMemory::contextText($questions, $now));
 
+    // Asking about the list does not change what the conversation is about.
+    $asks = [$turn('how do I get my security deposit back')];
+    foreach (range(1, 4) as $i) {
+      $asks[] = $turn('tell me more about the second one please', ['intent' => $i % 2 ? 'shown_page' : 'more_pages']);
+    }
+    $this->assertSame('how do I get my security deposit back', ReplyMemory::contextText($asks, $now));
+
     $this->assertSame('', ReplyMemory::contextText($topic, $now + 3600), 'An old conversation is not carried on.');
     $this->assertSame('', ReplyMemory::contextText([], $now));
   }
