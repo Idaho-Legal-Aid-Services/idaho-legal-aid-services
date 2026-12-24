@@ -61,17 +61,26 @@
     "promptfoo": "^0.121.19"
   },
   "overrides": {
-    "protobufjs": "8.7.1",
+    "protobufjs": "8.8.1",
     "mathjs": "15.2.0",
     "drizzle-orm": "0.45.2",
-    "node-forge": "1.4.0",
-    "follow-redirects": "1.16.0",
+    "node-forge": "1.4.5",
+    "follow-redirects": "1.16.3",
     "picomatch": "4.0.4",
-    "sharp": "0.35.3",
-    "adm-zip": "0.6.0",
+    "sharp": "0.35.6",
+    "adm-zip": "0.6.1",
     "esbuild": "0.28.1",
+    "cross-spawn": "7.1.2",
+    "fast-uri": "3.1.9",
+    "ip-address": "10.7.8",
+    "mongoose": "9.13.6",
+    "axios@^1": "1.23.0",
+    "ws@^8": "8.23.4",
+    "body-parser@^2": "2.4.0",
+    "@hono/node-server@^2": "2.1.6",
+    "js-yaml@^4": "4.3.3",
     "promptfoo": {
-      "js-yaml": "5.2.2"
+      "js-yaml": "5.6.1"
     }
   }
 }
