@@ -3963,8 +3963,9 @@ class AssistantApiController extends ControllerBase {
       // is never replaced. A reply about reaching ILAS (apply, eligibility,
       // offices, the advice line) gets results only when the question names
       // a legal topic; otherwise it cites its own page: see
-      // buildOwnPageCitation().
-      if ($this->retrievalAugmenter && $this->retrievalAugmenter->applies($response, $intent, $user_message)) {
+      // buildOwnPageCitation(). "Anything else?" after a crisis reply has no
+      // words to search with: it found "End of Life Planning".
+      if ($this->retrievalAugmenter && $intent['type'] !== 'crisis_follow_up' && $this->retrievalAugmenter->applies($response, $intent, $user_message)) {
         $response = $this->retrievalAugmenter->augment($response, $intent, $user_message, $early_retrieval);
         if ($debug_mode && !empty($response['retrieval_supplemented'])) {
           $debug_meta['processing_stages'][] = 'retrieve_first_augmented';

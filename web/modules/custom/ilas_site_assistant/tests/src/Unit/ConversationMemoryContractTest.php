@@ -28,6 +28,7 @@ use Drupal\ilas_site_assistant\Service\NavigationIntent;
 use Drupal\ilas_site_assistant\Service\PolicyFilter;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
+use Drupal\ilas_site_assistant\Service\ResponseGrounder;
 use Drupal\ilas_site_assistant\Service\RetrievalAugmenter;
 use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\SafetyResponseTemplates;
@@ -109,7 +110,7 @@ final class ConversationMemoryContractTest extends TestCase {
       'enable_logging' => FALSE,
       'langfuse.environment' => 'test',
       'langfuse.enabled' => FALSE,
-      'retrieve_first' => ['enabled' => TRUE, 'intent_types' => ['topic'], 'max_results' => 3],
+      'retrieve_first' => ['enabled' => TRUE, 'intent_types' => ['topic', 'escalation'], 'max_results' => 3],
     ];
     $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(
@@ -252,6 +253,19 @@ final class ConversationMemoryContractTest extends TestCase {
     $this->assertSame(['tel:988', 'tel:911', '/Legal-Advice-Line'], array_slice(array_column($reply['buttons'], 'url'), 0, 3));
 
     $this->assertStringNotContainsString('988', $this->say('anything else?')['message']);
+  }
+
+  /**
+   * No pages come with the repeated numbers, whatever the search finds.
+   */
+  public function testNoPagesComeWithTheRepeatedNumbers(): void {
+    $this->pages['anything'] = [['id' => 'node_9', 'title' => 'End of Life Planning', 'url' => '/end-of-life', 'score' => 20, 'description' => 'Plan ahead.']];
+    $this->say('a debt collector is suing me');
+    $this->say('my husband is hitting me right now');
+    $reply = $this->say('anything else?');
+
+    $this->assertStringContainsString('1-800-799-7233', $reply['message']);
+    $this->assertSame([], array_merge($reply['results'] ?? [], $reply['citations'] ?? [], $reply['sources'] ?? []));
   }
 
   /**
@@ -526,6 +540,7 @@ final class ConversationMemoryContractTest extends TestCase {
       $cache,
       new NullLogger(),
       assistant_flow_runner: $flow_runner,
+      response_grounder: new ResponseGrounder(),
       safety_classifier: $safety_classifier,
       safety_response_templates: new SafetyResponseTemplates(),
       selection_registry: new SelectionRegistry($pack),

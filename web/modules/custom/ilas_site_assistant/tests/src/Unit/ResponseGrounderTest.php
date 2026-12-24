@@ -876,4 +876,27 @@ class ResponseGrounderTest extends TestCase {
     $this->assertSame(0.5, $result['_freshness_confidence_cap']);
   }
 
+  /**
+   * The crisis numbers in our own replies are never replaced.
+   */
+  public function testCrisisNumbersAreKept(): void {
+    foreach (['1-800-799-7233', '1-800-669-3176', '1-855-552-5437', '800-799-7233'] as $number) {
+      $result = $this->grounder->groundResponse(['message' => "Call $number.", 'type' => 'escalation']);
+      $this->assertSame("Call $number.", $result['message']);
+    }
+  }
+
+  /**
+   * A number quoted from the page the reply is about was not made up.
+   */
+  public function testNumbersFromThePageAreKept(): void {
+    $page = ['id' => 'faq_1', 'title' => 'Divorce Forms', 'url' => '/resources/divorce', 'answer' => 'Call the <b>Court Assistance Office</b> at (208) 555-0142.'];
+
+    $quoted = $this->grounder->groundResponse(['message' => 'From “Divorce Forms”: Call the Court Assistance Office at (208) 555-0142.', 'type' => 'shown_page'], [$page]);
+    $this->assertStringContainsString('(208) 555-0142', $quoted['message']);
+
+    $made_up = $this->grounder->groundResponse(['message' => 'Call (208) 555-0199.', 'type' => 'shown_page'], [$page]);
+    $this->assertStringNotContainsString('555-0199', $made_up['message']);
+  }
+
 }

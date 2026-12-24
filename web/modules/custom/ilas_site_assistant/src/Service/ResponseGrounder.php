@@ -38,6 +38,7 @@ class ResponseGrounder {
       '988' => 'Suicide & Crisis Lifeline',
       '1-800-799-7233' => 'National Domestic Violence Hotline',
       '1-800-669-3176' => 'Idaho Domestic Violence Hotline',
+      '1-855-552-5437' => 'Idaho Child Protection Hotline',
     ],
   ];
 
@@ -61,6 +62,11 @@ class ResponseGrounder {
     // Dates as deadlines.
     '/deadline\s+(is|was|will\s+be)\s+\w+\s+\d+/i',
   ];
+
+  /**
+   * A ten-digit phone number; a leading "1-" is not part of the match.
+   */
+  private const PHONE_PATTERN = '/\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/';
 
   /**
    * Public response/result fields that may contain untrusted retrieved text.
@@ -151,7 +157,7 @@ class ResponseGrounder {
 
     // Check for and remove potentially invented information.
     if ($options['remove_invented'] && !empty($response['message'])) {
-      $response = $this->validateInformation($response);
+      $response = $this->validateInformation($response, self::phonesIn($retrieved_results));
     }
 
     // Add legal caveats for certain response types.
@@ -480,18 +486,20 @@ class ResponseGrounder {
    *
    * @param array $response
    *   The response.
+   * @param string[] $source_phones
+   *   Digits of the phone numbers in the pages the reply is based on.
    *
    * @return array
    *   Validated response.
    */
-  protected function validateInformation(array $response): array {
+  protected function validateInformation(array $response, array $source_phones = []): array {
     $message = $response['message'] ?? '';
 
     // Check for phone numbers not in our official list.
-    if (preg_match_all('/\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/', $message, $matches)) {
+    if (preg_match_all(self::PHONE_PATTERN, $message, $matches)) {
       foreach ($matches[0] as $phone) {
         $normalized = preg_replace('/[^\d]/', '', $phone);
-        if (!$this->isOfficialPhone($normalized)) {
+        if (!in_array($normalized, $source_phones, TRUE) && !$this->isOfficialPhone($normalized)) {
           // Flag as potentially invented.
           if (!isset($response['_validation_warnings'])) {
             $response['_validation_warnings'] = [];
@@ -537,6 +545,29 @@ class ResponseGrounder {
 
     $response['message'] = $message;
     return $response;
+  }
+
+  /**
+   * Returns the digits of every phone number in the retrieved pages.
+   *
+   * A quote from one of our pages carries that page's numbers.
+   *
+   * @return string[]
+   *   Ten digits each.
+   */
+  private static function phonesIn(array $results): array {
+    $phones = [];
+    foreach ($results as $result) {
+      foreach (['title', 'question', 'answer', 'full_answer', 'description', 'body'] as $field) {
+        $text = is_array($result) && is_scalar($result[$field] ?? NULL) ? PlainReplyText::withoutTags((string) $result[$field]) : '';
+        preg_match_all(self::PHONE_PATTERN, $text, $matches);
+        foreach ($matches[0] as $phone) {
+          $phones[] = (string) preg_replace('/\D/', '', $phone);
+        }
+      }
+    }
+
+    return array_values(array_unique($phones));
   }
 
   /**
@@ -618,7 +649,8 @@ class ResponseGrounder {
 
     // Check emergency numbers.
     foreach (self::OFFICIAL_CONTACTS['emergency'] as $number => $desc) {
-      $emergency_normalized = preg_replace('/[^\d]/', '', $number);
+      // Without the country code, like $phone above.
+      $emergency_normalized = preg_replace('/^1(?=\d{10}$)/', '', (string) preg_replace('/\D/', '', (string) $number));
       if ($phone === $emergency_normalized) {
         return TRUE;
       }
