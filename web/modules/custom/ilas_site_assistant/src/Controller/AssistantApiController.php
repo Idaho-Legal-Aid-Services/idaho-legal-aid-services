@@ -1478,7 +1478,7 @@ class AssistantApiController extends ControllerBase {
     if ($context === '') {
       return NULL;
     }
-    $found = $this->followUpSearch->search($context, 5, ReplyMemory::shownUrls($history));
+    $found = $this->followUpSearch->search($context, 5, ReplyMemory::shownUrls($history), TRUE);
 
     return ['type' => 'more_pages', 'confidence' => 1.0, 'source' => 'more_pages', 'extraction' => []] + $this->foundPages($found) + $topic;
   }
@@ -1525,7 +1525,7 @@ class AssistantApiController extends ControllerBase {
       return NULL;
     }
 
-    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3);
+    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3, [], $leans);
     if ($found['items'] === []) {
       return NULL;
     }
@@ -6751,7 +6751,7 @@ class AssistantApiController extends ControllerBase {
         // try to show deeper resources instead of repeating the same link.
         if ($config->get('enable_resources') && $this->isFollowUpInSameArea($intent, $server_history)) {
           $follow_up = $this->followUpSearch
-            ? $this->followUpSearch->search(trim((ReplyMemory::topicOf($intent) ?: $area) . ' ' . $message), 6)
+            ? $this->followUpSearch->search(trim((ReplyMemory::topicOf($intent) ?: $area) . ' ' . $message), 6, [], TRUE)
             : ['items' => $this->resourceFinder->findResources($area . ' ' . $message, 6), 'rerank_meta' => NULL];
           $resource_results = $follow_up['items'];
           if (!empty($resource_results)) {

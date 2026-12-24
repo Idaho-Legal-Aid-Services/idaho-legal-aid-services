@@ -61,6 +61,27 @@ final class FollowUpSearchTest extends TestCase {
   }
 
   /**
+   * Without the reranker, words searched with their topic need a lower score.
+   *
+   * The scores are those of the dev site, which runs without the reranker, for
+   * "what does plaintiff mean and defendant".
+   */
+  public function testATopicLowersTheScoreThatIsEnough(): void {
+    $search = $this->search([], [
+      $this->page('Preparing for Trial - Plaintiff', '/plaintiff', 40.7),
+      $this->page('Responding to a Lawsuit - Defendant', '/defendant', 36.8),
+      $this->page('Small Claims', '/small-claims', 34.0),
+      $this->page('Housing Guide', '/housing', 25.4),
+    ]);
+
+    $this->assertSame(['/plaintiff'], array_column($search->search('defendant')['items'], 'url'));
+    $this->assertSame(
+      ['/plaintiff', '/defendant'],
+      array_column($search->search('what does plaintiff mean and defendant', 3, [], TRUE)['items'], 'url'),
+    );
+  }
+
+  /**
    * One page is not worth a reranker call, which needs two to compare.
    */
   public function testDoesNotRerankASinglePage(): void {

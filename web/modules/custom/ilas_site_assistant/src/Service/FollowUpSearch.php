@@ -31,9 +31,7 @@ class FollowUpSearch {
    * Search score (0 to 100) that is enough with some support of the reranker.
    *
    * The reranker scores vague questions low: for "eviction how long do I have"
-   * the eviction pages got 0.26 to 0.31, but 45 to 56 here. In the same
-   * measurement pages about something else stayed under 40. The reranker needs
-   * two pages and can be unavailable; then this score decides alone.
+   * the eviction pages got 0.26 to 0.31, but 45 to 56 here.
    */
   public const MIN_SEARCH_SCORE = 45.0;
 
@@ -41,6 +39,24 @@ class FollowUpSearch {
    * Reranker score below which a high search score does not count.
    */
   public const MIN_RERANK_SUPPORT = 0.25;
+
+  /**
+   * Search score that is enough without the reranker, for words on their own.
+   *
+   * The hosted sites run without the reranker, so there this score decides
+   * alone. Measured on the dev site on 24 December 2026: questions the site has
+   * nothing about stayed under 33, loosely related pages under 40.
+   */
+  public const MIN_SEARCH_SCORE_ALONE = 40.0;
+
+  /**
+   * The same for words searched together with what the conversation is about.
+   *
+   * The topic keeps such a search on the subject, and a short question scores
+   * lower: "eviction can they lock me out" gets 39 to 40 for the eviction pages,
+   * and a question about a missed custody visit 37 for the custody page.
+   */
+  public const MIN_SEARCH_SCORE_IN_CONTEXT = 35.0;
 
   /**
    * Longest description copied from an FAQ entry.
@@ -65,11 +81,13 @@ class FollowUpSearch {
    *   Most pages to return.
    * @param array<string, true> $exclude_urls
    *   Links that were already shown, as keys.
+   * @param bool $in_context
+   *   Whether the query holds what the conversation is about.
    *
    * @return array{items: array, rerank_meta: ?array}
    *   The pages, best first, and what the reranker reported.
    */
-  public function search(string $query, int $limit = 3, array $exclude_urls = []): array {
+  public function search(string $query, int $limit = 3, array $exclude_urls = [], bool $in_context = FALSE): array {
     $query = trim($query);
     if ($query === '') {
       return ['items' => [], 'rerank_meta' => NULL];
@@ -108,8 +126,10 @@ class FollowUpSearch {
       ['items' => $candidates, 'meta' => $meta] = $this->reranker->rerank($query, $candidates);
     }
 
+    $relevant = array_filter($candidates, fn(array $item): bool => $this->fits($item, $in_context));
+
     return [
-      'items' => array_slice(array_values(array_filter($candidates, $this->fits(...))), 0, $limit),
+      'items' => array_slice(array_values($relevant), 0, $limit),
       'rerank_meta' => $meta,
     ];
   }
@@ -117,14 +137,15 @@ class FollowUpSearch {
   /**
    * Whether a page is relevant enough to show.
    */
-  protected function fits(array $item): bool {
-    $found = (float) ($item['score'] ?? 0) >= self::MIN_SEARCH_SCORE;
+  protected function fits(array $item, bool $in_context): bool {
+    $score = (float) ($item['score'] ?? 0);
     if (!is_numeric($item['voyage_score'] ?? NULL)) {
-      return $found;
+      return $score >= ($in_context ? self::MIN_SEARCH_SCORE_IN_CONTEXT : self::MIN_SEARCH_SCORE_ALONE);
     }
 
     $relevance = (float) $item['voyage_score'];
-    return $relevance >= self::MIN_RERANK_SCORE || ($found && $relevance >= self::MIN_RERANK_SUPPORT);
+    return $relevance >= self::MIN_RERANK_SCORE
+      || ($score >= self::MIN_SEARCH_SCORE && $relevance >= self::MIN_RERANK_SUPPORT);
   }
 
   /**
