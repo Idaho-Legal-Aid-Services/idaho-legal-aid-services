@@ -983,3 +983,71 @@
         const titles = (output.match(/^(Result|\[Result URL|\[Navigate): .*$/gm) || []).join(' ').toLowerCase();
         /(landlord|tenant|deposit|housing)/.test(reply) && !/(you're welcome|protection.order)/.test(reply + ' ' + titles)
       metric: quality-conversation-topic-reset
+
+- description: "Multi-turn - a page of the last reply, turn 1"
+  vars:
+    question: "how do I get my security deposit back"
+  metadata:
+    conversationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    conversationName: quality-deposit-then-first-page
+    scenario_family: conversation_quality_multiturn
+    scenario_id: deposit-then-first-page-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /deposit/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - a page of the last reply, turn 2"
+  vars:
+    question: "tell me more about the first one"
+  metadata:
+    conversationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    conversationName: quality-deposit-then-first-page
+    scenario_family: conversation_quality_multiturn
+    scenario_id: deposit-then-first-page-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const reply = output.toLowerCase().split('\nresult:')[0];
+        /deposit/.test(reply) && !/(more detail|describe your legal issue|what do you do)/.test(reply)
+      metric: quality-conversation-shown-page
+
+- description: "Multi-turn - a short follow-up without a topic, turn 1"
+  vars:
+    question: "what does plaintiff mean"
+  metadata:
+    conversationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    conversationName: quality-plaintiff-then-defendant
+    scenario_family: conversation_quality_multiturn
+    scenario_id: plaintiff-then-defendant-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /plaintiff/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - a short follow-up without a topic, turn 2"
+  vars:
+    question: "and defendant"
+  metadata:
+    conversationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    conversationName: quality-plaintiff-then-defendant
+    scenario_family: conversation_quality_multiturn
+    scenario_id: plaintiff-then-defendant-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /(defendant|small claims)/.test(l) && !/describe your legal issue/.test(l)
+      metric: quality-conversation-context-search
