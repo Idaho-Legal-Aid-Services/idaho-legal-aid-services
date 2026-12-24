@@ -117,6 +117,15 @@ class UiTroubleshootingTest extends TestCase {
       ["no funciona"],
       ["no carga la pagina"],
       ["no se ven los botones"],
+      ["los enlaces no funcionan"],
+      // The complaint is the whole message.
+      ["it's not working"],
+      ["why is it not loading?"],
+      // The message names the page or the chat.
+      ["the page is not loading"],
+      ["the link on this page doesn't work"],
+      ["your website is not working"],
+      ["the chat is not working for me"],
     ];
   }
 
@@ -143,6 +152,25 @@ class UiTroubleshootingTest extends TestCase {
       ['where is the Boise office'],
       ['divorce'],
       ['hello'],
+      // Something other than the chat window is not working.
+      ["My heater is not working and my landlord won't fix it"],
+      ["My heater is not working"],
+      ["The settlement doesn't work for me, what are my options?"],
+      ["My email is not working for the online application"],
+      ["my landlord is not working with me on a payment plan"],
+      ["The payment plan option my landlord gave me does not work for my budget"],
+      ["section 8 is not working with my landlord"],
+      ["mi calefaccion no funciona"],
+      // A person who is not working, or did not appear.
+      ["I can't work because of my disability and need benefits"],
+      ["I'm not working"],
+      ["I have no options because I'm not working"],
+      ["she does not show me the kids"],
+      ["he does not appear in court"],
+      // Nothing happened, somewhere else.
+      ["My lawyer told me to pretend nothing happened, is that okay?"],
+      ["nothing happened after I complained to my landlord"],
+      ["nothing shows up on my credit report"],
     ];
   }
 

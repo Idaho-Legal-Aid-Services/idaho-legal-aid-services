@@ -1668,17 +1668,37 @@ class IntentRouter {
    *   UI troubleshooting intent or NULL.
    */
   protected function checkUiTroubleshooting(string $message): ?array {
+    // "Not working" is about the chat only when the sentence says so: it names
+    // a part of the chat window or the site, or it says nothing else at all. A
+    // heater, a settlement or a person can be "not working" too.
+    $part = '(?:(?:button|option|categor|chip|link|menu|page|chat|choice|icon|screen|website|bot[oó]n|opci[oó]n|opcion|enlace|men[uú]|p[aá]gina|pantalla|sitio)\w*|sections?(?!\s*(?:8|eight)))';
+    $negation = '(?:not|aren\'t|isn\'t|don\'t|can\'t|doesn\'t|cant|dont|arent|isnt|doesnt)';
+    $verb = '(?:show|showing|appear|load|loading|display|displaying|work|working)';
+    $nothing = 'nothing\s+(?:(?:is|was)\s+)?(?:happen|show|appear|load|display|work)\w*';
+    $spanish = 'no\s*(?:se\s*|me\s*)?(?:muestra|aparece|funciona|carga)n?';
+    // Words that may surround a complaint without adding a subject.
+    $before = '(?:hi|hello|hey|sorry|ok|okay|so|but|and|still|just|now|why|it|it\'s|its|this|that|these|those|they|everything|something|anything|is|are|do|does|did|was|has|have|says?)';
+    $after = '(?:up|any\s*more|now|again|at\s+all|here|for\s+me|right|yet|please|help|today|correctly|properly|anything|when\s+i\s+(?:click|tap|press)\w*(?:\s+\w+){0,4})';
+
     $patterns = [
-      // English: negation + display verb.
-      '/\b(not|aren\'t|isn\'t|don\'t|can\'t|doesn\'t|cant|dont|arent|isnt|doesnt)\s+(show|showing|appear|load|loading|display|displaying|work|working)\b/i',
+      // English: "the categories aren't showing up", "the page is not loading".
+      "/\\b{$part}(?:\\s+(?!(?:i|i'm|im|he|she|we|you|my)\\b)[\\w']+){0,3}?\\s+{$negation}\\s+{$verb}\\b(?!\\s+(?:with|for\\s+(?!me\\b)))/iu",
+      // English: "it's not showing me the options".
+      "/\\b{$negation}\\s+(?:show|showing|load|loading|display|displaying)(?:\\s+(?:up|me|the|any|my|all|of|your|a)){0,3}\\s+{$part}/iu",
+      // English: the complaint is the whole message ("it isn't displaying").
+      "/^\\W*(?:{$before}\\W+)*{$negation}\\s+{$verb}\\b(?:\\W+{$after})*\\W*$/iu",
+      // English: "nothing is showing", "nothing happens when I click".
+      "/^\\W*(?:{$before}\\W+)*{$nothing}(?:\\W+{$after})*\\W*$/iu",
+      "/\\b{$nothing}\\b.*\\b(?:{$part}|click|tap)/iu",
       // English: UI element + missing/gone.
       '/\b(button|option|categor|chip|link|section|menu)\w*\s*(?:are|is|were|was)?\s*(missing|gone|disappeared|not there|broken)\b/i',
-      // English: nothing + display verb.
-      '/\bnothing\s+(?:is|was)?\s*(happen|show|appear|load|display|work)\w*\b/i',
       // English: can't/don't see + UI element.
       '/\b(can\'t|don\'t|cannot|cant|dont)\s+see\s+(the|any|my)?\s*(button|option|categor|chip|link|result|choice|menu)\w*/i',
-      // Spanish.
-      '/\b(no\s*(se\s*)?muestra|no\s*aparece|no\s*funciona|no\s*carga)\b/i',
+      // Spanish: the complaint is the whole message ("no funciona").
+      "/^\\W*(?:(?:hola|esto|eso|ya|todav[ií]a|a[uú]n|me|por\\s+qu[eé]|porque)\\W+)*{$spanish}(?:\\W+(?:nada|ninguna?|aqu[ií]|bien|ahora|por\\s+favor))*\\W*$/iu",
+      // Spanish: "no carga la página", "los enlaces no funcionan".
+      "/\\b{$spanish}\\b(?:\\s+(?:el|la|los|las|ning[uú]n|ninguna|su|esta|este)){0,2}\\s+{$part}/iu",
+      "/\\b{$part}(?:\\s+\\w+){0,3}?\\s+{$spanish}\\b/iu",
       '/\bno\s*(se\s*)?(ven|veo)\s*(los|las|ningun|ninguna)?\s*(boton|opcion|categor|enlace)/i',
     ];
 
