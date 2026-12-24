@@ -60,12 +60,12 @@ final class ReplyMemory {
   ];
 
   /**
-   * Reply types whose results the chat window draws as a list.
+   * The field in which each reply type has the pages the chat window lists.
    *
    * Other replies can carry results for their citations, but the visitor does
    * not see them, so they cannot be pointed at.
    */
-  private const LISTING_TYPES = ['faq', 'resources'];
+  private const LISTED_IN = ['faq' => 'results', 'resources' => 'results', 'topic' => 'topic_pages'];
 
   /**
    * Most words that carry meaning in a message that leans on the last one.
@@ -101,10 +101,11 @@ final class ReplyMemory {
    */
   public static function shownBy(array $response): array {
     $shown = [];
-    if (!in_array($response['type'] ?? '', self::LISTING_TYPES, TRUE)) {
+    $field = self::LISTED_IN[$response['type'] ?? ''] ?? NULL;
+    if ($field === NULL) {
       return $shown;
     }
-    foreach ((array) ($response['results'] ?? []) as $result) {
+    foreach ((array) ($response[$field] ?? []) as $result) {
       if (!is_array($result)) {
         continue;
       }
@@ -210,7 +211,7 @@ final class ReplyMemory {
    * Returns the start of a page's text, ending at a full sentence.
    */
   public static function excerpt(string $text, int $length = 600): string {
-    $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
+    $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(PlainReplyText::withoutTags($text), ENT_QUOTES | ENT_HTML5)));
     if (mb_strlen($text) <= $length) {
       return $text;
     }

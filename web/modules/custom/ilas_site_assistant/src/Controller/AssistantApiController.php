@@ -1478,7 +1478,7 @@ class AssistantApiController extends ControllerBase {
     if ($context === '') {
       return NULL;
     }
-    $found = $this->followUpSearch->search($context, 5, ReplyMemory::shownUrls($history), TRUE);
+    $found = $this->followUpSearch->search($context, 5, ReplyMemory::shownUrls($history));
 
     return ['type' => 'more_pages', 'confidence' => 1.0, 'source' => 'more_pages', 'extraction' => []] + $this->foundPages($found) + $topic;
   }
@@ -1510,11 +1510,13 @@ class AssistantApiController extends ControllerBase {
    * @param bool $with_context
    *   TRUE to search only messages that lean on the conversation, FALSE to
    *   search only messages that do not.
+   * @param bool $with_faqs
+   *   FALSE when the FAQs were searched for this message already.
    *
    * @return array|null
    *   An intent that carries the pages, or NULL when none fit.
    */
-  private function pagesForMessage(string $message, array $history, bool $with_context): ?array {
+  private function pagesForMessage(string $message, array $history, bool $with_context, bool $with_faqs = TRUE): ?array {
     if ($this->followUpSearch === NULL) {
       return NULL;
     }
@@ -1525,7 +1527,7 @@ class AssistantApiController extends ControllerBase {
       return NULL;
     }
 
-    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3, [], $leans);
+    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3, [], $with_faqs);
     if ($found['items'] === []) {
       return NULL;
     }
@@ -1536,6 +1538,50 @@ class AssistantApiController extends ControllerBase {
       'source' => $with_context ? 'context_search' : 'search_after_unsorted',
       'extraction' => [],
     ] + $this->foundPages($found);
+  }
+
+  /**
+   * Whether a reply is a list of matches of which none fits the question.
+   */
+  private function hasOnlyWeakMatches(array $response, string $message): bool {
+    return self::listsMatches($response, $message)
+      && !empty($response['results'])
+      && FollowUpSearch::withoutWeak($response['results']) === [];
+  }
+
+  /**
+   * Keeps the matches that fit the question, and lists pages for a topic.
+   *
+   * A topic reply keeps all of its results: they are what it cites. The pages
+   * worth showing go in a field of their own.
+   */
+  private function withPagesThatFit(array $response, string $message): array {
+    if (empty($response['results']) || !is_array($response['results'])) {
+      return $response;
+    }
+
+    if (self::listsMatches($response, $message)) {
+      $response['results'] = FollowUpSearch::withoutWeak($response['results']);
+    }
+    elseif (($response['type'] ?? '') === 'topic') {
+      $response['topic_pages'] = array_map(static fn(array $page): array => [
+        'id' => (string) ($page['id'] ?? $page['paragraph_id'] ?? ''),
+        'title' => (string) ($page['title'] ?? $page['question'] ?? ''),
+        'url' => (string) ($page['url'] ?? ''),
+      ], array_slice(FollowUpSearch::withoutWeak($response['results']), 0, 3));
+    }
+
+    return $response;
+  }
+
+  /**
+   * Whether a reply only lists what a search for the question found.
+   *
+   * "Show me your FAQs" asks for the list itself, whatever is in it.
+   */
+  private static function listsMatches(array $response, string $message): bool {
+    return (($response['type'] ?? '') === 'faq' || ($response['decision_reason'] ?? '') === 'faq_miss_resource_fallthrough')
+      && preg_match('/\b(faqs?|frequently\s+asked|common\s+questions?|preguntas\s+frecuentes)\b/iu', $message) !== 1;
   }
 
   /**
@@ -2079,7 +2125,8 @@ class AssistantApiController extends ControllerBase {
       }
 
       $response[$key] = trim(str_replace('I may be repeating myself.', '', $response[$key]));
-      $response[$key] = (string) preg_replace('/\s{2,}/', ' ', $response[$key]);
+      // Spaces only: line breaks separate the paragraphs of a reply.
+      $response[$key] = (string) preg_replace('/\h{2,}/u', ' ', $response[$key]);
     }
 
     if (($response['message'] ?? '') === '') {
@@ -3154,7 +3201,8 @@ class AssistantApiController extends ControllerBase {
           'conversation_id' => $conversation_id,
           'user_message' => $user_message,
           'is_location_like' => $this->isLocationLikeOfficeReply($user_message),
-          'is_explicit_office_followup' => $this->isExplicitOfficeFollowupTurn($user_message),
+          'is_explicit_office_followup' => $this->isExplicitOfficeFollowupTurn($user_message)
+          && !ContactReplyBuilder::asksForHours($user_message),
           'session_fingerprint' => $session_fingerprint,
           'conversation_context_summary' => $conversation_context_summary,
           'server_history' => $server_history,
@@ -3243,6 +3291,12 @@ class AssistantApiController extends ControllerBase {
         ? ContactReplyBuilder::applicationRequest($user_message)
         : NULL;
 
+      // The organisation's hours were answered with a menu or with whatever
+      // FAQs share a word with the question.
+      $hours_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
+        && $application_request === NULL && $routing_override_intent === NULL
+        && ContactReplyBuilder::asksForHours($user_message);
+
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
       if ($dropped_call_choice !== NULL) {
@@ -3290,6 +3344,21 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'application_request';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'application_request_shortcircuit';
+        }
+      }
+      elseif ($hours_request) {
+        $intent = [
+          'type' => 'offices_contact',
+          'confidence' => 1.0,
+          'source' => 'hours_request',
+          'extraction' => [],
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'hours_request';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'hours_request_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -3945,6 +4014,33 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['rerank_meta'] = $rerank_meta;
         }
       }
+
+      if ($this->hasOnlyWeakMatches($response, $user_message)) {
+        // The FAQs found share a word with the question and are about
+        // something else. Look with the question before it (an "unknown"
+        // message already had that search) or among the other pages. When
+        // nothing fits, ask for more detail.
+        $with_context = ($intent['type'] ?? '') !== 'unknown'
+          ? $this->pagesForMessage($user_message, $server_history, TRUE)
+          : NULL;
+        $intent = $with_context ?? $this->pagesForMessage($user_message, $server_history, FALSE, FALSE) ?? [
+          'type' => 'clarify',
+          'original_intent' => $intent['type'] ?? 'unknown',
+          'extraction' => $intent['extraction'] ?? [],
+        ];
+        $response = $builder->enforceHardRouteUrlWithOverrideIntent(
+          $this->processIntent($intent, $user_message, $context, $request_id, $server_history, $conversation_context_summary),
+          $intent,
+          $routing_override_intent,
+        );
+        $rerank_meta = $response['_follow_up_rerank_meta'] ?? $rerank_meta;
+        $this->lastRerankMeta = $rerank_meta;
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['processing_stages'][] = 'weak_matches_dropped';
+        }
+      }
+      $response = $this->withPagesThatFit($response, $user_message);
 
       // Apply response grounding (add citations, validate info).
       $grounding_trace = [];
@@ -6751,7 +6847,7 @@ class AssistantApiController extends ControllerBase {
         // try to show deeper resources instead of repeating the same link.
         if ($config->get('enable_resources') && $this->isFollowUpInSameArea($intent, $server_history)) {
           $follow_up = $this->followUpSearch
-            ? $this->followUpSearch->search(trim((ReplyMemory::topicOf($intent) ?: $area) . ' ' . $message), 6, [], TRUE)
+            ? $this->followUpSearch->search(trim((ReplyMemory::topicOf($intent) ?: $area) . ' ' . $message), 6)
             : ['items' => $this->resourceFinder->findResources($area . ' ' . $message, 6), 'rerank_meta' => NULL];
           $resource_results = $follow_up['items'];
           if (!empty($resource_results)) {
@@ -7119,9 +7215,13 @@ class AssistantApiController extends ControllerBase {
 
     // Chip enrichment: if the response doesn't already have topic_suggestions,
     // look up chips from the Top Intents Pack and add as suggestions.
-    // Someone who has already applied is not offered "Apply for Help" again.
-    $has_applied = ($response['reason_code'] ?? '') === ContactReplyBuilder::REASON_APPLICATION_STATUS;
-    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$has_applied) {
+    // Someone who has already applied is not offered "Apply for Help" again,
+    // and the hours reply has the two buttons it needs.
+    $without_chips = in_array($response['reason_code'] ?? '', [
+      ContactReplyBuilder::REASON_APPLICATION_STATUS,
+      ContactReplyBuilder::REASON_HOURS,
+    ], TRUE);
+    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$without_chips) {
       $chip_key = $intent['type'] ?? 'unknown';
       $chips = $this->topIntentsPack->getChips($chip_key);
       // Fallback to original_intent when primary key yields no chips.
@@ -8170,6 +8270,18 @@ class AssistantApiController extends ControllerBase {
           ],
         ];
       }
+    }
+
+    // A named office is answered with that office's details, hours included.
+    if (($intent['source'] ?? '') === 'hours_request'
+      && !ContactReplyBuilder::namesAdviceLine($message)
+      && $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message) === NULL) {
+      return $reply + [
+        'message' => $builder->hours(ContactReplyBuilder::asksAboutCalling($message))['message'],
+        'reason_code' => ContactReplyBuilder::REASON_HOURS,
+        'cta' => $this->t('Find Offices'),
+        'links' => [$call_advice_line],
+      ];
     }
 
     $about_advice_line = $branch === 'hotline' || ContactReplyBuilder::namesAdviceLine($message);

@@ -46,6 +46,31 @@ class ContactReplyBuilder {
   public const REASON_APPLICATION_STATUS = 'application_status';
   public const REASON_APPLICATION_TROUBLE = 'application_form_trouble';
   public const REASON_CHAT_OFF = 'chat_turned_off';
+  public const REASON_HOURS = 'our_hours';
+
+  /**
+   * Ways to ask when Idaho Legal Aid Services can be called or visited.
+   *
+   * Each one is matched against the start of the message, after its opening
+   * words ("hi", "and", "do you know"), so that hours in a visitor's own story
+   * ("my hours got cut", "my hearing is in 24 hours") are never taken for one.
+   */
+  private const HOURS_QUESTIONS = [
+    // "Hours?", "office hours", "your hours of operation".
+    '(what about |how about )?((your|the) )?((office|business|opening|operating|phone|call|calling|working) )?hours( of operation)?( (and|or) .{1,30}| please| today)?$',
+    // "What are your hours", "when are your office hours".
+    '(what|whats|whatre|when|which) (are |r |is )?(your|the|ur) (\\w+ )?hours\\b',
+    // "What hours are you open", "what days can I call".
+    '(what|which) (hours|days|times?) (are|r|is|do|can|should) (you|u|i|we|the office|your office)\\b',
+    // "When are you open", "how late is the office open".
+    '(when|what time|how late|how early|until when|til when) (are|r|is|do|does|will) (you|u|you guys|yall|the office|your office|your offices|legal aid) (\\w+ )?(open|opens|close|closes|closed)\\b',
+    // "Are you open on Friday"; not "are you open to taking my case".
+    '(are|r|is) (you|u|you guys|yall|(the|your) (\\w+ ){0,2}office|legal aid) (still |even |ever )?(open|closed)\\b(?! to\\b)',
+    // "Do you have weekend hours".
+    '(do|does) (you|u|you guys|yall|the office|your office|legal aid) (have|keep) (\\w+ )?(weekend|evening|office|saturday|sunday) hours\\b',
+    // "When can I call"; "when can I call the police" does not end here.
+    '(when|what time) (can|should|could|do) i call( (you|you guys|the office|legal aid|in))?$',
+  ];
 
   /**
    * A visitor who has applied and asks when they will hear.
@@ -94,6 +119,32 @@ class ContactReplyBuilder {
    */
   public static function namesAdviceLine(string $message): bool {
     return preg_match('/\b(advice\s*line|hot\s*line|help\s*line|intake\s*line)\b/i', $message) === 1;
+  }
+
+  /**
+   * Whether a message asks for the organisation's own hours.
+   *
+   * Hours of a court, an agency or an employer are somebody else's.
+   */
+  public static function asksForHours(string $message): bool {
+    $text = str_replace(["'", '’'], '', mb_strtolower($message));
+    $text = trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text));
+    if (str_word_count($text) > 14
+      || preg_match('/\b(courts?|courthouse|clerks?|judges?|dmv|food (bank|pantry)|shelters?|clinics?|hospitals?|library|social security|medicaid|housing authority|sheriff|police|cops|landlord|boss|employer|shifts?|store|school)\b/', $text) === 1) {
+      return FALSE;
+    }
+
+    $text = (string) preg_replace('/^((hi|hello|hey|ok|okay|thanks|thank you|and|so|but|also|please|there|can you tell me|could you tell me|tell me|do you know|i need to know|i want to know) )+/', '', $text);
+    return preg_match('/^(' . implode('|', self::HOURS_QUESTIONS) . ')/', $text) === 1;
+  }
+
+  /**
+   * Whether a question about hours is only about calling.
+   *
+   * "Hours and phone number" asks for more than that.
+   */
+  public static function asksAboutCalling(string $message): bool {
+    return self::namesAdviceLine($message) || preg_match('/\b((phone|telephone|call|calling)\s+hours|i\s+call)\b/i', $message) === 1;
   }
 
   /**
@@ -225,6 +276,33 @@ class ContactReplyBuilder {
       'message' => self::plain($message),
       'state' => $status['state'],
       'source_url' => self::ADVICE_LINE_URL,
+    ];
+  }
+
+  /**
+   * Answers "What are your hours?".
+   *
+   * The advice line and the offices keep different hours, and so does each
+   * office, so the reply gives the line's hours and points to the offices.
+   *
+   * @param bool $calls_only
+   *   TRUE when the question is only about calling.
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function hours(bool $calls_only = FALSE): array {
+    $message = self::plain($this->t('The Legal Advice Line takes calls @hours. Call @phone. The line is closed on holidays.', [
+      '@hours' => $this->adviceLineHours(),
+      '@phone' => $this->adviceLinePhone(),
+    ]));
+    if ($calls_only) {
+      return ['message' => $message, 'source_url' => self::ADVICE_LINE_URL];
+    }
+
+    return [
+      'message' => $message . "\n\n" . self::plain($this->t('Each office has its own hours. You can find them on the page of the office.')),
+      'source_url' => self::OFFICES_URL,
     ];
   }
 

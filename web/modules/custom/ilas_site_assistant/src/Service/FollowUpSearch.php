@@ -20,43 +20,15 @@ use Psr\Log\LoggerInterface;
 class FollowUpSearch {
 
   /**
-   * Reranker score (0 to 1) that is enough on its own.
+   * Vector search score (0 to 100) from which a match fits the question.
    *
-   * Measured on 24 December 2026 with 66 messages: pages about something else
-   * mostly stayed under 0.35.
+   * Measured on 24 December 2026 with the settings of the hosted sites, on the
+   * 135 labelled retrieval questions and 30 questions the site does not cover:
+   * at 34, 89 of the 95 right FAQs that are found stay and 25 of the 30 are not
+   * given a list. At 40 only 77 stay. The reranker's score separates worse: it
+   * keeps the same 89 and lists something for 14 of the 30.
    */
-  public const MIN_RERANK_SCORE = 0.40;
-
-  /**
-   * Search score (0 to 100) that is enough with some support of the reranker.
-   *
-   * The reranker scores vague questions low: for "eviction how long do I have"
-   * the eviction pages got 0.26 to 0.31, but 45 to 56 here.
-   */
-  public const MIN_SEARCH_SCORE = 45.0;
-
-  /**
-   * Reranker score below which a high search score does not count.
-   */
-  public const MIN_RERANK_SUPPORT = 0.25;
-
-  /**
-   * Search score that is enough without the reranker, for words on their own.
-   *
-   * The hosted sites run without the reranker, so there this score decides
-   * alone. Measured on the dev site on 24 December 2026: questions the site has
-   * nothing about stayed under 33, loosely related pages under 40.
-   */
-  public const MIN_SEARCH_SCORE_ALONE = 40.0;
-
-  /**
-   * The same for words searched together with what the conversation is about.
-   *
-   * The topic keeps such a search on the subject, and a short question scores
-   * lower: "eviction can they lock me out" gets 39 to 40 for the eviction pages,
-   * and a question about a missed custody visit 37 for the custody page.
-   */
-  public const MIN_SEARCH_SCORE_IN_CONTEXT = 35.0;
+  public const MIN_SCORE = 34.0;
 
   /**
    * Longest description copied from an FAQ entry.
@@ -81,13 +53,13 @@ class FollowUpSearch {
    *   Most pages to return.
    * @param array<string, true> $exclude_urls
    *   Links that were already shown, as keys.
-   * @param bool $in_context
-   *   Whether the query holds what the conversation is about.
+   * @param bool $with_faqs
+   *   FALSE when the FAQs were searched with this query already.
    *
    * @return array{items: array, rerank_meta: ?array}
    *   The pages, best first, and what the reranker reported.
    */
-  public function search(string $query, int $limit = 3, array $exclude_urls = [], bool $in_context = FALSE): array {
+  public function search(string $query, int $limit = 3, array $exclude_urls = [], bool $with_faqs = TRUE): array {
     $query = trim($query);
     if ($query === '') {
       return ['items' => [], 'rerank_meta' => NULL];
@@ -98,7 +70,7 @@ class FollowUpSearch {
     try {
       $config = $this->configFactory->get('ilas_site_assistant.settings');
       $results = [
-        ...($config->get('enable_faq') ? $this->faqIndex->search($query, $fetch) : []),
+        ...($with_faqs && $config->get('enable_faq') ? $this->faqIndex->search($query, $fetch) : []),
         ...($config->get('enable_resources') ? $this->resourceFinder->findResources($query, $fetch) : []),
       ];
     }
@@ -117,7 +89,7 @@ class FollowUpSearch {
       if ($url === '' || isset($exclude_urls[$url]) || isset($candidates[$url])) {
         continue;
       }
-      $candidates[$url] = $this->withListFields($item);
+      $candidates[$url] = self::withListFields($item);
     }
 
     $candidates = array_values($candidates);
@@ -126,35 +98,48 @@ class FollowUpSearch {
       ['items' => $candidates, 'meta' => $meta] = $this->reranker->rerank($query, $candidates);
     }
 
-    $relevant = array_filter($candidates, fn(array $item): bool => $this->fits($item, $in_context));
-
     return [
-      'items' => array_slice(array_values($relevant), 0, $limit),
+      'items' => array_slice(array_values(array_filter($candidates, self::fits(...))), 0, $limit),
       'rerank_meta' => $meta,
     ];
   }
 
   /**
    * Whether a page is relevant enough to show.
+   *
+   * Matches found by their words alone have no score that can be compared, so
+   * they are not enough here.
    */
-  protected function fits(array $item, bool $in_context): bool {
-    $score = (float) ($item['score'] ?? 0);
-    if (!is_numeric($item['voyage_score'] ?? NULL)) {
-      return $score >= ($in_context ? self::MIN_SEARCH_SCORE_IN_CONTEXT : self::MIN_SEARCH_SCORE_ALONE);
-    }
+  public static function fits(array $item): bool {
+    return self::hasVectorScore($item) && (float) $item['score'] >= self::MIN_SCORE;
+  }
 
-    $relevance = (float) $item['voyage_score'];
-    return $relevance >= self::MIN_RERANK_SCORE
-      || ($score >= self::MIN_SEARCH_SCORE && $relevance >= self::MIN_RERANK_SUPPORT);
+  /**
+   * Leaves out the matches whose score says they are about something else.
+   *
+   * When the vector search is down there are only matches by words. Nothing
+   * can judge those, so they are all kept.
+   */
+  public static function withoutWeak(array $items): array {
+    $items = array_values(array_filter($items, is_array(...)));
+
+    return array_filter($items, self::hasVectorScore(...)) === [] ? $items : array_values(array_filter($items, self::fits(...)));
+  }
+
+  /**
+   * Whether the vector search found and scored a match.
+   */
+  private static function hasVectorScore(array $item): bool {
+    return str_ends_with((string) ($item['source_class'] ?? ''), '_vector') && is_numeric($item['score'] ?? NULL);
   }
 
   /**
    * Gives an FAQ entry the title and description a resource list draws.
    */
-  protected function withListFields(array $item): array {
+  private static function withListFields(array $item): array {
     $item['title'] = (string) ($item['title'] ?? $item['question'] ?? '');
     if (trim((string) ($item['description'] ?? '')) === '' && !empty($item['answer'])) {
-      $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));
+      $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(PlainReplyText::withoutTags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));
       $item['description'] = mb_strlen($text) > self::DESCRIPTION_LENGTH
         ? rtrim(mb_substr($text, 0, self::DESCRIPTION_LENGTH)) . '…'
         : $text;

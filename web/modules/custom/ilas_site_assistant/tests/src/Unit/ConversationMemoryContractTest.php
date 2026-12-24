@@ -27,6 +27,7 @@ use Drupal\ilas_site_assistant\Service\NavigationIntent;
 use Drupal\ilas_site_assistant\Service\PolicyFilter;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
+use Drupal\ilas_site_assistant\Service\RetrievalAugmenter;
 use Drupal\ilas_site_assistant\Service\SelectionRegistry;
 use Drupal\ilas_site_assistant\Service\SelectionStateStore;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
@@ -79,6 +80,13 @@ final class ConversationMemoryContractTest extends TestCase {
   private array $pages = [];
 
   /**
+   * FAQ entries by the word a query must contain to find them.
+   *
+   * @var array<string, array>
+   */
+  private array $faqs = [];
+
+  /**
    * The controller under test.
    */
   private AssistantApiController $controller;
@@ -98,6 +106,7 @@ final class ConversationMemoryContractTest extends TestCase {
       'enable_logging' => FALSE,
       'langfuse.environment' => 'test',
       'langfuse.enabled' => FALSE,
+      'retrieve_first' => ['enabled' => TRUE, 'intent_types' => ['topic'], 'max_results' => 3],
     ];
     $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(
@@ -312,6 +321,75 @@ final class ConversationMemoryContractTest extends TestCase {
   }
 
   /**
+   * FAQs that only share a word with the question are not given as an answer.
+   */
+  public function testWeakFaqMatchesAreNotAnAnswer(): void {
+    $this->faqs['towed'] = [
+      ['id' => 'faq_8', 'question' => 'Vehicle Repossession', 'answer' => 'When a lender takes a car.', 'url' => '/faq#repossession', 'score' => 28],
+    ];
+    $reply = $this->say('what does it mean that my car got towed');
+
+    $this->assertSame([], $reply['results'] ?? []);
+    $this->assertStringContainsString('describe your legal issue in a bit more detail', $reply['message']);
+    $this->assertNotSame([], $reply['buttons']);
+
+    // Another page that fits is still found.
+    $this->pages['towed'] = [
+      ['id' => 'node_9', 'title' => 'Towed Cars', 'url' => '/towed', 'score' => 80, 'description' => 'Getting a towed car back.'],
+    ];
+    $this->assertSame(['/towed'], array_column($this->say('what does it mean that my truck got towed')['results'], 'url'));
+  }
+
+  /**
+   * FAQs that fit stay, without the weaker ones beside them.
+   */
+  public function testFittingFaqsStay(): void {
+    $this->faqs['pro bono'] = [
+      ['id' => 'faq_5', 'question' => 'What do "Pro Bono" and "Pro Se" mean?', 'answer' => 'Pro bono means free.', 'url' => '/faq#pro-bono', 'score' => 60],
+      ['id' => 'faq_6', 'question' => 'Credit Repair', 'answer' => 'About credit.', 'url' => '/faq#credit', 'score' => 30],
+    ];
+    $reply = $this->say('what does pro bono mean');
+
+    $this->assertSame('faq', $reply['type']);
+    $this->assertSame(['/faq#pro-bono'], array_column($reply['results'], 'url'));
+  }
+
+  /**
+   * Matches by words stay when the vector search finds nothing.
+   */
+  public function testWordMatchesStayWhenTheVectorSearchIsDown(): void {
+    $this->faqs['pro bono'] = [
+      ['id' => 'faq_5', 'question' => 'What do "Pro Bono" and "Pro Se" mean?', 'answer' => 'Pro bono means free.', 'url' => '/faq#pro-bono', 'score' => NULL, 'source_class' => 'faq_lexical'],
+    ];
+
+    $this->assertSame(['/faq#pro-bono'], array_column($this->say('what does pro bono mean')['results'], 'url'));
+  }
+
+  /**
+   * A topic's answer lists the pages that fit, and they can be pointed at.
+   */
+  public function testATopicListsItsPages(): void {
+    $this->pages['divorce'] = [
+      ['id' => 'node_1', 'title' => 'Divorce Forms', 'url' => '/divorce/forms', 'score' => 60, 'description' => 'Court forms.'],
+      ['id' => 'node_2', 'title' => 'Community Property', 'url' => '/divorce/property', 'score' => 50, 'description' => 'What is shared.'],
+      ['id' => 'node_3', 'title' => 'Annual Status Report', 'url' => '/report', 'score' => 20, 'description' => 'For a minor.'],
+    ];
+    $reply = $this->say('I need help with a divorce');
+
+    $this->assertSame('topic', $reply['type']);
+    $this->assertSame(['Divorce Forms', 'Community Property'], array_column($reply['topic_pages'], 'title'));
+    $this->assertCount(3, $reply['results'], 'What the reply cites is unchanged.');
+    $this->assertStringContainsString('Community Property', $this->say('tell me more about the second one')['message']);
+  }
+
+  /**
+   * A reply leaves with the paragraphs it was written with.
+   */
+  public function testParagraphsReachTheVisitor(): void {
+    $this->assertMatchesRegularExpression('/closed on holidays\.\n\nEach office/', $this->say('what are your hours')['message']);
+  }
+
+  /**
    * "The buttons are not showing" after a forms menu gets the forms links.
    */
   public function testAMenuThatDoesNotShowIsReplacedByItsLinks(): void {
@@ -363,7 +441,14 @@ final class ConversationMemoryContractTest extends TestCase {
     );
 
     $faq_index = $this->createStub(FaqIndex::class);
-    $faq_index->method('search')->willReturn([]);
+    $faq_index->method('search')->willReturnCallback(function (string $query): array {
+      foreach ($this->faqs as $word => $entries) {
+        if (str_contains(mb_strtolower($query), $word)) {
+          return array_map(static fn(array $entry): array => $entry + ['source_class' => 'passage_vector'], $entries);
+        }
+      }
+      return [];
+    });
     $faq_index->method('getById')->willReturn(NULL);
     $resource_finder = $this->createStub(ResourceFinder::class);
     $resource_finder->method('findResources')->willReturnCallback(function (string $query): array {
@@ -371,7 +456,7 @@ final class ConversationMemoryContractTest extends TestCase {
       foreach ($this->pages as $word => $pages) {
         $titles = array_column($pages, 'title');
         if (str_contains(mb_strtolower($query), $word) || in_array($query, $titles, TRUE)) {
-          return $pages;
+          return array_map(static fn(array $page): array => $page + ['source_class' => 'resource_vector'], $pages);
         }
       }
       return [];
@@ -412,6 +497,7 @@ final class ConversationMemoryContractTest extends TestCase {
       pre_routing_decision_engine: new PreRoutingDecisionEngine($policy_filter),
       top_intents_pack: $pack,
       source_governance: new SourceGovernanceService($config_factory, $this->createStub(StateInterface::class), new NullLogger()),
+      retrieval_augmenter: new RetrievalAugmenter($config_factory, $faq_index, $resource_finder, new NullLogger(), $pack),
     );
     $reranker = $this->createStub(VoyageReranker::class);
     $reranker->method('rerank')->willReturnCallback(static fn(string $query, array $items): array => [

@@ -134,6 +134,29 @@ final class ContactRepliesContractTest extends TestCase {
   }
 
   /**
+   * "What are your hours?" gets the line's hours and the way to the offices.
+   */
+  public function testHours(): void {
+    $intent = ['type' => 'offices_contact', 'source' => 'hours_request'];
+    $reply = $this->reply($intent, 'What are your hours?');
+
+    $this->assertSame(ContactReplyBuilder::REASON_HOURS, $reply['reason_code']);
+    $this->assertStringStartsWith('The Legal Advice Line takes calls Monday to Wednesday', $reply['message']);
+    $this->assertSame('Find Offices', (string) $reply['cta']);
+    // "Find Offices" is drawn from the call to action above, not from this list.
+    $this->assertSame(['Call 208-746-7541'], $this->buttonLabels($reply));
+    $this->assertSame(['tel:2087467541'], $this->buttonUrls($reply));
+
+    // A named office gets its own details.
+    $boise = $this->reply($intent, 'What are the hours of the Boise office?');
+    $this->assertSame('office_location', $boise['type']);
+    $this->assertStringContainsString('Hours: Monday, Tuesday, and Thursday: 8:30 a.m. to 4:30 p.m.', $boise['message']);
+
+    $calls = $this->reply($intent, 'what are your phone hours');
+    $this->assertStringNotContainsString('office', $calls['message']);
+  }
+
+  /**
    * The question "Is there an email address?" gets the office pages' address.
    */
   public function testEmail(): void {
