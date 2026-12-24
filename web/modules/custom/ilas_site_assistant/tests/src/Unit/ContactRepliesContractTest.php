@@ -143,7 +143,9 @@ final class ContactRepliesContractTest extends TestCase {
     $this->assertSame(ContactReplyBuilder::REASON_HOURS, $reply['reason_code']);
     $this->assertStringStartsWith('The Legal Advice Line takes calls Monday to Wednesday', $reply['message']);
     $this->assertSame('Find Offices', (string) $reply['cta']);
-    $this->assertContains('tel:2087467541', $this->buttonUrls($reply));
+    // "Find Offices" is drawn from the call to action above, not from this list.
+    $this->assertSame(['Call 208-746-7541'], $this->buttonLabels($reply));
+    $this->assertSame(['tel:2087467541'], $this->buttonUrls($reply));
 
     // A named office gets its own details.
     $boise = $this->reply($intent, 'What are the hours of the Boise office?');

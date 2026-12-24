@@ -7215,9 +7215,13 @@ class AssistantApiController extends ControllerBase {
 
     // Chip enrichment: if the response doesn't already have topic_suggestions,
     // look up chips from the Top Intents Pack and add as suggestions.
-    // Someone who has already applied is not offered "Apply for Help" again.
-    $has_applied = ($response['reason_code'] ?? '') === ContactReplyBuilder::REASON_APPLICATION_STATUS;
-    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$has_applied) {
+    // Someone who has already applied is not offered "Apply for Help" again,
+    // and the hours reply has the two buttons it needs.
+    $without_chips = in_array($response['reason_code'] ?? '', [
+      ContactReplyBuilder::REASON_APPLICATION_STATUS,
+      ContactReplyBuilder::REASON_HOURS,
+    ], TRUE);
+    if (empty($response['topic_suggestions']) && $this->topIntentsPack && !$without_chips) {
       $chip_key = $intent['type'] ?? 'unknown';
       $chips = $this->topIntentsPack->getChips($chip_key);
       // Fallback to original_intent when primary key yields no chips.
