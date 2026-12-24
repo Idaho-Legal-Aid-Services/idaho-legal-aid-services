@@ -13,7 +13,7 @@ npm run build                   # production build + source-map strip + critical
 git add css/style.css css/critical.css mix-manifest.json   # commit WITH the scss change
 ```
 
-Run it on the host with Node 20 (what CI uses: `.github/workflows/observability-release.yml`).
+Run it on the host with Node 22 (what CI uses: `.github/workflows/observability-release.yml`).
 DDEV's Node version is unpinned in `.ddev/config.yaml` (it defaults to 22), so
 prefer the host for anything you intend to commit.
 
