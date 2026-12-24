@@ -5,7 +5,7 @@
 
 {{ attach_library('b5subtheme/donation-form') }}
 {{ attach_library('b5subtheme/donation-inquiry') }}
-{% if site_recaptcha_key|default('') %}
+{% if site_recaptcha_key|default('') and not site_turnstile_key|default('') %}
   {{ attach_library('b5subtheme/recaptcha') }}
 {% endif %}
 
@@ -289,8 +289,11 @@
             <input type="text" id="address" name="address" class="form-control">
           </div>
           
-          {# reCAPTCHA - configure site key in settings #}
-          {% if site_recaptcha_key|default('') %}
+          {# Bot challenge - Turnstile preferred, reCAPTCHA fallback. Configure keys in settings. #}
+          {% if site_turnstile_key|default('') %}
+            {{ attach_library('b5subtheme/turnstile') }}
+            <div class="cf-turnstile" data-sitekey="{{ site_turnstile_key }}"></div>
+          {% elseif site_recaptcha_key|default('') %}
             <div class="g-recaptcha" data-sitekey="{{ site_recaptcha_key|default('') }}"></div>
           {% endif %}
           

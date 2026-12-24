@@ -2660,8 +2660,8 @@
 
       var method = (options.method || 'GET').toUpperCase();
       var needsCsrf = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
-      // /track no longer requires CSRF; only /message does.
-      var isCsrfRoute = endpoint !== '/track';
+      // /track needs no CSRF token except for feedback (options.requiresCsrf).
+      var isCsrfRoute = endpoint !== '/track' || options.requiresCsrf === true;
 
       // For write methods on CSRF-protected routes, ensure token exists.
       var tokenReady = (needsCsrf && isCsrfRoute && !this.config.csrfToken)
@@ -2773,6 +2773,9 @@
       var options = {
         method: 'POST',
         body: JSON.stringify(payload),
+        // Feedback writes review data, so the server wants the session token
+        // with it. callApi() adds the token, and gets a new one if it is old.
+        requiresCsrf: payload.event_type === 'feedback_helpful' || payload.event_type === 'feedback_not_helpful',
       };
 
       if (csrfToken) {
@@ -3204,8 +3207,15 @@
       var trimmed = url.trim();
       if (!trimmed) return '#';
 
-      // Allow relative paths.
-      if (trimmed.charAt(0) === '/') return trimmed;
+      // Allow relative paths, but only those that stay on this site: browsers
+      // read "//host", "/\host" and "/<tab>/host" as another site's address.
+      if (trimmed.charAt(0) === '/') {
+        try {
+          return new URL(trimmed, window.location.origin).origin === window.location.origin ? trimmed : '#';
+        } catch (e) {
+          return '#';
+        }
+      }
       // Allow fragment-only URLs.
       if (trimmed.charAt(0) === '#') return trimmed;
 

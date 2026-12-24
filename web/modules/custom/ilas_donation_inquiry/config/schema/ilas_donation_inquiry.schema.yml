@@ -14,3 +14,9 @@ ilas_donation_inquiry.settings:
     recaptcha_secret_key:
       type: string
       label: 'reCAPTCHA secret key'
+    turnstile_site_key:
+      type: string
+      label: 'Cloudflare Turnstile site key'
+    turnstile_secret_key:
+      type: string
+      label: 'Cloudflare Turnstile secret key'

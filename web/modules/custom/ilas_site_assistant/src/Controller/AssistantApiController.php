@@ -4619,6 +4619,29 @@ class AssistantApiController extends ControllerBase {
       'ui_troubleshooting', 'ui_fallback_used',
     ];
 
+    // Feedback events write governance/gap-review data, so they require
+    // a valid CSRF token — a forged same-origin header (accepted for
+    // fire-and-forget analytics counters) is not sufficient proof here.
+    if (in_array($event_type, ['feedback_helpful', 'feedback_not_helpful'], TRUE)
+      && !$this->isValidTrackFallbackToken($request->headers->get('X-CSRF-Token'))) {
+      return $this->monitoredJsonResponse(
+        $request,
+        PerformanceMonitor::ENDPOINT_TRACK,
+        [
+          'error' => 'Forbidden',
+          'error_code' => 'track_feedback_csrf_required',
+          'message' => 'A valid CSRF token is required to record feedback.',
+          'request_id' => $request_id,
+        ],
+        403,
+        [],
+        $request_id,
+        FALSE,
+        'track.feedback_csrf_required',
+        TRUE,
+      );
+    }
+
     if (in_array($event_type, $allowed_types)) {
       $this->analyticsLogger->log($event_type, $event_value);
 

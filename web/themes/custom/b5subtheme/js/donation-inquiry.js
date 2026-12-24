@@ -237,7 +237,17 @@
         }
 
         let recaptchaResponse = '';
-        if (typeof grecaptcha !== 'undefined' && $form.find('.g-recaptcha').length) {
+        let turnstileResponse = '';
+        const turnstileBox = $form.find('.cf-turnstile')[0];
+        if (turnstileBox) {
+          // The check writes its answer into this field. The field is missing
+          // when the visitor's browser blocked the check.
+          turnstileResponse = $(turnstileBox).find('[name="cf-turnstile-response"]').val() || '';
+          if (!turnstileResponse) {
+            showSubmissionMessage('warning', 'Please complete the verification check above. If you do not see one, email development@idaholegalaid.org or call (208) 807-2214.');
+            return;
+          }
+        } else if (typeof grecaptcha !== 'undefined' && $form.find('.g-recaptcha').length) {
           recaptchaResponse = grecaptcha.getResponse();
           if (!recaptchaResponse) {
             showSubmissionMessage('warning', 'Please complete the reCAPTCHA verification.');
@@ -271,6 +281,7 @@
           payload.source_url = $form.find('input[name="source_url"]').val() || window.location.href;
           payload.website_url = honeypotField.length ? honeypotField.val() : '';
           payload.recaptcha_token = recaptchaResponse;
+          payload.turnstile_token = turnstileResponse;
 
           const response = await fetch(submissionEndpoint, {
             method: 'POST',
@@ -302,7 +313,13 @@
           showSubmissionMessage('danger', 'We were unable to submit your request. Please check your connection and try again.');
         } finally {
           submitBtn.prop('disabled', false).text(originalText);
-          if (typeof grecaptcha !== 'undefined' && $form.find('.g-recaptcha').length) {
+          if (turnstileBox) {
+            // An answer is good for one attempt. After a sent inquiry the box
+            // is gone from the page and there is nothing to reset.
+            if (turnstileBox.isConnected && typeof turnstile !== 'undefined') {
+              turnstile.reset(turnstileBox);
+            }
+          } else if (typeof grecaptcha !== 'undefined' && $form.find('.g-recaptcha').length) {
             grecaptcha.reset();
           }
         }
