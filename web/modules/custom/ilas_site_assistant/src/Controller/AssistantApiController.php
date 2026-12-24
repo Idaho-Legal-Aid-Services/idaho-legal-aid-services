@@ -51,6 +51,7 @@ use Drupal\ilas_site_assistant\Service\SafetyViolationTracker;
 use Drupal\ilas_site_assistant\Service\ConversationLogger;
 use Drupal\ilas_site_assistant\Service\AbTestingService;
 use Drupal\ilas_site_assistant\Service\AssistantSessionBootstrapGuard;
+use Drupal\ilas_site_assistant\Service\AssistantSwitch;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\PassageRetriever;
 use Drupal\ilas_site_assistant\Service\PdfGuideFinder;
@@ -475,6 +476,11 @@ class AssistantApiController extends ControllerBase {
   protected ?OfficeDirectory $officeDirectory = NULL;
 
   /**
+   * The switch that turns the chat off without a deploy.
+   */
+  protected ?AssistantSwitch $assistantSwitch = NULL;
+
+  /**
    * Whether identifiers were removed from this request's message.
    */
   protected bool $personalDetailsRemoved = FALSE;
@@ -632,7 +638,18 @@ class AssistantApiController extends ControllerBase {
       $controller->setPdfGuideFinder($container->get('ilas_site_assistant.pdf_guide_finder'));
     }
 
+    if ($container->has('ilas_site_assistant.switch')) {
+      $controller->setAssistantSwitch($container->get('ilas_site_assistant.switch'));
+    }
+
     return $controller;
+  }
+
+  /**
+   * Hands the controller the switch that turns the chat off.
+   */
+  public function setAssistantSwitch(?AssistantSwitch $switch): void {
+    $this->assistantSwitch = $switch;
   }
 
   /**
@@ -2060,6 +2077,33 @@ class AssistantApiController extends ControllerBase {
   }
 
   /**
+   * Answers a message while the chat is turned off.
+   *
+   * Runs before everything else a message goes through, rate limits
+   * included: the request body is never read, no outside service is called,
+   * and someone in danger is never told to wait a minute. The visit is only
+   * counted. The reply type has no case of its own in the widget, which then
+   * shows the message and its buttons, so pages cached before this existed
+   * draw it too.
+   */
+  private function chatOffResponse(Request $request, string $request_id): JsonResponse {
+    $this->analyticsLogger->log('chat_off');
+    $reply = $this->contactReplyBuilder()->chatOff(ilas_site_assistant_get_canonical_urls());
+
+    return $this->monitoredJsonResponse($request, PerformanceMonitor::ENDPOINT_MESSAGE, [
+      'type' => 'chat_off',
+      'response_mode' => 'navigate',
+      'message' => $reply['message'],
+      'links' => $reply['links'],
+      'reason_code' => ContactReplyBuilder::REASON_CHAT_OFF,
+      'request_id' => $request_id,
+      'confidence' => 1.0,
+      'citations' => [],
+      'decision_reason' => ContactReplyBuilder::REASON_CHAT_OFF,
+    ], 200, [], $request_id, TRUE, 'message.chat_off');
+  }
+
+  /**
    * Handles incoming chat messages.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
@@ -2072,6 +2116,9 @@ class AssistantApiController extends ControllerBase {
     // Resolve correlation ID: accept inbound header or generate new UUID.
     $request_id = $this->resolveCorrelationId($request);
     $this->primePerformanceMonitoring($request, PerformanceMonitor::ENDPOINT_MESSAGE);
+    if ($this->assistantSwitch?->isOff()) {
+      return $this->chatOffResponse($request, $request_id);
+    }
     $this->faqSearchMemo = [];
     $this->quickButtonContext = [];
     $start_time = microtime(TRUE);
@@ -2373,6 +2420,7 @@ class AssistantApiController extends ControllerBase {
             'actions' => $this->getEscalationActions(),
             'request_id' => $request_id,
           ];
+          $this->analyticsLogger->log('repeated_message');
           $langfuse_output = $this->buildLangfuseOutputPayload(
           (string) ($response_data['message'] ?? ''),
           (string) ($response_data['type'] ?? 'unknown'),

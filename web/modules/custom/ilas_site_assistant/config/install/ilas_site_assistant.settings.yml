@@ -302,14 +302,16 @@ safety_spanish_replies: false
 # without a release.
 safety_spelling_second_look: true
 
-# Safety spike alerting (cron-driven, default OFF)
-# Sends email when safety violations exceed threshold within window.
+# Safety alerting (cron-driven, default OFF)
+# Emails the addresses saved on the switch page when the assistant gives this
+# many safety replies within the window. The addresses are not configuration:
+# see AssistantAlertMailer. The window cannot be longer than 24 hours, because
+# cron drops older timestamps (SafetyViolationTracker).
 safety_alerting:
   enabled: false
-  threshold: 20               # Number of violations to trigger alert
-  window_hours: 1             # Lookback window in hours
-  cooldown_minutes: 60        # Minimum gap between alerts
-  recipients: ''              # Comma-separated email addresses
+  threshold: 3                # Number of safety replies to trigger an alert
+  window_hours: 24            # Lookback window in hours
+  cooldown_minutes: 1440      # Minimum gap between alerts
 
 # History-aware intent fallback (fires ONLY on direct-route unknown)
 # When the router returns 'unknown', checks recent conversation history

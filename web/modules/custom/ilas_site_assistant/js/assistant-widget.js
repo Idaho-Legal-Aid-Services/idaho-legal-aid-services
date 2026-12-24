@@ -1457,7 +1457,7 @@
       });
 
       // Append feedback controls for substantive response types.
-      var noFeedbackTypes = ['greeting', 'clarify', 'form_finder_clarify', 'guide_finder_clarify'];
+      var noFeedbackTypes = ['greeting', 'clarify', 'form_finder_clarify', 'guide_finder_clarify', 'chat_off'];
       if (msgEl && noFeedbackTypes.indexOf(response.type) === -1) {
         this.appendFeedback(msgEl, response.type || '');
       }

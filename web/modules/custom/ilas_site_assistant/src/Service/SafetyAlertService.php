@@ -4,7 +4,6 @@ namespace Drupal\ilas_site_assistant\Service;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
-use Drupal\Core\Mail\MailManagerInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\Component\Datetime\TimeInterface;
 use Psr\Log\LoggerInterface;
@@ -12,9 +11,9 @@ use Psr\Log\LoggerInterface;
 /**
  * Cron-driven safety spike alerting service.
  *
- * Checks the ilas_site_assistant_stats table for safety_violation events
- * that exceed a configurable threshold within a time window. Sends email
- * alerts to configured recipients with no PII in the message body.
+ * Counts the messages answered with a safety reply (crisis, emergency,
+ * refusal) and emails the people named on the switch page when there are more
+ * than usual. The email carries counts and reason codes, never message text.
  */
 class SafetyAlertService {
 
@@ -38,11 +37,9 @@ class SafetyAlertService {
   protected $database;
 
   /**
-   * The mail manager.
-   *
-   * @var \Drupal\Core\Mail\MailManagerInterface
+   * The alert addresses and the sending of emails to them.
    */
-  protected $mailManager;
+  protected AssistantAlertMailer $mailer;
 
   /**
    * The state service.
@@ -78,7 +75,7 @@ class SafetyAlertService {
   public function __construct(
     ConfigFactoryInterface $config_factory,
     Connection $database,
-    MailManagerInterface $mail_manager,
+    AssistantAlertMailer $mailer,
     StateInterface $state,
     TimeInterface $time,
     LoggerInterface $logger,
@@ -86,7 +83,7 @@ class SafetyAlertService {
   ) {
     $this->configFactory = $config_factory;
     $this->database = $database;
-    $this->mailManager = $mail_manager;
+    $this->mailer = $mailer;
     $this->state = $state;
     $this->time = $time;
     $this->logger = $logger;
@@ -108,9 +105,8 @@ class SafetyAlertService {
     $threshold = (int) ($config->get('safety_alerting.threshold') ?? 20);
     $window_hours = (int) ($config->get('safety_alerting.window_hours') ?? 1);
     $cooldown_minutes = (int) ($config->get('safety_alerting.cooldown_minutes') ?? 60);
-    $recipients = trim($config->get('safety_alerting.recipients') ?? '');
 
-    if (empty($recipients)) {
+    if ($this->mailer->recipients() === []) {
       return;
     }
 
@@ -152,15 +148,17 @@ class SafetyAlertService {
     $top_reasons = $this->getTopReasonCodes($window_start_date, $today, 5);
 
     // Send the alert.
-    $this->sendAlert($recipients, $count, $window_hours, $top_reasons);
+    if ($this->sendAlert($count, $window_hours, $top_reasons, $window_start_date) === 0) {
+      // Not sent, so not recorded: the next cron run tries again.
+      return;
+    }
 
     // Record that we sent an alert.
     $this->state->set(self::STATE_LAST_ALERT, $now);
 
-    $this->logger->warning('Safety spike alert sent: @count violations in @hours hour(s). Recipients: @recipients', [
+    $this->logger->notice('Safety alert sent: @count safety replies in @hours hour(s).', [
       '@count' => $count,
       '@hours' => $window_hours,
-      '@recipients' => $recipients,
     ]);
   }
 
@@ -221,60 +219,40 @@ class SafetyAlertService {
   }
 
   /**
-   * Sends the safety spike alert email.
+   * Sends the safety alert email.
    *
-   * @param string $recipients
-   *   Comma-separated email addresses.
    * @param int $count
-   *   Total violation count.
+   *   How many safety replies were given.
    * @param int $window_hours
    *   The lookback window in hours.
    * @param array $top_reasons
    *   Array of top reason codes with counts.
+   * @param string $since
+   *   The first day the reasons are counted for (Y-m-d).
+   *
+   * @return int
+   *   How many emails were accepted for sending.
    */
-  protected function sendAlert(string $recipients, int $count, int $window_hours, array $top_reasons): void {
+  protected function sendAlert(int $count, int $window_hours, array $top_reasons, string $since): int {
     $reason_lines = [];
     foreach ($top_reasons as $reason) {
       $reason_lines[] = '  - ' . $reason['reason_code'] . ' (' . $reason['count'] . ')';
     }
 
-    $params = [
-      'subject' => '[ILAS Assistant] Safety spike alert',
-      'body' => implode("\n", [
-        'The ILAS Site Assistant has detected a spike in safety-classified messages.',
-        '',
-        'Violations detected: ' . $count,
-        'Time window: last ' . $window_hours . ' hour(s)',
-        'Date: ' . date('Y-m-d H:i T'),
-        '',
-        'Top reason codes:',
-        implode("\n", $reason_lines),
-        '',
-        'Review the full report at: /admin/reports/ilas-assistant',
-        'Review conversation logs at: /admin/reports/ilas-assistant/governance/conversations',
-        '',
-        'This alert contains no personally identifiable information (PII).',
-        'This is an automated message from the ILAS Site Assistant module.',
-      ]),
-    ];
-
-    $addresses = array_map('trim', explode(',', $recipients));
-    foreach ($addresses as $address) {
-      if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
-        $this->logger->warning('Safety alert: skipping invalid email address @address', [
-          '@address' => $address,
-        ]);
-        continue;
-      }
-
-      $this->mailManager->mail(
-        'ilas_site_assistant',
-        'safety_alert',
-        $address,
-        'en',
-        $params
-      );
-    }
+    return $this->mailer->send($count . ' safety replies in ' . $window_hours . ' hour(s)', implode("\n", [
+      'The site assistant gave more safety replies than usual. A safety reply is what it sends when a message looks like a crisis or an emergency, or asks for something it must refuse.',
+      '',
+      'Safety replies: ' . $count . ' in the last ' . $window_hours . ' hour(s)',
+      '',
+      'Most common reasons since ' . date('F j', (int) strtotime($since)) . ':',
+      implode("\n", $reason_lines),
+      '',
+      'Read the conversations: ' . $this->mailer->link('/admin/reports/ilas-assistant/governance/conversations'),
+      'Counts: ' . $this->mailer->link('/admin/reports/ilas-assistant'),
+      'Turn the chat off, and what to do in an incident: ' . $this->mailer->link(AssistantSwitch::PAGE),
+      '',
+      'This email holds no message text and no personal details.',
+    ]));
   }
 
 }

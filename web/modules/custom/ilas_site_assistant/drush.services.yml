@@ -68,3 +68,8 @@ services:
     arguments: ['@ilas_site_assistant.passage_builder', '@ilas_site_assistant.pdf_passage_builder', '@ilas_site_assistant.pdf_sign_off_register', '@extension.list.module']
     tags:
       - { name: drush.command }
+  ilas_site_assistant.switch_commands:
+    class: \Drupal\ilas_site_assistant\Commands\AssistantSwitchCommands
+    arguments: ['@ilas_site_assistant.switch', '@ilas_site_assistant.alert_mailer']
+    tags:
+      - { name: drush.command }

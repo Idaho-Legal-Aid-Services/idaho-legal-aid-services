@@ -493,7 +493,6 @@ abstract class AssistantKernelTestBase extends KernelTestBase {
       'safety_alerting.threshold' => 20,
       'safety_alerting.window_hours' => 1,
       'safety_alerting.cooldown_minutes' => 60,
-      'safety_alerting.recipients' => '',
       'ab_testing.enabled' => FALSE,
       'ab_testing.experiments' => [],
     ];

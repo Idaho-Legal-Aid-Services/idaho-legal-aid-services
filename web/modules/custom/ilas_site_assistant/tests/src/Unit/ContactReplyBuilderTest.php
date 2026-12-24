@@ -141,6 +141,26 @@ final class ContactReplyBuilderTest extends TestCase {
   }
 
   /**
+   * The reply while the chat is off: emergency numbers and three ways on.
+   */
+  public function testChatOff(): void {
+    // Without an office directory: it must not depend on site content.
+    $builder = new ContactReplyBuilder(NULL, new AdviceLineSchedule(), $this->translation());
+    $reply = $builder->chatOff(['apply' => '/apply-for-help', 'offices' => '/contact/offices']);
+
+    $this->assertSame(implode("\n\n", [
+      "The chat is turned off right now, so I can't answer questions.",
+      'If you are in danger, call 911. If you are thinking about suicide, call or text 988.',
+      'For legal help, call the Legal Advice Line at 208-746-7541 (Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time), or apply online at any time.',
+    ]), $reply['message']);
+    $this->assertSame([
+      ['label' => 'Call (208) 746-7541', 'url' => 'tel:208-746-7541', 'type' => 'hotline'],
+      ['label' => 'Apply for Help', 'url' => '/apply-for-help', 'type' => 'apply'],
+      ['label' => 'Find an Office', 'url' => '/contact/offices', 'type' => 'offices'],
+    ], $reply['links']);
+  }
+
+  /**
    * While the line takes calls the reply says so and until when.
    */
   public function testAdviceLineOpen(): void {

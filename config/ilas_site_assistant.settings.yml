@@ -226,11 +226,10 @@ voyage:
 safety_spanish_replies: false
 safety_spelling_second_look: true
 safety_alerting:
-  enabled: false
-  threshold: 20
-  window_hours: 1
-  cooldown_minutes: 60
-  recipients: ''
+  enabled: true
+  threshold: 3
+  window_hours: 24
+  cooldown_minutes: 1440
 history_fallback:
   enabled: true
   max_turns: 6

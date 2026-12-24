@@ -286,7 +286,15 @@ services:
 
   ilas_site_assistant.safety_alert:
     class: Drupal\ilas_site_assistant\Service\SafetyAlertService
-    arguments: ['@config.factory', '@database', '@plugin.manager.mail', '@state', '@datetime.time', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.safety_violation_tracker']
+    arguments: ['@config.factory', '@database', '@ilas_site_assistant.alert_mailer', '@state', '@datetime.time', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.safety_violation_tracker']
+
+  ilas_site_assistant.alert_mailer:
+    class: Drupal\ilas_site_assistant\Service\AssistantAlertMailer
+    arguments: ['@plugin.manager.mail', '@state', '@ilas_site_assistant.environment_detector', '@logger.channel.ilas_site_assistant', '@request_stack']
+
+  ilas_site_assistant.switch:
+    class: Drupal\ilas_site_assistant\Service\AssistantSwitch
+    arguments: ['@state', '@datetime.time', '@ilas_site_assistant.alert_mailer', '@logger.channel.ilas_site_assistant']
 
   ilas_site_assistant.ab_testing:
     class: Drupal\ilas_site_assistant\Service\AbTestingService
