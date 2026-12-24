@@ -261,6 +261,7 @@ function b5subtheme_preprocess_node(array &$variables): void {
   if ($variables['content_type'] === 'donate' && \Drupal::moduleHandler()->moduleExists('ilas_donation_inquiry')) {
     $config = \Drupal::config('ilas_donation_inquiry.settings');
     $variables['site_recaptcha_key'] = $config->get('recaptcha_site_key');
+    $variables['site_turnstile_key'] = $config->get('turnstile_site_key');
     $variables['donation_inquiry_csrf'] = \Drupal::service('csrf_token')->get('donation_inquiry_form');
     try {
       $variables['donation_inquiry_endpoint'] = Url::fromRoute('ilas_donation_inquiry.submit')->toString();

@@ -4,3 +4,5 @@ recipient_email: development@idaholegalaid.org
 cc_email: ''
 recaptcha_site_key: ''
 recaptcha_secret_key: ''
+turnstile_site_key: ''
+turnstile_secret_key: ''

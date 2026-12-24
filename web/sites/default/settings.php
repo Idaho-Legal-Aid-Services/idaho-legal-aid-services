@@ -556,6 +556,10 @@ if ($turnstile_site_key || $turnstile_secret_key) {
     'site_key'   => $turnstile_site_key ?: '',
     'secret_key' => $turnstile_secret_key ?: '',
   ]);
+  // The donation inquiry form shows and enforces the same challenge, wherever
+  // both keys exist.
+  $config['ilas_donation_inquiry.settings']['turnstile_site_key'] = $turnstile_site_key ?: '';
+  $config['ilas_donation_inquiry.settings']['turnstile_secret_key'] = $turnstile_secret_key ?: '';
 }
 
 /**

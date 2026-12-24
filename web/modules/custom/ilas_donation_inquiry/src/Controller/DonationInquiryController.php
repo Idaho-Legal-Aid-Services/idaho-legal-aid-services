@@ -139,6 +139,13 @@ class DonationInquiryController extends ControllerBase {
       $this->donationLoggerFactory->get('ilas_donation_inquiry')->warning('Flood control triggered for donation inquiry from @ip', ['@ip' => $clientIp]);
       return $this->jsonError('Too many submissions. Please try again later.', 429);
     }
+    // Attempts have their own, higher limit, so that somebody who corrects the
+    // form a few times is not locked out, and a script that never gets as far
+    // as sending still is.
+    if (!$this->donationFlood->isAllowed('donation_inquiry_attempt', 20, 3600, $clientIp)) {
+      return $this->jsonError('Too many submissions. Please try again later.', 429);
+    }
+    $this->donationFlood->register('donation_inquiry_attempt', 3600, $clientIp);
 
     $data = $this->extractPayload($request);
 
@@ -168,10 +175,19 @@ class DonationInquiryController extends ControllerBase {
       '@topics' => implode(', ', $data['interests'] ?? []),
     ]);
 
-    // Optional reCAPTCHA verification.
+    // Bot challenge verification. Turnstile is preferred when configured;
+    // reCAPTCHA remains as a fallback. Turnstile is enforced only when both
+    // keys are present: without the site key the form shows no challenge.
     $config = $this->configFactory->get('ilas_donation_inquiry.settings');
+    $turnstile_secret = $config->get('turnstile_secret_key');
     $recaptcha_secret = $config->get('recaptcha_secret_key');
-    if (!empty($recaptcha_secret)) {
+    if (!empty($turnstile_secret) && !empty($config->get('turnstile_site_key'))) {
+      $verification = $this->verifyTurnstile($turnstile_secret, $data['turnstile_token'] ?? '', $request->getClientIp());
+      if ($verification !== TRUE) {
+        return $this->jsonError($verification ?: 'Verification failed.', 400);
+      }
+    }
+    elseif (!empty($recaptcha_secret)) {
       $verification = $this->verifyRecaptcha($recaptcha_secret, $data['recaptcha_token'] ?? '', $request->getClientIp());
       if ($verification !== TRUE) {
         return $this->jsonError($verification ?: 'reCAPTCHA validation failed.', 400);
@@ -339,6 +355,54 @@ class DonationInquiryController extends ControllerBase {
     }
 
     return $this->t('We could not verify the reCAPTCHA response. Please try again.');
+  }
+
+  /**
+   * Verifies a Cloudflare Turnstile token server-side.
+   *
+   * @param string $secret
+   *   The Turnstile secret key.
+   * @param string $token
+   *   The client-supplied Turnstile response token.
+   * @param string|null $ip
+   *   The client IP, if known.
+   *
+   * @return string|bool
+   *   TRUE on success, or a human-readable error message on failure.
+   */
+  protected function verifyTurnstile(string $secret, string $token, ?string $ip): string|bool {
+    if (empty($token)) {
+      return $this->t('Please complete the verification challenge.');
+    }
+
+    try {
+      $response = $this->donationHttpClient->request('POST', 'https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+        'form_params' => [
+          'secret' => $secret,
+          'response' => $token,
+          'remoteip' => $ip,
+        ],
+        'timeout' => 5,
+      ]);
+      try {
+        $body = Json::decode($response->getBody()->getContents());
+      }
+      catch (InvalidDataTypeException $exception) {
+        $this->donationLoggerFactory->get('ilas_donation_inquiry')->error('Unable to decode Turnstile response: @message', ['@message' => $exception->getMessage()]);
+        return $this->t('We could not verify the challenge response. Please try again.');
+      }
+      if (!empty($body['success'])) {
+        return TRUE;
+      }
+      if (!empty($body['error-codes'])) {
+        $this->donationLoggerFactory->get('ilas_donation_inquiry')->warning('Turnstile failed with codes: @codes', ['@codes' => implode(', ', $body['error-codes'])]);
+      }
+    }
+    catch (GuzzleException $exception) {
+      $this->donationLoggerFactory->get('ilas_donation_inquiry')->error('Turnstile verification failed: @message', ['@message' => $exception->getMessage()]);
+    }
+
+    return $this->t('We could not verify the challenge response. Please try again.');
   }
 
   /**
