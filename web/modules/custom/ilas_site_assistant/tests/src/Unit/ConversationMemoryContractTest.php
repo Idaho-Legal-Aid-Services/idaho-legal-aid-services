@@ -186,6 +186,17 @@ final class ConversationMemoryContractTest extends TestCase {
   }
 
   /**
+   * The chat window prints text, so a title is not sent as HTML.
+   */
+  public function testAPageIsQuotedAsPlainText(): void {
+    $this->pages['debt'][1] = ['title' => "What's Garnishment & Who Can Do It?", 'description' => "A creditor can't take it all."] + $this->pages['debt'][1];
+    $this->say('a debt collector is suing me');
+    $this->say('how long do I have');
+
+    $this->assertSame("From “What's Garnishment & Who Can Do It?”: A creditor can't take it all.", $this->say('the second one')['message']);
+  }
+
+  /**
    * A page that tells the reader what to do is linked, not quoted.
    */
   public function testAPageThatReadsLikeAdviceIsOnlyLinked(): void {
@@ -280,6 +291,23 @@ final class ConversationMemoryContractTest extends TestCase {
     $reply = $this->say('yesterday afternoon someone left strange papers under my windshield');
 
     $this->assertSame([], $reply['results'] ?? []);
+  }
+
+  /**
+   * An urgent message is not searched for later or sent to the model.
+   *
+   * Crisis messages leave earlier and are never saved. Messages with an urgent
+   * sign, such as a court date tomorrow, are.
+   */
+  public function testAnUrgentMessageIsNotReused(): void {
+    $this->say('my court date is tomorrow');
+    $this->queries = [];
+    $this->say('anything else?');
+    $this->say('yesterday afternoon someone left strange papers under my windshield');
+
+    $this->assertNotSame([], $this->modelContexts, 'The model was asked about the last message.');
+    $this->assertStringNotContainsString('court date', implode(' ', $this->queries));
+    $this->assertStringNotContainsString('court date', (string) json_encode($this->modelContexts));
   }
 
   /**

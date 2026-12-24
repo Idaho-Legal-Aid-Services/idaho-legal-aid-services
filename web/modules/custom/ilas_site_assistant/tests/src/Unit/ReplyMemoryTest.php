@@ -194,6 +194,18 @@ final class ReplyMemoryTest extends TestCase {
   }
 
   /**
+   * The words of a message that got a safety reply are not used again.
+   */
+  public function testWordsOfASafetyTurnAreNotReused(): void {
+    $now = 1000000;
+    foreach ([['intent' => 'high_risk'], ['intent' => 'urgent_safety'], ['intent' => 'out_of_scope'], ['intent' => 'faq', 'route_source' => 'safety_exit']] as $marks) {
+      $history = [['text' => 'he hurt me again last night', 'timestamp' => $now - 60, 'response_type' => 'escalation'] + $marks];
+      $this->assertSame('', ReplyMemory::contextText($history, $now));
+      $this->assertSame([], ReplyMemory::contextForModel($history));
+    }
+  }
+
+  /**
    * The narrow topic wins over the service area.
    */
   public function testNamesTheNarrowestTopic(): void {

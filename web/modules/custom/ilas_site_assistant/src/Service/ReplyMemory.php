@@ -71,6 +71,14 @@ final class ReplyMemory {
   private const LEANING_MAX_WORDS = 3;
 
   /**
+   * Intents of messages that got a safety reply or a refusal.
+   *
+   * Their words are never searched for and never sent to the language model
+   * with a later message.
+   */
+  private const GUARDED_INTENTS = ['high_risk', 'urgent_safety', 'escalation', 'out_of_scope'];
+
+  /**
    * Returns the pages a reply lists, in the order the visitor sees them.
    *
    * @param array $response
@@ -239,7 +247,7 @@ final class ReplyMemory {
     $questions = [];
     foreach (array_reverse(array_slice($history, -3)) as $turn) {
       $text = is_array($turn) ? trim((string) ($turn['text'] ?? '')) : '';
-      if ($text === '' || in_array($turn['intent'] ?? '', ['greeting', 'thanks'], TRUE)) {
+      if ($text === '' || self::isGuarded($turn) || in_array($turn['intent'] ?? '', ['greeting', 'thanks'], TRUE)) {
         continue;
       }
       array_unshift($questions, $text);
@@ -304,7 +312,7 @@ final class ReplyMemory {
     $turns = [];
     foreach (array_slice($history, -self::CONTEXT_TURNS) as $turn) {
       $visitor = is_array($turn) ? trim((string) ($turn['text'] ?? '')) : '';
-      if ($visitor === '') {
+      if ($visitor === '' || self::isGuarded($turn)) {
         continue;
       }
       $titles = array_column(array_slice((array) ($turn['shown'] ?? []), 0, 3), 'title');
@@ -317,6 +325,14 @@ final class ReplyMemory {
     }
 
     return $turns;
+  }
+
+  /**
+   * Whether a turn's own words must not be used again.
+   */
+  private static function isGuarded(array $turn): bool {
+    return in_array($turn['intent'] ?? '', self::GUARDED_INTENTS, TRUE)
+      || ($turn['route_source'] ?? '') === 'safety_exit';
   }
 
 }
