@@ -60,6 +60,9 @@ class HistoryIntentResolver {
   const RESET_SIGNALS = [
     'new question',
     'different issue',
+    'different question',
+    'different problem',
+    'new topic',
     'switching gears',
     'actually',
     'actually,',
@@ -245,6 +248,40 @@ class HistoryIntentResolver {
     }
 
     return NULL;
+  }
+
+  /**
+   * Whether a follow-up asks about a topic, rather than mentioning one.
+   *
+   * "What about food stamps" and a bare "food stamps" ask for a new topic. "It
+   * is because I am disabled" adds a fact to the current one.
+   *
+   * @param string $message
+   *   The current user message.
+   *
+   * @return bool
+   *   TRUE when a topic named in the message is what the visitor wants.
+   */
+  public static function asksAboutTopic(string $message): bool {
+    $lower = mb_strtolower(trim($message));
+
+    // An explanation ("because of my disability") is a fact, however it opens.
+    if (preg_match('/\b(?:because|since|due\s+to|porque)\b/u', $lower)) {
+      return FALSE;
+    }
+
+    $cue = '/\b(?:what|how)\s+about\b'
+      . '|\b(?:help|questions?|info|information|forms?|guides?|problems?)\s+(?:with|about|on|for|regarding)\b'
+      . '|\b(?:also|too|as\s+well)\b'
+      . '|\b(?:qu[eé]\s+(?:hay|pasa)\s+(?:de|con)|y\s+(?:sobre|qu[eé])|tambi[eé]n|(?:ayuda|preguntas?|informaci[oó]n)\s+(?:con|para|sobre|de))\b/u';
+    if (preg_match($cue, $lower)) {
+      return TRUE;
+    }
+
+    // A few words that are not an answer about the visitor.
+    $words = preg_split('/\s+/', $lower, -1, PREG_SPLIT_NO_EMPTY);
+    return count($words) <= TurnClassifier::SHORT_MESSAGE_MAX_WORDS
+      && !preg_match('/^(?:yes|yeah|no|not|i|i\'m|im|he|he\'s|she|she\'s|they|we|it|it\'s|its|that|that\'s|this|s[ií]|soy|estoy|es)\b|^(?:my|mi|mis)\s+\S+$/u', $lower);
   }
 
   /**

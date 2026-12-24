@@ -563,6 +563,10 @@ class IntentRouter {
           '/\b(probate|estate\s*plan|inherit(ance)?)\b/i',
           '/\b(died|passed\s*away)\s*(and\s*)?(without|no|didn\'?t\s*have)\s*(a\s*)?(will|trust)/i',
           '/\b(parent|mom|dad|mother|father)\s*(just\s*)?(died|passed)\b/i',
+          // A will as a document, never the verb ("they will call"): it needs a
+          // word that makes it a noun in front, or the plural.
+          '/(?:\b(?:a|no|any|my|your|his|her|their|our|the)|[\'’]s)\s+(?:(?:simple|new|old|last|living|valid|handwritten|joint)\s+)?will\b(?!\s+(?:be|not|have)\b)/iu',
+          '/\bwills\b|\btestament(?:s|os?)?\b/i',
         ],
         'keywords' => ['senior', 'seniors', 'elderly', 'older_adult', 'elder_law', 'nursing_home', 'guardianship', 'anciano', 'caretaker', 'probate', 'estate', 'inheritance', 'power_of_attorney'],
         'service_area' => 'seniors',
@@ -797,6 +801,12 @@ class IntentRouter {
    *   Intent array with 'type', 'confidence', and additional data.
    */
   public function route(string $message, array $context = []) {
+    // "Thanks, can my landlord evict me?" is a question, not a goodbye.
+    $request = self::requestAfterThanks($message);
+    if ($request !== NULL) {
+      return $this->route($request, $context);
+    }
+
     // Step 1: Run through keyword extraction pipeline.
     $extraction = $this->normalizeExtraction(
       $this->keywordExtractor->extract($message),
@@ -1651,6 +1661,37 @@ class IntentRouter {
   }
 
   /**
+   * Returns what a visitor asks after opening with thanks.
+   *
+   * @param string $message
+   *   The user message.
+   *
+   * @return string|null
+   *   The question or statement that follows the thanks, or NULL when the
+   *   message does not open with thanks or only adds a courtesy to it.
+   */
+  public static function requestAfterThanks(string $message): ?string {
+    $thanks = '(?:many\s+thanks|thanks?(?:\s+(?:you|u|yoiu))?|(?:muchas|mil)\s+gracias|gracias)\b';
+    // "so much", "again", "for your help": still part of the thanks.
+    $extension = '(?:\s+(?:so\s+much|very\s+much|a\s+lot|again|anyway|(?:for|por)(?:\s+(?!(?:but|and|can|could|how|what|pero|como)\b)[\p{L}\']+){1,4}))*';
+    $opening = '(?:(?:ok(?:ay)?|great|perfect|awesome|cool|good|alright|perfecto|bueno|muy\s+bien)\W+)?';
+    if (!preg_match("/^\W*{$opening}{$thanks}{$extension}(.*)$/isu", $message, $matches)) {
+      return NULL;
+    }
+
+    $rest = trim((string) preg_replace('/^[\s,.!;:\x{2013}\x{2014}-]+/u', '', $matches[1]));
+    if ($rest === '') {
+      return NULL;
+    }
+
+    $lead = '(?:(?:and|but|so|also|now|ok|oh|(?:one\s+more|another|different|new)\s+(?:question|problem|issue|topic|thing)|pero|y|tambi[eé]n|ahora|otra\s+(?:pregunta|cosa))\b[\s,:.!-]*)*';
+    $courtesy = '(?:what\s+a|how\s+(?:nice|kind|great|helpful)|will\s+do|may\s+god|my\s+(?:friend|dear)|i(?:\'m|\s+am)\s+(?:good|fine|all|done|set|ok)|i\s+(?:got\s+it|have\s+no)|me\s+(?:ayud|sirvi)\w*|qu[eé]\s+(?:amable|bueno|bien|tenga|dios)|(?:he|she|they|we)\b.*\b(?:helpful|great|nice|kind|amazing))\b';
+    $request = '(?:how|what|where|when|who|which|why|can|could|do|does|did|is|are|am|was|should|will|would|may|i|i\'(?:m|ve|d)|my|he|she|they|we|someone|c[oó]mo|qu[eé]|d[oó]nde|cu[aá]ndo|cu[aá]nto|qui[eé]n|puedo|pueden?|necesito|quiero|tengo|me|mi)\b';
+
+    return preg_match("/^{$lead}(?!{$courtesy}){$request}/iu", $rest) ? $rest : NULL;
+  }
+
+  /**
    * Checks if the message is reporting a UI problem.
    *
    * Detects phrases like "the categories aren't showing up",
@@ -1664,17 +1705,37 @@ class IntentRouter {
    *   UI troubleshooting intent or NULL.
    */
   protected function checkUiTroubleshooting(string $message): ?array {
+    // "Not working" is about the chat only when the sentence says so: it names
+    // a part of the chat window or the site, or it says nothing else at all. A
+    // heater, a settlement or a person can be "not working" too.
+    $part = '(?:(?:button|option|categor|chip|link|menu|page|chat|choice|icon|screen|website|bot[oó]n|opci[oó]n|opcion|enlace|men[uú]|p[aá]gina|pantalla|sitio)\w*|sections?(?!\s*(?:8|eight)))';
+    $negation = '(?:not|aren\'t|isn\'t|don\'t|can\'t|doesn\'t|cant|dont|arent|isnt|doesnt)';
+    $verb = '(?:show|showing|appear|load|loading|display|displaying|work|working)';
+    $nothing = 'nothing\s+(?:(?:is|was)\s+)?(?:happen|show|appear|load|display|work)\w*';
+    $spanish = 'no\s*(?:se\s*|me\s*)?(?:muestra|aparece|funciona|carga)n?';
+    // Words that may surround a complaint without adding a subject.
+    $before = '(?:hi|hello|hey|sorry|ok|okay|so|but|and|still|just|now|why|it|it\'s|its|this|that|these|those|they|everything|something|anything|is|are|do|does|did|was|has|have|says?)';
+    $after = '(?:up|any\s*more|now|again|at\s+all|here|for\s+me|right|yet|please|help|today|correctly|properly|anything|when\s+i\s+(?:click|tap|press)\w*(?:\s+\w+){0,4})';
+
     $patterns = [
-      // English: negation + display verb.
-      '/\b(not|aren\'t|isn\'t|don\'t|can\'t|doesn\'t|cant|dont|arent|isnt|doesnt)\s+(show|showing|appear|load|loading|display|displaying|work|working)\b/i',
+      // English: "the categories aren't showing up", "the page is not loading".
+      "/\\b{$part}(?:\\s+(?!(?:i|i'm|im|he|she|we|you|my)\\b)[\\w']+){0,3}?\\s+{$negation}\\s+{$verb}\\b(?!\\s+(?:with|for\\s+(?!me\\b)))/iu",
+      // English: "it's not showing me the options".
+      "/\\b{$negation}\\s+(?:show|showing|load|loading|display|displaying)(?:\\s+(?:up|me|the|any|my|all|of|your|a)){0,3}\\s+{$part}/iu",
+      // English: the complaint is the whole message ("it isn't displaying").
+      "/^\\W*(?:{$before}\\W+)*{$negation}\\s+{$verb}\\b(?:\\W+{$after})*\\W*$/iu",
+      // English: "nothing is showing", "nothing happens when I click".
+      "/^\\W*(?:{$before}\\W+)*{$nothing}(?:\\W+{$after})*\\W*$/iu",
+      "/\\b{$nothing}\\b.*\\b(?:{$part}|click|tap)/iu",
       // English: UI element + missing/gone.
       '/\b(button|option|categor|chip|link|section|menu)\w*\s*(?:are|is|were|was)?\s*(missing|gone|disappeared|not there|broken)\b/i',
-      // English: nothing + display verb.
-      '/\bnothing\s+(?:is|was)?\s*(happen|show|appear|load|display|work)\w*\b/i',
       // English: can't/don't see + UI element.
       '/\b(can\'t|don\'t|cannot|cant|dont)\s+see\s+(the|any|my)?\s*(button|option|categor|chip|link|result|choice|menu)\w*/i',
-      // Spanish.
-      '/\b(no\s*(se\s*)?muestra|no\s*aparece|no\s*funciona|no\s*carga)\b/i',
+      // Spanish: the complaint is the whole message ("no funciona").
+      "/^\\W*(?:(?:hola|esto|eso|ya|todav[ií]a|a[uú]n|me|por\\s+qu[eé]|porque)\\W+)*{$spanish}(?:\\W+(?:nada|ninguna?|aqu[ií]|bien|ahora|por\\s+favor))*\\W*$/iu",
+      // Spanish: "no carga la página", "los enlaces no funcionan".
+      "/\\b{$spanish}\\b(?:\\s+(?:el|la|los|las|ning[uú]n|ninguna|su|esta|este)){0,2}\\s+{$part}/iu",
+      "/\\b{$part}(?:\\s+\\w+){0,3}?\\s+{$spanish}\\b/iu",
       '/\bno\s*(se\s*)?(ven|veo)\s*(los|las|ningun|ninguna)?\s*(boton|opcion|categor|enlace)/i',
     ];
 

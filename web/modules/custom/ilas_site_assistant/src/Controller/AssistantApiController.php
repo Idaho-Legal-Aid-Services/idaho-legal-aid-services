@@ -3292,6 +3292,7 @@ class AssistantApiController extends ControllerBase {
       $intent_area !== '' &&
       $intent_area !== $history_area &&
       !HistoryIntentResolver::detectResetSignal($user_message) &&
+      !HistoryIntentResolver::asksAboutTopic($user_message) &&
       !$this->isExplicitServiceAreaShift($user_message, $history_area)
       );
       $is_deterministic_intent_source = $this->isDeterministicIntentSource((string) ($intent['source'] ?? ''));
@@ -3847,7 +3848,8 @@ class AssistantApiController extends ControllerBase {
         // topic: "Family & Custody" clicked in the forms menu was being read
         // as a correction to the custody topic and answered with the general
         // custody text instead of the family forms menu.
-        if ($resolved_selection === NULL && $this->isClarifyLikeResponse($response)) {
+        // The same goes for a menu the visitor typed a request for.
+        if ($resolved_selection === NULL && !self::isRequestedMenu($intent, $response) && $this->isClarifyLikeResponse($response)) {
           $response = $this->recoverClarifyFromConversationContext(
             $response,
             $conversation_context_summary,
@@ -7140,6 +7142,37 @@ class AssistantApiController extends ControllerBase {
   }
 
   /**
+   * Whether the reply is a forms, guides or services menu the visitor asked for.
+   *
+   * These menus count as clarify-like, but "do you have forms" after a custody
+   * question is a request for the forms, not a message to interpret.
+   *
+   * @param array $intent
+   *   The routed intent.
+   * @param array $response
+   *   The response built for it.
+   *
+   * @return bool
+   *   TRUE when the menu must reach the visitor unchanged.
+   */
+  public static function isRequestedMenu(array $intent, array $response): bool {
+    $menus = [
+      'forms_inventory',
+      'guides_inventory',
+      'services_inventory',
+      'form_finder_clarify',
+      'guide_finder_clarify',
+    ];
+    if (in_array($response['type'] ?? '', $menus, TRUE)) {
+      return TRUE;
+    }
+
+    // A bare "forms" or "guides".
+    return ($intent['type'] ?? '') === 'disambiguation'
+      && in_array($intent['family'] ?? '', ['forms', 'guides'], TRUE);
+  }
+
+  /**
    * Replaces a generic clarify with context-aware next steps when possible.
    */
   protected function recoverClarifyFromConversationContext(array $response, array $summary, array $canonical_urls, string $user_message = ''): array {
@@ -7191,7 +7224,7 @@ class AssistantApiController extends ControllerBase {
     $topic_label = $this->labelForConversationTopic((string) ($summary['current_topic'] ?? ''), (string) ($summary['service_area'] ?? ''));
     $response['type'] = 'context_recovery';
     $response['response_mode'] = 'navigate';
-    $response['message'] = (string) $this->t('You\'re still asking about @topic. I can\'t tell you what to say to win, but here are the safest next steps I can offer right now.', [
+    $response['message'] = (string) $this->t('Are you still asking about @topic? Here are some next steps, or tell me a little more about what you need.', [
       '@topic' => $topic_label,
     ]);
     if (ResponseBuilder::looksLikeSpanish($user_message)) {

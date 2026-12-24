@@ -94,6 +94,49 @@ class HistoryIntentResolverTest extends TestCase {
   }
 
   /**
+   * Naming a different question, problem or topic resets the conversation.
+   */
+  public function testNewQuestionResetSignals(): void {
+    $this->assertTrue(HistoryIntentResolver::detectResetSignal('Different question: can my landlord keep my deposit?'));
+    $this->assertTrue(HistoryIntentResolver::detectResetSignal('I have a different problem now'));
+    $this->assertTrue(HistoryIntentResolver::detectResetSignal('New topic, my car was repossessed'));
+    // People say this to go on with the same topic.
+    $this->assertFalse(HistoryIntentResolver::detectResetSignal('I have another question about that'));
+  }
+
+  /**
+   * A follow-up that asks about a topic is told from one that mentions it.
+   */
+  public function testAsksAboutTopic(): void {
+    $asks = [
+      'what about that food stamps thing',
+      'how about SSI',
+      'food stamps',
+      'bankruptcy help please',
+      'my boss fired me',
+      'can you help with my debt too',
+      'y sobre el seguro social',
+    ];
+    foreach ($asks as $message) {
+      $this->assertTrue(HistoryIntentResolver::asksAboutTopic($message), "'$message' asks about a topic");
+    }
+
+    $mentions = [
+      'it is because I am disabled',
+      "I'm disabled",
+      'because of my disability',
+      'what about it, since I am a senior',
+      'my disability',
+      'yes on medicaid',
+      'that is where my dad lived before he went to the nursing home',
+      'what should I do about this',
+    ];
+    foreach ($mentions as $message) {
+      $this->assertFalse(HistoryIntentResolver::asksAboutTopic($message), "'$message' only mentions one");
+    }
+  }
+
+  /**
    * History entries older than the time window are ignored.
    */
   public function testStaleHistoryIgnored(): void {

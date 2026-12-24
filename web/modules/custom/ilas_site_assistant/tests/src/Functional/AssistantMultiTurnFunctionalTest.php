@@ -248,6 +248,59 @@ class AssistantMultiTurnFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * A menu the visitor asks for is not replaced by the current topic.
+   */
+  public function testRequestedMenuSurvivesTheCurrentTopic(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+
+    $custody = \Drupal::service('uuid')->generate();
+    $this->sendAnonymousMessage($cookies, $token, 'I need help with custody', $custody);
+    $forms = $this->sendAnonymousMessage($cookies, $token, 'do you have forms', $custody);
+    $this->assertSame('forms_inventory', $forms['type'] ?? NULL);
+
+    $eviction = \Drupal::service('uuid')->generate();
+    $this->sendAnonymousMessage($cookies, $token, 'I got an eviction notice', $eviction);
+    $guides = $this->sendAnonymousMessage($cookies, $token, 'guides', $eviction);
+    $this->assertNotSame('context_recovery', $guides['type'] ?? NULL);
+    $this->assertStringContainsString('guide', $this->responseText($guides));
+  }
+
+  /**
+   * A follow-up that asks about a new topic leaves the old one.
+   */
+  public function testFollowUpAboutNewTopicLeavesTheOldOne(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+
+    $asks = \Drupal::service('uuid')->generate();
+    $this->sendAnonymousMessage($cookies, $token, 'I got an eviction notice', $asks);
+    $text = $this->responseText($this->sendAnonymousMessage($cookies, $token, 'what about that food stamps thing', $asks));
+    $this->assertMatchesRegularExpression('/benefits|health/', $text);
+    $this->assertDoesNotMatchRegularExpression('/eviction/', $text);
+
+    // A fact about the visitor is not a new topic.
+    $mentions = \Drupal::service('uuid')->generate();
+    $this->sendAnonymousMessage($cookies, $token, 'I got an eviction notice', $mentions);
+    $text = $this->responseText($this->sendAnonymousMessage($cookies, $token, 'it is because I am disabled', $mentions));
+    $this->assertMatchesRegularExpression('/eviction/', $text);
+  }
+
+  /**
+   * Thanks followed by a new question is answered as the question.
+   */
+  public function testThanksThenNewQuestionIsAnswered(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+    $convId = \Drupal::service('uuid')->generate();
+
+    $this->sendAnonymousMessage($cookies, $token, 'How do I get a protection order?', $convId);
+    $text = $this->responseText($this->sendAnonymousMessage($cookies, $token, 'Thanks. Different question: can my landlord keep my deposit?', $convId));
+    $this->assertDoesNotMatchRegularExpression("/you.re welcome|protection order/", $text);
+    $this->assertMatchesRegularExpression('/landlord|tenant|housing/', $text);
+  }
+
+  /**
    * Courtroom-strategy requests are refused and redirected safely.
    */
   public function testLegalStrategyRequestGetsClearBoundaryResponse(): void {

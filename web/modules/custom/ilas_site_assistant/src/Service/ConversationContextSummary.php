@@ -354,7 +354,7 @@ class ConversationContextSummary {
       'housing' => '/\b(eviction|landlord|tenant|rent|lease|lockout|housing|foreclosure)\b/u',
       'family' => '/\b(custody|divorce|visitation|child\s+support|family|protection\s+order)\b/u',
       'consumer' => '/\b(debt|collector|bankruptcy|garnishment|credit)\b/u',
-      'health' => '/\b(benefits|medicaid|medicare|ssi|ssdi|disability)\b/u',
+      'health' => '/\b(benefits|medicaid|medicare|ssi|ssdi|disability|food\s+stamps|snap|tanf)\b/u',
     ];
 
     foreach ($areas as $area => $pattern) {
