@@ -801,6 +801,12 @@ class IntentRouter {
    *   Intent array with 'type', 'confidence', and additional data.
    */
   public function route(string $message, array $context = []) {
+    // "Thanks, can my landlord evict me?" is a question, not a goodbye.
+    $request = self::requestAfterThanks($message);
+    if ($request !== NULL) {
+      return $this->route($request, $context);
+    }
+
     // Step 1: Run through keyword extraction pipeline.
     $extraction = $this->normalizeExtraction(
       $this->keywordExtractor->extract($message),
@@ -1652,6 +1658,37 @@ class IntentRouter {
     }
 
     return NULL;
+  }
+
+  /**
+   * Returns what a visitor asks after opening with thanks.
+   *
+   * @param string $message
+   *   The user message.
+   *
+   * @return string|null
+   *   The question or statement that follows the thanks, or NULL when the
+   *   message does not open with thanks or only adds a courtesy to it.
+   */
+  public static function requestAfterThanks(string $message): ?string {
+    $thanks = '(?:many\s+thanks|thanks?(?:\s+(?:you|u|yoiu))?|(?:muchas|mil)\s+gracias|gracias)\b';
+    // "so much", "again", "for your help": still part of the thanks.
+    $extension = '(?:\s+(?:so\s+much|very\s+much|a\s+lot|again|anyway|(?:for|por)(?:\s+(?!(?:but|and|can|could|how|what|pero|como)\b)[\p{L}\']+){1,4}))*';
+    $opening = '(?:(?:ok(?:ay)?|great|perfect|awesome|cool|good|alright|perfecto|bueno|muy\s+bien)\W+)?';
+    if (!preg_match("/^\W*{$opening}{$thanks}{$extension}(.*)$/isu", $message, $matches)) {
+      return NULL;
+    }
+
+    $rest = trim((string) preg_replace('/^[\s,.!;:\x{2013}\x{2014}-]+/u', '', $matches[1]));
+    if ($rest === '') {
+      return NULL;
+    }
+
+    $lead = '(?:(?:and|but|so|also|now|ok|oh|(?:one\s+more|another|different|new)\s+(?:question|problem|issue|topic|thing)|pero|y|tambi[eé]n|ahora|otra\s+(?:pregunta|cosa))\b[\s,:.!-]*)*';
+    $courtesy = '(?:what\s+a|how\s+(?:nice|kind|great|helpful)|will\s+do|may\s+god|my\s+(?:friend|dear)|i(?:\'m|\s+am)\s+(?:good|fine|all|done|set|ok)|i\s+(?:got\s+it|have\s+no)|me\s+(?:ayud|sirvi)\w*|qu[eé]\s+(?:amable|bueno|bien|tenga|dios)|(?:he|she|they|we)\b.*\b(?:helpful|great|nice|kind|amazing))\b';
+    $request = '(?:how|what|where|when|who|which|why|can|could|do|does|did|is|are|am|was|should|will|would|may|i|i\'(?:m|ve|d)|my|he|she|they|we|someone|c[oó]mo|qu[eé]|d[oó]nde|cu[aá]ndo|cu[aá]nto|qui[eé]n|puedo|pueden?|necesito|quiero|tengo|me|mi)\b';
+
+    return preg_match("/^{$lead}(?!{$courtesy}){$request}/iu", $rest) ? $rest : NULL;
   }
 
   /**

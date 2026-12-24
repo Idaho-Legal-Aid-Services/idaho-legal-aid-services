@@ -211,6 +211,61 @@ final class IntentRouterRealExtractionTest extends TestCase {
   }
 
   /**
+   * A question that opens with thanks is answered as the question.
+   */
+  #[DataProvider('thanksThenRequestProvider')]
+  public function testThanksThenRequestIsRoutedAsTheRequest(string $message, string $request): void {
+    $actual = $this->router->route($message);
+    $expected = $this->router->route($request);
+
+    $this->assertNotSame('thanks', $actual['type'] ?? NULL);
+    $this->assertSame($expected['type'] ?? NULL, $actual['type'] ?? NULL);
+    $this->assertSame($expected['area'] ?? NULL, $actual['area'] ?? NULL);
+  }
+
+  /**
+   * Messages that thank, then ask, and the part that asks.
+   */
+  public static function thanksThenRequestProvider(): array {
+    return [
+      ['Thanks, can my landlord evict me?', 'can my landlord evict me?'],
+      ['Thanks. Different question: can my landlord keep my deposit?', 'Different question: can my landlord keep my deposit?'],
+      ['thank you. how do i apply', 'how do i apply'],
+      ['thanks but i need a divorce', 'but i need a divorce'],
+      ['thanks for the info, where is your office', 'where is your office'],
+      ['Thank you! My landlord changed the locks', 'My landlord changed the locks'],
+      ['gracias. necesito un abogado', 'necesito un abogado'],
+    ];
+  }
+
+  /**
+   * Thanks with nothing but a courtesy after it is still thanks.
+   */
+  #[DataProvider('onlyThanksProvider')]
+  public function testOnlyThanksStaysThanks(string $message): void {
+    $this->assertSame('thanks', $this->router->route($message)['type'] ?? NULL);
+  }
+
+  /**
+   * Messages that only thank.
+   */
+  public static function onlyThanksProvider(): array {
+    return [
+      ['thanks'],
+      ['Thank yoiu'],
+      ['ok thanks'],
+      ['thank you so much for your help'],
+      ['thanks, that helps'],
+      ['thanks my friend'],
+      ["thanks, I'm all set"],
+      ['thanks they were very helpful'],
+      ['gracias you guys are really helpful'],
+      ['muchas gracias por la informacion'],
+      ['gracias, me ayudaron mucho'],
+    ];
+  }
+
+  /**
    * Returns the service area a message is routed to, or '' when there is none.
    */
   private function routeArea(string $message): string {
