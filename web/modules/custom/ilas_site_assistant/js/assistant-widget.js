@@ -127,6 +127,19 @@
     },
 
     /**
+     * Call before onNewContent() when the visitor sent the message.
+     *
+     * A reply taller than the window is shown from its top, which leaves the
+     * window away from the bottom although nobody scrolled. Someone who sends
+     * a message wants to see it and its answer, wherever the window was.
+     */
+    followVisitor: function () {
+      this.isAtBottom = true;
+      this.hasNewContent = false;
+      this._hideJumpBtn();
+    },
+
+    /**
      * Scroll container to bottom using requestAnimationFrame to wait for layout.
      *
      * When a message element is provided and is taller than the visible area,
@@ -2492,10 +2505,13 @@
         chat.appendChild(messageEl);
       }
 
-      // Conditionally scroll: only if user is near bottom.
+      // Conditionally scroll: only if user is near bottom or just wrote.
       // Pass the message element so the scroll manager can detect tall
       // messages and scroll to their top instead of the container bottom.
       if (this.scrollManager) {
+        if (sender === 'user') {
+          this.scrollManager.followVisitor();
+        }
         this.scrollManager.onNewContent(messageEl);
       } else {
         // Fallback for edge case where scroll manager isn't ready.
