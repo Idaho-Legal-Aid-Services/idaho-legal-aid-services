@@ -12,10 +12,11 @@ use Drupal\Core\StringTranslation\TranslationInterface;
  * Replies to questions about reaching Idaho Legal Aid Services.
  *
  * The wording of every reply here was approved by the site lead on
- * 16 December 2026. Facts come from the site itself: advice line hours from
- * AdviceLineSchedule, office numbers, hours and the contact address from the
- * office pages (OfficeDirectory), the eligibility rule from the FAQ item
- * "What are Idaho Legal Aid Services' eligibility requirements?".
+ * 16 December 2026, unless its method says otherwise. Facts come from the
+ * site itself: advice line hours from AdviceLineSchedule, office numbers,
+ * hours and the contact address from the office pages (OfficeDirectory), the
+ * eligibility rule from the FAQ item "What are Idaho Legal Aid Services'
+ * eligibility requirements?".
  *
  * Each method returns the message and the page it rests on. Buttons and
  * links are added where the reply is assembled.
@@ -44,6 +45,7 @@ class ContactReplyBuilder {
   public const REASON_DROPPED_CALL_ANSWER = 'dropped_call_answer';
   public const REASON_APPLICATION_STATUS = 'application_status';
   public const REASON_APPLICATION_TROUBLE = 'application_form_trouble';
+  public const REASON_CHAT_OFF = 'chat_turned_off';
 
   /**
    * A visitor who has applied and asks when they will hear.
@@ -431,6 +433,51 @@ class ContactReplyBuilder {
     }
     arsort($counts);
     return (string) array_key_first($counts);
+  }
+
+  /**
+   * The one reply given while the chat is turned off (AssistantSwitch).
+   *
+   * It is the same for every message, because the message is not read. That
+   * is why it always names the emergency numbers. Wording approved by the
+   * site lead on 24 December 2026.
+   *
+   * @param array $urls
+   *   The site's canonical URLs.
+   *
+   * @return array{message: string, links: array<int, array{label: string, url: string, type: string}>}
+   *   The message and the buttons under it.
+   */
+  public function chatOff(array $urls): array {
+    $paragraphs = [
+      self::plain($this->t('The chat is turned off right now, so I can\'t answer questions.')),
+      self::plain($this->t('If you are in danger, call 911. If you are thinking about suicide, call or text 988.')),
+      self::plain($this->t('For legal help, call the Legal Advice Line at @phone (@hours), or apply online at any time.', [
+        '@phone' => $this->adviceLinePhone(),
+        '@hours' => $this->adviceLineHours(),
+      ])),
+    ];
+
+    return [
+      'message' => implode("\n\n", $paragraphs),
+      'links' => [
+        [
+          'label' => self::plain($this->t('Call @phone', ['@phone' => self::displayPhone($this->adviceLinePhone())])),
+          'url' => 'tel:' . $this->adviceLinePhone(),
+          'type' => 'hotline',
+        ],
+        [
+          'label' => self::plain($this->t('Apply for Help')),
+          'url' => (string) ($urls['apply'] ?? self::APPLY_URL),
+          'type' => 'apply',
+        ],
+        [
+          'label' => self::plain($this->t('Find an Office')),
+          'url' => (string) ($urls['offices'] ?? self::OFFICES_URL),
+          'type' => 'offices',
+        ],
+      ],
+    ];
   }
 
   /**

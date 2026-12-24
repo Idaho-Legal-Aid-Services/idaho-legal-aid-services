@@ -206,6 +206,11 @@ function ilas_site_assistant_cron() {
       \Drupal::service('ilas_site_assistant.safety_alert')->checkThresholds();
     }
 
+    // Once a day, remind the alert addresses that the chat is still off.
+    if (\Drupal::hasService('ilas_site_assistant.switch')) {
+      \Drupal::service('ilas_site_assistant.switch')->remindIfStillOff();
+    }
+
     // Rebuild the passage store when the list of source pages has changed
     // (a config import changes it without any page being saved).
     if (\Drupal::hasService('ilas_site_assistant.passage_builder')) {

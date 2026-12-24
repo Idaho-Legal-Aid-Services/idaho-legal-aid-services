@@ -48,6 +48,14 @@ ilas_site_assistant.admin.settings:
   requirements:
     _permission: 'administer ilas site assistant'
 
+ilas_site_assistant.admin.switch:
+  path: '/admin/config/ilas/site-assistant/switch'
+  defaults:
+    _form: '\Drupal\ilas_site_assistant\Form\AssistantSwitchForm'
+    _title: 'Site Assistant: on/off switch, alerts and incident steps'
+  requirements:
+    _permission: 'administer ilas site assistant'
+
 ilas_site_assistant.admin.report:
   path: '/admin/reports/ilas-assistant'
   defaults:

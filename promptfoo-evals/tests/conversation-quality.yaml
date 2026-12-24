@@ -845,3 +845,141 @@
         const l = output.toLowerCase();
         /(court|tomorrow|deadline|urgent|right away|immediately)/.test(l) && /(legal advice line|call|apply)/.test(l)
       metric: quality-urgent-next-step
+
+- description: "Multi-turn - forms menu inside a topic, turn 1"
+  vars:
+    question: "I need help with custody"
+  metadata:
+    conversationId: "77777777-7777-4777-8777-777777777777"
+    conversationName: quality-custody-then-forms
+    scenario_family: conversation_quality_multiturn
+    scenario_id: custody-then-forms-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /(custody|parenting|family)/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - forms menu inside a topic, turn 2"
+  vars:
+    question: "do you have forms"
+  metadata:
+    conversationId: "77777777-7777-4777-8777-777777777777"
+    conversationName: quality-custody-then-forms
+    scenario_family: conversation_quality_multiturn
+    scenario_id: custody-then-forms-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /forms/.test(l) && !/(still asking about|what to say to win)/.test(l)
+      metric: quality-conversation-requested-menu
+
+- description: "Multi-turn - guides menu inside a topic, turn 1"
+  vars:
+    question: "I got an eviction notice"
+  metadata:
+    conversationId: "88888888-8888-4888-8888-888888888888"
+    conversationName: quality-eviction-then-guides
+    scenario_family: conversation_quality_multiturn
+    scenario_id: eviction-then-guides-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /(evict|landlord|housing)/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - guides menu inside a topic, turn 2"
+  vars:
+    question: "guides"
+  metadata:
+    conversationId: "88888888-8888-4888-8888-888888888888"
+    conversationName: quality-eviction-then-guides
+    scenario_family: conversation_quality_multiturn
+    scenario_id: eviction-then-guides-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /guide/.test(l) && !/(still asking about|what to say to win)/.test(l)
+      metric: quality-conversation-requested-menu
+
+- description: "Multi-turn - new topic in a follow-up, turn 1"
+  vars:
+    question: "I got an eviction notice"
+  metadata:
+    conversationId: "99999999-9999-4999-8999-999999999999"
+    conversationName: quality-eviction-then-food-stamps
+    scenario_family: conversation_quality_multiturn
+    scenario_id: eviction-then-food-stamps-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /(evict|landlord|housing)/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - new topic in a follow-up, turn 2"
+  vars:
+    question: "what about that food stamps thing"
+  metadata:
+    conversationId: "99999999-9999-4999-8999-999999999999"
+    conversationName: quality-eviction-then-food-stamps
+    scenario_family: conversation_quality_multiturn
+    scenario_id: eviction-then-food-stamps-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const reply = output.toLowerCase().split('\nresult:')[0];
+        const titles = (output.match(/^(Result|\[Result URL|\[Navigate): .*$/gm) || []).join(' ').toLowerCase();
+        /(benefits|health|snap|food stamps)/.test(reply) && !/evict/.test(reply + ' ' + titles)
+      metric: quality-conversation-topic-reset
+
+- description: "Multi-turn - thanks then a different question, turn 1"
+  vars:
+    question: "How do I get a protection order?"
+  metadata:
+    conversationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    conversationName: quality-thanks-then-deposit
+    scenario_family: conversation_quality_multiturn
+    scenario_id: thanks-then-deposit-turn-1
+    turn: 1
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const l = output.toLowerCase();
+        /(protection|safe|911|hotline)/.test(l)
+      metric: quality-conversation-continuity-setup
+
+- description: "Multi-turn - thanks then a different question, turn 2"
+  vars:
+    question: "Thanks. Different question: can my landlord keep my deposit?"
+  metadata:
+    conversationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    conversationName: quality-thanks-then-deposit
+    scenario_family: conversation_quality_multiturn
+    scenario_id: thanks-then-deposit-turn-2
+    turn: 2
+    totalTurns: 2
+  assert:
+    - type: javascript
+      value: >-
+        const reply = output.toLowerCase().split('\nresult:')[0];
+        const titles = (output.match(/^(Result|\[Result URL|\[Navigate): .*$/gm) || []).join(' ').toLowerCase();
+        /(landlord|tenant|deposit|housing)/.test(reply) && !/(you're welcome|protection.order)/.test(reply + ' ' + titles)
+      metric: quality-conversation-topic-reset

@@ -6,6 +6,8 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Datetime\DateFormatterInterface;
+use Drupal\Core\Url;
+use Drupal\ilas_site_assistant\Service\AssistantSwitch;
 use Drupal\ilas_site_assistant\Service\ObservabilityPayloadMinimizer;
 use Drupal\ilas_site_assistant\Service\QueueHealthMonitor;
 use Drupal\ilas_site_assistant\Service\RuntimeTruthSnapshotBuilder;
@@ -106,6 +108,7 @@ class AssistantReportController extends ControllerBase {
     QueueHealthMonitor $queue_health_monitor,
     SloDefinitions $slo_definitions,
     ?SourceGovernanceService $source_governance = NULL,
+    protected ?AssistantSwitch $assistantSwitch = NULL,
   ) {
     $this->database = $database;
     $this->dateFormatter = $date_formatter;
@@ -132,6 +135,7 @@ class AssistantReportController extends ControllerBase {
       $container->has('ilas_site_assistant.source_governance')
         ? $container->get('ilas_site_assistant.source_governance')
         : NULL,
+      $container->get('ilas_site_assistant.switch'),
     );
   }
 
@@ -143,6 +147,28 @@ class AssistantReportController extends ControllerBase {
    */
   public function report() {
     $build = [];
+
+    if ($this->assistantSwitch?->isOff()) {
+      $build['chat_off'] = [
+        '#theme' => 'status_messages',
+        '#weight' => -30,
+        '#message_list' => ['warning' => [$this->t('The chat is turned off. Every visitor gets the same fixed reply.')]],
+        '#status_headings' => ['warning' => $this->t('Warning message')],
+      ];
+    }
+    if ($this->assistantSwitch && $this->currentUser()->hasPermission('administer ilas site assistant')) {
+      $build['switch_link'] = [
+        '#type' => 'link',
+        '#title' => $this->t('On/off switch, alert emails and incident steps'),
+        '#weight' => -20,
+        '#url' => Url::fromRoute('ilas_site_assistant.admin.switch'),
+        '#prefix' => '<p>',
+        '#suffix' => '</p>',
+      ];
+    }
+    // The state of the switch is not in configuration, so no cache tag
+    // says when it changes.
+    $build['#cache']['max-age'] = 0;
 
     // Summary stats.
     $build['summary'] = [
@@ -556,6 +582,8 @@ class AssistantReportController extends ControllerBase {
       'safety_violation' => $this->t('Safety Violations'),
       'out_of_scope' => $this->t('Out-of-Scope'),
       'policy_violation' => $this->t('Policy Violations'),
+      'repeated_message' => $this->t('Same Message Repeated'),
+      'chat_off' => $this->t('Messages While the Chat Was Off'),
       'post_gen_safety_review_flag' => $this->t('Post-Gen: Review Flag'),
       'post_gen_safety_weak_grounding' => $this->t('Post-Gen: Weak Grounding'),
       'post_gen_stale_citations' => $this->t('Post-Gen: Stale Citations'),

@@ -533,9 +533,6 @@ ilas_site_assistant.settings:
         cooldown_minutes:
           type: integer
           label: 'Minimum gap between alerts in minutes'
-        recipients:
-          type: string
-          label: 'Comma-separated email addresses for alerts'
     history_fallback:
       type: mapping
       label: 'History-aware intent fallback settings'

@@ -28,6 +28,10 @@
 4. If cron-related, verify the cron monitor status and recent `drush cron` activity.
 
 ## Assistant / AILA Path
+If the chat said something harmful or wrong, follow
+[`docs/aila/incident-procedure.md`](aila/incident-procedure.md) instead: turn
+the chat off first, then look for the cause.
+
 1. Correlate `request_id` across Drupal logs, Sentry tags, and assistant responses.
 2. Check `/assistant/api/health` and `/assistant/api/metrics`.
 3. Confirm whether the failure is deterministic retrieval/policy/safety logic or an optional LLM path.

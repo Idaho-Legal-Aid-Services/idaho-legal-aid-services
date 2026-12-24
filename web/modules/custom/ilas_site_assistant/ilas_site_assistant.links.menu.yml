@@ -5,6 +5,13 @@ ilas_site_assistant.admin.settings:
   route_name: ilas_site_assistant.admin.settings
   weight: 50
 
+ilas_site_assistant.admin.switch:
+  title: 'Site Assistant on/off switch'
+  description: 'Turn the chat off or on, set who gets alert emails, and see what to do in an incident.'
+  parent: system.admin_config_system
+  route_name: ilas_site_assistant.admin.switch
+  weight: 51
+
 ilas_site_assistant.admin.report:
   title: 'ILAS Site Assistant'
   description: 'View Site Assistant analytics and usage reports.'

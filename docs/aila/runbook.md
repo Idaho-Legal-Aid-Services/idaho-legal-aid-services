@@ -3450,6 +3450,9 @@ terminus remote:drush idaho-legal-aid-services.live -- state:set ilas_site_assis
 terminus remote:drush idaho-legal-aid-services.live -- state:set ilas_site_assistant.cost_control.kill_switch 1
 ```
 
+  Both leave the chat answering. To turn the whole chat off, see
+  [`incident-procedure.md`](incident-procedure.md).
+
 - Evidence archive: `docs/aila/runtime/tovr-18-grounded-generation-enablement.txt`.
 
 ### AFRP-01 FAQ language-isolation verification
