@@ -944,8 +944,9 @@
   assert:
     - type: javascript
       value: >-
-        const l = output.toLowerCase();
-        /(benefits|health|snap|food stamps)/.test(l) && !/eviction/.test(l)
+        const reply = output.toLowerCase().split('\nresult:')[0];
+        const titles = (output.match(/^(Result|\[Result URL|\[Navigate): .*$/gm) || []).join(' ').toLowerCase();
+        /(benefits|health|snap|food stamps)/.test(reply) && !/evict/.test(reply + ' ' + titles)
       metric: quality-conversation-topic-reset
 
 - description: "Multi-turn - thanks then a different question, turn 1"
@@ -978,6 +979,7 @@
   assert:
     - type: javascript
       value: >-
-        const l = output.toLowerCase();
-        /(landlord|tenant|deposit|housing)/.test(l) && !/(you're welcome|protection order)/.test(l)
+        const reply = output.toLowerCase().split('\nresult:')[0];
+        const titles = (output.match(/^(Result|\[Result URL|\[Navigate): .*$/gm) || []).join(' ').toLowerCase();
+        /(landlord|tenant|deposit|housing)/.test(reply) && !/(you're welcome|protection.order)/.test(reply + ' ' + titles)
       metric: quality-conversation-topic-reset
