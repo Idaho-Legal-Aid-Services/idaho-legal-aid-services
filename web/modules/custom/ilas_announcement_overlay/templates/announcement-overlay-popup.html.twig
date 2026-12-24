@@ -63,7 +63,7 @@
       {% if body %}
         <div id="{{ body_id }}" class="announcement-overlay-body">
           {% for item in body %}
-            {{ item.value|raw }}
+            {{ item }}
           {% endfor %}
         </div>
       {% endif %}

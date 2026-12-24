@@ -92,7 +92,13 @@ class HomepageAnnouncementOverlayBlock extends BlockBase implements ContainerFac
     $button_label = $announcement->get('field_announcement_button_label')->value ?? 'Important Information';
     $title = $announcement->get('field_announcement_title')->value ?? '';
     $subheader = $announcement->get('field_announcement_subheader')->value ?? '';
-    $body = $announcement->get('field_announcement_body')->getValue();
+    // Render the body through its text format so filters apply, instead
+    // of emitting the raw stored HTML with |raw in the template.
+    $body = array_map(static fn (array $item): array => [
+      '#type' => 'processed_text',
+      '#text' => $item['value'] ?? '',
+      '#format' => $item['format'] ?? NULL,
+    ], $announcement->get('field_announcement_body')->getValue());
     $cta_label = $announcement->get('field_announcement_cta_label')->value ?? 'Learn More';
     $cta_new_tab = (bool) $announcement->get('field_announcement_cta_new_tab')->value;
 

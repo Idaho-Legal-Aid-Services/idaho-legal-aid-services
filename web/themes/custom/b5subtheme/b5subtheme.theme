@@ -522,7 +522,10 @@ function _b5subtheme_preprocess_home_page_hero(array &$variables, NodeInterface 
         'type' => 'application/json',
         'id' => 'hero-rotator-data',
       ],
-      '#value' => Markup::create(json_encode($hero_images, JSON_UNESCAPED_SLASHES)),
+      // JSON_HEX_TAG | JSON_HEX_AMP prevent a "</script>" sequence in any
+      // field value (e.g. image alt text) from breaking out of the script
+      // element. JSON.parse in hero-rotator.js decodes the hex escapes.
+      '#value' => Markup::create(json_encode($hero_images, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)),
     ];
     $cache_meta->applyTo($variables['hero_rotator_script']);
   }
