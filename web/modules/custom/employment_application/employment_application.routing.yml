@@ -2,9 +2,9 @@ employment_application.submit:
   path: '/employment-application/submit'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::submitApplication'
+  methods: [POST]
   requirements:
     _access: 'TRUE'
-    _method: 'POST'
   options:
     _admin_route: FALSE
     no_cache: TRUE
@@ -16,9 +16,9 @@ employment_application.token:
   path: '/employment-application/token'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::getToken'
+  methods: [GET]
   requirements:
     _permission: 'access content'
-    _method: 'GET'
   options:
     _admin_route: FALSE
     no_cache: TRUE
@@ -30,9 +30,9 @@ employment_application.jobs:
   path: '/employment-application/jobs'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::getPostedJobs'
+  methods: [GET]
   requirements:
     _access: 'TRUE'
-    _method: 'GET'
   options:
     _admin_route: FALSE
     _disable_search_api_indexing: TRUE
@@ -41,9 +41,9 @@ employment_application.job:
   path: '/employment-application/jobs/{job_uuid}'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::getJobByUuid'
+  methods: [GET]
   requirements:
     _access: 'TRUE'
-    _method: 'GET'
     job_uuid: '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
   options:
     _admin_route: FALSE
@@ -74,9 +74,9 @@ employment_application.status_update:
   path: '/admin/employment-applications/{id}/status'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::updateStatus'
+  methods: [POST]
   requirements:
     _permission: 'administer employment applications'
-    _method: 'POST'
     id: \d+
   options:
     _admin_route: TRUE
@@ -106,9 +106,9 @@ employment_application.draft_save:
   path: '/employment-application/draft/save'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::saveDraft'
+  methods: [POST]
   requirements:
     _access: 'TRUE'
-    _method: 'POST'
   options:
     _admin_route: FALSE
     no_cache: TRUE
@@ -118,9 +118,9 @@ employment_application.draft_load:
   path: '/employment-application/draft/{token}'
   defaults:
     _controller: '\Drupal\employment_application\Controller\EmploymentApplicationController::loadDraft'
+  methods: [GET]
   requirements:
     _access: 'TRUE'
-    _method: 'GET'
     token: '[a-f0-9]{64}'
   options:
     _admin_route: FALSE

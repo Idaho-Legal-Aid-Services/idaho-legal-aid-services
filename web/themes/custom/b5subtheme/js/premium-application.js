@@ -72,6 +72,9 @@
     };
     this.tokenReady = false;
     this.tokenFetchFailed = false;
+    // Proves to the server that a saved draft is ours, so that saving again
+    // updates it. Kept in memory only: it opens the draft without a login.
+    this.draftResumeToken = '';
 
     // Job selection state
     this.postedJobs = [];
@@ -1349,6 +1352,7 @@
       $sendBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Sending...');
       $status.html('');
 
+      const self = this;
       const formData = this.collectFormData();
       formData.currentStep = this.currentStep;
 
@@ -1358,12 +1362,14 @@
         data: JSON.stringify({
           email: email,
           form_data: formData,
-          form_token: this.formTokens.token
+          form_token: this.formTokens.token,
+          resume_token: this.draftResumeToken
         }),
         contentType: 'application/json',
         processData: false,
         success: function(response) {
           if (response.success) {
+            self.draftResumeToken = response.resume_token || '';
             $status.empty().append(
               $('<span>').addClass('text-success')
                 .append($('<i>').addClass('fas fa-check-circle').attr('aria-hidden', 'true'))
@@ -1410,6 +1416,7 @@
         dataType: 'json',
         success: function(response) {
           if (response.success && response.form_data) {
+            self.draftResumeToken = resumeToken;
             self.populateFormData(response.form_data);
             if (response.form_data.currentStep && response.form_data.currentStep > 1) {
               self.goToStep(response.form_data.currentStep);

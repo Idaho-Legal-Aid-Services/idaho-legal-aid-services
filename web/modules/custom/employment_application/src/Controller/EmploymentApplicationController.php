@@ -559,6 +559,14 @@ class EmploymentApplicationController extends ControllerBase {
   public function getToken(Request $request): JsonResponse {
     \Drupal::service('page_cache_kill_switch')->trigger();
 
+    // Each call starts a session. The limit is far above what one person, or
+    // an office behind one address, needs to fill in applications.
+    $clientIp = $request->getClientIp() ?: 'unknown';
+    if (!$this->flood->isAllowed('employment_token_issue', 120, 3600, $clientIp)) {
+      return $this->errorResponse('Too many requests. Please try again later.', Response::HTTP_TOO_MANY_REQUESTS, ['Retry-After' => '3600']);
+    }
+    $this->flood->register('employment_token_issue', 3600, $clientIp);
+
     $token = $this->csrfToken->get('employment_application_form');
 
     $nonce = bin2hex(random_bytes(16));
@@ -2326,27 +2334,36 @@ class EmploymentApplicationController extends ControllerBase {
     $now = \Drupal::time()->getRequestTime();
     $ipHash = hash('sha256', $clientIp);
 
-    // Check if a draft exists for this email (update instead of duplicate).
-    $existing = $this->database->select('employment_application_drafts', 'd')
-      ->fields('d', ['id', 'resume_token'])
-      ->condition('email', $email)
-      ->execute()
-      ->fetchObject();
-
-    if ($existing) {
-      // Update existing draft.
-      $this->database->update('employment_application_drafts')
-        ->fields([
-          'form_data' => json_encode($formData),
-          'updated' => $now,
-          'ip_hash' => $ipHash,
-        ])
-        ->condition('id', $existing->id)
-        ->execute();
-      $resumeToken = $existing->resume_token;
+    // Update an existing draft only when the caller presents the resume token
+    // that was issued for this email. Looking a draft up by email alone let
+    // anyone who knew an applicant's address overwrite their draft. Every
+    // other save creates a new draft with its own token.
+    $resumeToken = NULL;
+    $submittedToken = $body['resume_token'] ?? '';
+    if (is_string($submittedToken) && preg_match('/^[a-f0-9]{64}$/', $submittedToken)) {
+      $owned = $this->database->select('employment_application_drafts', 'd')
+        ->fields('d', ['id', 'email'])
+        ->condition('resume_token', $submittedToken)
+        ->execute()
+        ->fetchObject();
+      if ($owned && hash_equals((string) $owned->email, $email)) {
+        $this->database->update('employment_application_drafts')
+          ->fields([
+            'form_data' => json_encode($formData),
+            'updated' => $now,
+            'ip_hash' => $ipHash,
+          ])
+          ->condition('id', $owned->id)
+          ->execute();
+        $resumeToken = $submittedToken;
+      }
     }
-    else {
-      // Create new draft.
+
+    if ($resumeToken === NULL) {
+      // Create a new draft with a fresh, unguessable token. Drafts already
+      // stored for this email stay: anyone can type an address, so removing
+      // any of them here would let a stranger delete an applicant's draft. The
+      // save limit above and the expiry in cron keep the table small.
       $resumeToken = bin2hex(random_bytes(32));
       $this->database->insert('employment_application_drafts')
         ->fields([
@@ -2367,6 +2384,8 @@ class EmploymentApplicationController extends ControllerBase {
 
     return new JsonResponse([
       'success' => TRUE,
+      // The form sends it with the next save, which then updates this draft.
+      'resume_token' => $resumeToken,
       'message' => 'Your progress has been saved. Check your email for a link to resume your application.',
     ]);
   }
@@ -2374,7 +2393,14 @@ class EmploymentApplicationController extends ControllerBase {
   /**
    * Loads a draft by resume token (JSON API).
    */
-  public function loadDraft(string $token): JsonResponse {
+  public function loadDraft(string $token, Request $request): JsonResponse {
+    // Slow down anyone trying resume tokens at random.
+    $clientIp = $request->getClientIp() ?: 'unknown';
+    if (!$this->flood->isAllowed('employment_draft_load', 30, 3600, $clientIp)) {
+      return $this->errorResponse('Too many requests. Please try again later.', Response::HTTP_TOO_MANY_REQUESTS, ['Retry-After' => '3600']);
+    }
+    $this->flood->register('employment_draft_load', 3600, $clientIp);
+
     $draft = $this->database->select('employment_application_drafts', 'd')
       ->fields('d')
       ->condition('resume_token', $token)
