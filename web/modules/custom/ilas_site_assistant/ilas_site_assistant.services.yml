@@ -193,6 +193,10 @@ services:
     class: Drupal\ilas_site_assistant\Service\RetrievalAugmenter
     arguments: ['@config.factory', '@ilas_site_assistant.faq_index', '@ilas_site_assistant.resource_finder', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.top_intents_pack']
 
+  ilas_site_assistant.follow_up_search:
+    class: Drupal\ilas_site_assistant\Service\FollowUpSearch
+    arguments: ['@config.factory', '@ilas_site_assistant.faq_index', '@ilas_site_assistant.resource_finder', '@logger.channel.ilas_site_assistant', '@ilas_site_assistant.voyage_reranker']
+
   ilas_site_assistant.safety_classifier:
     class: Drupal\ilas_site_assistant\Service\SafetyClassifier
     arguments: ['@config.factory']

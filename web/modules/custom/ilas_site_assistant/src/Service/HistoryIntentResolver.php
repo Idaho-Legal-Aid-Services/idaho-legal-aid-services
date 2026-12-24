@@ -49,6 +49,15 @@ class HistoryIntentResolver {
     'high_risk',
     'escalation',
     'clarify',
+    // Answers about the assistant's own replies: they carry pages of that
+    // moment and cannot be repeated.
+    'shown_page',
+    'more_pages',
+    'context_pages',
+    // A kind of answer, not a topic. Carried over, it searched the FAQ for the
+    // next message on its own: "and defendant" after "what does plaintiff
+    // mean" found nothing, and nothing else was tried.
+    'faq',
   ];
 
   /**

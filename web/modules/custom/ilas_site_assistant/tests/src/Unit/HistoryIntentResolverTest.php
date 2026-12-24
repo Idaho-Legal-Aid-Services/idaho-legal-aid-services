@@ -13,6 +13,17 @@ use PHPUnit\Framework\Attributes\Group;
 class HistoryIntentResolverTest extends TestCase {
 
   /**
+   * An FAQ answer or a listed page is not a topic to carry on with.
+   */
+  public function testKindsOfAnswersAreNotCarriedOver(): void {
+    $now = 1000000;
+    foreach (['faq', 'shown_page', 'more_pages', 'context_pages'] as $intent) {
+      $history = [['role' => 'user', 'text' => 'what does plaintiff mean', 'intent' => $intent, 'timestamp' => $now - 30]];
+      $this->assertNull(HistoryIntentResolver::resolveFromHistory($history, 'and defendant', $now), $intent);
+    }
+  }
+
+  /**
    * Helper to build a history entry.
    */
   private function entry(string $intent, int $timestamp, string $text = ''): array {
