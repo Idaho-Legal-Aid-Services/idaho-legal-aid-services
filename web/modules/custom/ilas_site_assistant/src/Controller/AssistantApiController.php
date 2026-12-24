@@ -139,9 +139,9 @@ class AssistantApiController extends ControllerBase {
   private const POST_GENERATION_SAFE_FALLBACK = 'I found some information that may help. For guidance specific to your situation, please contact our Legal Advice Line or apply for help.';
 
   /**
-   * Intents about the assistant's own replies, which carry their pages.
+   * Intents about the assistant's own replies, which carry what they need.
    */
-  private const REPLY_REFERENCE_INTENTS = ['shown_page', 'more_pages', 'context_pages'];
+  private const REPLY_REFERENCE_INTENTS = ['shown_page', 'more_pages', 'context_pages', 'crisis_follow_up'];
 
   /**
    * Authoritative request-context quick actions accepted by /message.
@@ -1452,6 +1452,7 @@ class AssistantApiController extends ControllerBase {
       'application_request',
       'shown_page',
       'more_pages',
+      'crisis_follow_up',
       'context_search',
     ], TRUE);
   }
@@ -1463,6 +1464,12 @@ class AssistantApiController extends ControllerBase {
    *   An intent for the page pointed at or for more pages, or NULL.
    */
   private function replyReferenceIntent(string $message, array $history): ?array {
+    // "Anything else?" right after a crisis reply: the numbers again, not the
+    // pages of whatever was asked before.
+    $crisis = $this->safetyResponseTemplates && ReplyMemory::asksForMore($message) ? ReplyMemory::crisisJustBefore($history) : NULL;
+    if ($crisis !== NULL) {
+      return ['type' => 'crisis_follow_up', 'confidence' => 1.0, 'source' => 'crisis_follow_up', 'extraction' => [], 'crisis' => $crisis];
+    }
     if ($this->followUpSearch === NULL) {
       return NULL;
     }
@@ -2884,6 +2891,7 @@ class AssistantApiController extends ControllerBase {
           )
         );
 
+        $this->rememberCrisisReply($conversation_id, $server_history, $conversation_context_summary, $safety_classification, $session_fingerprint);
         $this->persistEvictionSafetyExitContext(
           $conversation_id,
           $server_history,
@@ -3525,7 +3533,7 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request', 'shown_page', 'more_pages'], TRUE);
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request', 'shown_page', 'more_pages', 'crisis_follow_up'], TRUE);
       if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
@@ -4385,7 +4393,7 @@ class AssistantApiController extends ControllerBase {
           'response_type' => $response['type'] ?? NULL,
           'reason_code' => is_string($response['reason_code'] ?? NULL) ? $response['reason_code'] : NULL,
           'shown' => ReplyMemory::shownBy($response),
-        ];
+        ] + (($intent['risk_category'] ?? '') === 'high_risk_dv' ? ['safety_class' => SafetyClassifier::CLASS_DV_EMERGENCY] : []);
         // Keep only last 10 entries (5 exchanges).
         $server_history = array_slice($server_history, -10);
 
@@ -6987,6 +6995,10 @@ class AssistantApiController extends ControllerBase {
         $response['topic_suggestions'] = $option_links;
         break;
 
+      case 'crisis_follow_up':
+        $response = array_merge($response, $this->safetyResponseTemplates->getFollowUp($intent['crisis']));
+        break;
+
       case 'context_pages':
       case 'more_pages':
       case 'shown_page':
@@ -7416,6 +7428,25 @@ class AssistantApiController extends ControllerBase {
       ],
       time() + self::CONVERSATION_STATE_TTL
     );
+  }
+
+  /**
+   * Saves that the last reply was about someone in danger, without the message.
+   */
+  private function rememberCrisisReply(?string $conversation_id, array $server_history, array $summary, array $safety_classification, string $session_fingerprint): void {
+    $turn = ReplyMemory::crisisTurn($safety_classification, time());
+    if ($conversation_id === NULL || $turn === NULL) {
+      return;
+    }
+
+    $cache_data = array_slice([...array_values($server_history), $turn], -10);
+    if ($summary !== []) {
+      $cache_data['conversation_context_summary'] = $summary;
+    }
+    if ($session_fingerprint !== '') {
+      $cache_data['_session_fp'] = $session_fingerprint;
+    }
+    $this->conversationCache->set('ilas_conv:' . $conversation_id, $cache_data, time() + self::CONVERSATION_STATE_TTL);
   }
 
   /**

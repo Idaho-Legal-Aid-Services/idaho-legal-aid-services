@@ -102,4 +102,17 @@ final class HousingEvictionFollowupTest extends TestCase {
     );
   }
 
+  /**
+   * An eviction the visitor moved on from does not count.
+   */
+  public function testEvictionBeforeATopicChangeDoesNotTrigger(): void {
+    $history = [
+      ['text' => 'I got an eviction notice', 'intent' => 'topic_housing_eviction', 'topic' => 'eviction'],
+      ['text' => 'different question: how do I change my name', 'intent' => 'context_pages'],
+    ];
+
+    $this->assertFalse(AssistantApiController::isHousingEvictionFollowup([], $history, 'I am in Ada County'));
+    $this->assertTrue(AssistantApiController::isHousingEvictionFollowup([], array_slice($history, 0, 1), 'I am in Ada County'));
+  }
+
 }

@@ -111,7 +111,7 @@ class HousingEvictionContinuityDecider {
       return TRUE;
     }
 
-    $recent = array_slice($server_history, -6);
+    $recent = array_slice(HistoryIntentResolver::sinceTopicChange($server_history), -6);
     foreach ($recent as $entry) {
       $text = (string) ($entry['text'] ?? '');
       if ($text !== '' && preg_match(self::EVICTION_PATTERN, $text) === 1) {

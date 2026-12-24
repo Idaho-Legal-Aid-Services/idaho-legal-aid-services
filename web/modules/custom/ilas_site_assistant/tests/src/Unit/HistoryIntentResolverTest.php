@@ -4,6 +4,7 @@ namespace Drupal\Tests\ilas_site_assistant\Unit;
 
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -504,6 +505,60 @@ class HistoryIntentResolverTest extends TestCase {
     $this->assertEquals('topic_housing', $result['intent']);
     $this->assertNotNull($result['topic_context']);
     $this->assertEquals('housing', $result['topic_context']['area']);
+  }
+
+  /**
+   * A topic the visitor left stays left on the messages after that.
+   */
+  public function testALeftTopicDoesNotComeBack(): void {
+    $now = 1000000;
+    $eviction = [
+      'text' => 'my landlord gave me an eviction notice',
+      'intent' => 'topic_housing_eviction',
+      'area' => 'housing',
+      'topic' => 'eviction',
+      'timestamp' => $now - 120,
+    ];
+    $left = [$eviction, ['text' => 'different question: how do I change my name', 'intent' => 'context_pages', 'timestamp' => $now - 60]];
+
+    $this->assertNull(HistoryIntentResolver::extractTopicContext($left));
+    $this->assertNull(HistoryIntentResolver::resolveFromHistory($left, 'how much does it cost', $now));
+    $this->assertCount(1, HistoryIntentResolver::sinceTopicChange($left));
+
+    // The message that announces the change names the new topic.
+    $named = [$eviction, ['text' => 'new question, I want custody', 'intent' => 'topic_family_custody', 'area' => 'family', 'timestamp' => $now - 60]];
+    $this->assertSame('family', HistoryIntentResolver::extractTopicContext($named)['area']);
+    $this->assertSame('topic_family_custody', HistoryIntentResolver::resolveFromHistory($named, 'how much does it cost', $now)['intent']);
+  }
+
+  /**
+   * A correction is not a new topic.
+   */
+  #[DataProvider('topicChanges')]
+  public function testTellsATopicChangeFromACorrection(string $message, bool $expected): void {
+    $this->assertSame($expected, HistoryIntentResolver::changesTopic($message));
+    $this->assertCount($expected ? 1 : 2, HistoryIntentResolver::sinceTopicChange([
+      ['text' => 'my landlord wants me out'],
+      ['text' => $message],
+    ]));
+  }
+
+  /**
+   * Messages, and whether they leave the topic before them.
+   */
+  public static function topicChanges(): array {
+    return [
+      'different question' => ['Different question: how do I change my name', TRUE],
+      'new question' => ['I have a new question', TRUE],
+      'different problem' => ['now I have a different problem', TRUE],
+      'something else' => ['can you help me with something else', TRUE],
+      'spanish' => ['otra pregunta', TRUE],
+      'a correction' => ['actually it was a 30 day notice', FALSE],
+      'an alternative' => ['can I pay in parts instead', FALSE],
+      'more of the same' => ['is there something else I can do', FALSE],
+      'another question' => ['another question about that', FALSE],
+      'no signal' => ['how much does it cost', FALSE],
+    ];
   }
 
 }

@@ -888,6 +888,7 @@ final class QuickButtonLifecycleTest extends TestCase {
         ['label' => 'Find forms', 'intent' => 'forms_finder'],
       ],
       'page' => ['id' => 'faq_1', 'title' => 'Eviction notices', 'url' => '/faq#eviction'],
+      'crisis' => ['class' => SafetyClassifier::CLASS_CRISIS, 'reason_code' => 'crisis_suicide'],
       'pages' => [['id' => 'faq_1', 'title' => 'Eviction notices', 'url' => '/faq#eviction']],
     ];
   }
@@ -994,6 +995,7 @@ final class QuickButtonLifecycleTest extends TestCase {
       $cache,
       new NullLogger(),
       assistant_flow_runner: $this->createStub(AssistantFlowRunner::class),
+      safety_response_templates: new SafetyResponseTemplates(),
       selection_registry: new SelectionRegistry($pack),
       selection_state_store: new SelectionStateStore($cache),
       top_intents_pack: $pack,

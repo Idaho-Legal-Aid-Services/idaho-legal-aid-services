@@ -54,6 +54,7 @@ class HistoryIntentResolver {
     'shown_page',
     'more_pages',
     'context_pages',
+    'crisis_follow_up',
     // A kind of answer, not a topic. Carried over, it searched the FAQ for the
     // next message on its own: "and defendant" after "what does plaintiff
     // mean" found nothing, and nothing else was tried.
@@ -83,6 +84,47 @@ class HistoryIntentResolver {
     'cambiar de tema',
     'otra cosa',
   ];
+
+  /**
+   * Words with which a visitor leaves a topic for the rest of the conversation.
+   *
+   * Fewer than RESET_SIGNALS, which count for one message only: "actually it
+   * was a 30 day notice" corrects something and the topic goes on.
+   */
+  private const TOPIC_CHANGE = '/\b(?:new|different)\s+(?:question|issue|problem|topic)\b'
+    . '|\bswitching\s+gears\b|\b(?:about|with)\s+something\s+else\b'
+    . '|\botra\s+pregunta\b|\bcambiar\s+de\s+tema\b/u';
+
+  /**
+   * Whether a message leaves the topic before it for good.
+   */
+  public static function changesTopic(string $message): bool {
+    return (bool) preg_match(self::TOPIC_CHANGE, mb_strtolower($message));
+  }
+
+  /**
+   * Returns the part of the conversation that is about the current topic.
+   *
+   * Everything before the last "different question: ..." is about a topic the
+   * visitor left. Without this cut the message after that one found the old
+   * topic again: "how much does it cost" was answered about the eviction.
+   *
+   * @param array $history
+   *   The saved conversation, oldest turn first.
+   *
+   * @return array
+   *   The turns from the last topic change on, or all of them.
+   */
+  public static function sinceTopicChange(array $history): array {
+    $history = array_values($history);
+    for ($i = count($history) - 1; $i > 0; $i--) {
+      if (is_array($history[$i]) && self::changesTopic((string) ($history[$i]['text'] ?? ''))) {
+        return array_slice($history, $i);
+      }
+    }
+
+    return $history;
+  }
 
   /**
    * Attempts to resolve intent from conversation history.
@@ -121,6 +163,7 @@ class HistoryIntentResolver {
 
     // Step 3: Filter eligible turns from recent history.
     // Only look at the last $max_turns entries.
+    $server_history = self::sinceTopicChange($server_history);
     $recent = array_slice($server_history, -$max_turns);
     $eligible = [];
 
@@ -188,6 +231,7 @@ class HistoryIntentResolver {
    *   Array with 'area', 'topic_id', 'topic' keys, or NULL if none found.
    */
   public static function extractTopicContext(array $server_history): ?array {
+    $server_history = self::sinceTopicChange($server_history);
     // Walk backward to find the most recent entry with an area.
     for ($i = count($server_history) - 1; $i >= 0; $i--) {
       $entry = $server_history[$i];

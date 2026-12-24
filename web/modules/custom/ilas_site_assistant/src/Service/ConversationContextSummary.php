@@ -111,6 +111,10 @@ class ConversationContextSummary {
     array $options = [],
   ): array {
     $summary = $this->normalizeStoredSummary($prior_summary);
+    if (HistoryIntentResolver::changesTopic($user_message)) {
+      // The visitor left the topic. What they said about themselves stays.
+      $summary['service_area'] = $summary['current_topic'] = $summary['deadline_or_notice'] = '';
+    }
     $facts = $this->extractMessageFacts($user_message);
     $intent_source = (string) ($intent['source'] ?? '');
     $deterministic_only_turn = in_array($intent_source, self::DETERMINISTIC_SOURCES, TRUE)

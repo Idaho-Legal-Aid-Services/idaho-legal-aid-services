@@ -155,4 +155,30 @@ final class ConversationContextSummaryTest extends TestCase {
     $this->assertNull($intent);
   }
 
+  /**
+   * A topic the visitor left is not continued, but facts about them are kept.
+   */
+  public function testALeftTopicIsForgotten(): void {
+    $service = new ConversationContextSummary();
+    $summary = $service->summarizeTurn(
+      'I got a 3 day eviction notice in Ada County',
+      ['type' => 'topic_housing_eviction', 'area' => 'housing', 'topic' => 'eviction'],
+      ['type' => 'topic'],
+    );
+    $this->assertSame('housing', $summary['service_area']);
+
+    $summary = $service->summarizeTurn(
+      'different question: how do I change my name',
+      ['type' => 'context_pages', 'source' => 'search_after_unsorted'],
+      ['type' => 'resources'],
+      $summary,
+    );
+
+    $this->assertSame('', $summary['service_area']);
+    $this->assertSame('', $summary['current_topic']);
+    $this->assertSame('', $summary['deadline_or_notice']);
+    $this->assertSame('ada', $summary['county']);
+    $this->assertNull($service->buildContinuationIntent('what should I do next', ['type' => 'unknown'], $summary));
+  }
+
 }

@@ -7,6 +7,7 @@ namespace Drupal\Tests\ilas_site_assistant\Unit;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\ilas_site_assistant\Service\SafetyClassifier;
 use Drupal\ilas_site_assistant\Service\SafetyResponseTemplates;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -165,6 +166,34 @@ class CrisisHotlineInvariantsTest extends TestCase {
     $message = strtolower($response['message']);
     $this->assertStringContainsString("can't", $message, 'Legal advice response must contain refusal word');
     $this->assertStringContainsString('legal advice', $message, 'Legal advice response must mention "legal advice"');
+  }
+
+  /**
+   * "Anything else?" after a crisis reply gives the same numbers again.
+   */
+  #[DataProvider('followUpNumbers')]
+  public function testTheFollowUpRepeatsTheNumbers(string $class, array $numbers): void {
+    $follow_up = $this->templates->getFollowUp(['class' => $class, 'reason_code' => 'test_reason']);
+
+    foreach ($numbers as $number) {
+      $this->assertStringContainsString($number, $follow_up['message']);
+    }
+    $this->assertStringContainsString('Legal Advice Line', $follow_up['message']);
+    $this->assertSame($this->collectLinkUrls($this->getResponseForClass($class)), $this->collectLinkUrls($follow_up));
+    $this->assertStringStartsWith('tel:', $follow_up['primary_action']['url']);
+  }
+
+  /**
+   * The crisis classes with the numbers their reply must name.
+   */
+  public static function followUpNumbers(): array {
+    return [
+      'suicide' => [SafetyClassifier::CLASS_CRISIS, ['988', '911']],
+      'danger' => [SafetyClassifier::CLASS_IMMEDIATE_DANGER, ['911']],
+      'domestic violence' => [SafetyClassifier::CLASS_DV_EMERGENCY, ['911', '1-800-799-7233']],
+      'child' => [SafetyClassifier::CLASS_CHILD_SAFETY, ['911', '1-855-552-5437']],
+      'elder' => [SafetyClassifier::CLASS_ELDER_ABUSE, ['911', 'Adult Protective Services']],
+    ];
   }
 
 }
