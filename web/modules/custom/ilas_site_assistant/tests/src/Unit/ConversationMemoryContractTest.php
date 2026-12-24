@@ -34,6 +34,7 @@ use Drupal\ilas_site_assistant\Service\TopicResolver;
 use Drupal\ilas_site_assistant\Service\TopicRouter;
 use Drupal\ilas_site_assistant\Service\TopIntentsPack;
 use Drupal\ilas_site_assistant\Service\TypoCorrector;
+use Drupal\ilas_site_assistant\Service\VoyageReranker;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -333,7 +334,11 @@ final class ConversationMemoryContractTest extends TestCase {
     ));
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
 
-    return json_decode((string) $response->getContent(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $reply = json_decode((string) $response->getContent(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $internal = array_filter(array_keys($reply), static fn(string $key): bool => str_starts_with($key, '_'));
+    $this->assertSame([], $internal, 'Internal notes stay on the server.');
+
+    return $reply;
   }
 
   /**
@@ -408,7 +413,12 @@ final class ConversationMemoryContractTest extends TestCase {
       top_intents_pack: $pack,
       source_governance: new SourceGovernanceService($config_factory, $this->createStub(StateInterface::class), new NullLogger()),
     );
-    $controller->setFollowUpSearch(new FollowUpSearch($config_factory, $faq_index, $resource_finder, new NullLogger()));
+    $reranker = $this->createStub(VoyageReranker::class);
+    $reranker->method('rerank')->willReturnCallback(static fn(string $query, array $items): array => [
+      'items' => $items,
+      'meta' => ['attempted' => TRUE, 'applied' => TRUE, 'fallback_reason' => NULL],
+    ]);
+    $controller->setFollowUpSearch(new FollowUpSearch($config_factory, $faq_index, $resource_finder, new NullLogger(), $reranker));
 
     return $controller;
   }

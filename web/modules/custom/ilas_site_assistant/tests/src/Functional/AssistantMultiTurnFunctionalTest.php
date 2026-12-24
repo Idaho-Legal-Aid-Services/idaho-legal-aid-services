@@ -287,6 +287,24 @@ class AssistantMultiTurnFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * "Anything else?" is about the last reply, not a new question.
+   *
+   * The test site has no pages to list, so the reply says so and offers a
+   * person instead.
+   */
+  public function testAnythingElseIsAnsweredFromTheConversation(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+    $convId = \Drupal::service('uuid')->generate();
+
+    $this->sendAnonymousMessage($cookies, $token, 'a debt collector is suing me', $convId);
+    $reply = $this->sendAnonymousMessage($cookies, $token, 'anything else?', $convId);
+
+    $this->assertSame('no_more_pages', $reply['type'] ?? NULL);
+    $this->assertContains('/Legal-Advice-Line', array_column($reply['buttons'] ?? [], 'url'));
+  }
+
+  /**
    * Thanks followed by a new question is answered as the question.
    */
   public function testThanksThenNewQuestionIsAnswered(): void {
