@@ -117,6 +117,29 @@ final class IntentRouterRealExtractionTest extends TestCase {
   }
 
   /**
+   * The word "about" is not a question about ILAS.
+   */
+  #[DataProvider('aboutProvider')]
+  public function testAboutIsNotAlwaysAboutUs(string $message, bool $about_us): void {
+    $this->assertSame($about_us, ($this->router->route($message)['type'] ?? '') === 'meta_what_do_you_do', $message);
+  }
+
+  /**
+   * Messages with "about", and whether they ask who ILAS is.
+   */
+  public static function aboutProvider(): array {
+    return [
+      ['what about that', FALSE],
+      ['tell me more about that', FALSE],
+      ['what about those mediation programs', FALSE],
+      ['I have a question about my neighbor', FALSE],
+      ['about us', TRUE],
+      ['tell me about you', TRUE],
+      ['who are you', TRUE],
+    ];
+  }
+
+  /**
    * A will as a document still reaches the Seniors area.
    */
   #[DataProvider('willAsDocumentProvider')]

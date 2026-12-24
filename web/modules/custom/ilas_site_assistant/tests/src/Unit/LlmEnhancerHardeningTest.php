@@ -91,6 +91,37 @@ final class LlmEnhancerHardeningTest extends TestCase {
   }
 
   /**
+   * The model reads the earlier turns, cleaned like the message itself.
+   */
+  public function testEarlierTurnsArePartOfThePrompt(): void {
+    $transport = new StaticRequestTimeTransport(TRUE, ['payload' => ['intent' => 'faq']]);
+    $enhancer = $this->buildEnhancer(['llm.enabled' => TRUE], $transport);
+
+    $enhancer->classifyIntent('how long do I have', 'unknown', NULL, [], [
+      ['visitor' => 'I got an eviction notice, call me at 208-555-0142', 'reply' => 'listed these pages: Eviction Timeline'],
+    ]);
+    [$system, $user] = array_column($transport->messages, 'content');
+
+    $this->assertStringContainsString('Classify only the last user message', $system);
+    $this->assertStringContainsString('I got an eviction notice', $user);
+    $this->assertStringContainsString('listed these pages: Eviction Timeline', $user);
+    $this->assertStringNotContainsString('555-0142', $user);
+    $this->assertStringEndsWith("User message:\nhow long do I have", $user);
+  }
+
+  /**
+   * A first message is sent as before, so cached answers stay valid.
+   */
+  public function testAFirstMessageHasNoEarlierTurns(): void {
+    $transport = new StaticRequestTimeTransport(TRUE, ['payload' => ['intent' => 'faq']]);
+    $this->buildEnhancer(['llm.enabled' => TRUE], $transport)->classifyIntent('eviction help');
+    [$system, $user] = array_column($transport->messages, 'content');
+
+    $this->assertStringNotContainsString('Earlier turns', $system . $user);
+    $this->assertSame("User message:\neviction help", $user);
+  }
+
+  /**
    *
    */
   public function testProbeConnectivityBypassesCacheAndReturnsSafeProof(): void {

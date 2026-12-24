@@ -887,6 +887,8 @@ final class QuickButtonLifecycleTest extends TestCase {
         ['label' => 'Housing help', 'intent' => 'topic_housing'],
         ['label' => 'Find forms', 'intent' => 'forms_finder'],
       ],
+      'page' => ['id' => 'faq_1', 'title' => 'Eviction notices', 'url' => '/faq#eviction'],
+      'pages' => [['id' => 'faq_1', 'title' => 'Eviction notices', 'url' => '/faq#eviction']],
     ];
   }
 

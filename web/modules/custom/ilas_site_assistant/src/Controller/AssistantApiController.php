@@ -70,8 +70,10 @@ use Drupal\Core\Cache\CacheableJsonResponse;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Site\Settings;
 use Drupal\ilas_site_assistant\Service\EnvironmentDetector;
+use Drupal\ilas_site_assistant\Service\FollowUpSearch;
 use Drupal\ilas_site_assistant\Service\HousingEvictionContinuityDecider;
 use Drupal\ilas_site_assistant\Service\OfficeDirectory;
+use Drupal\ilas_site_assistant\Service\ReplyMemory;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -135,6 +137,11 @@ class AssistantApiController extends ControllerBase {
    * Safe fallback for post-generation safety replacement.
    */
   private const POST_GENERATION_SAFE_FALLBACK = 'I found some information that may help. For guidance specific to your situation, please contact our Legal Advice Line or apply for help.';
+
+  /**
+   * Intents about the assistant's own replies, which carry their pages.
+   */
+  private const REPLY_REFERENCE_INTENTS = ['shown_page', 'more_pages', 'context_pages'];
 
   /**
    * Authoritative request-context quick actions accepted by /message.
@@ -481,6 +488,11 @@ class AssistantApiController extends ControllerBase {
   protected ?AssistantSwitch $assistantSwitch = NULL;
 
   /**
+   * Searches the site for a message that depends on the conversation.
+   */
+  protected ?FollowUpSearch $followUpSearch = NULL;
+
+  /**
    * Whether identifiers were removed from this request's message.
    */
   protected bool $personalDetailsRemoved = FALSE;
@@ -642,6 +654,10 @@ class AssistantApiController extends ControllerBase {
       $controller->setAssistantSwitch($container->get('ilas_site_assistant.switch'));
     }
 
+    if ($container->has('ilas_site_assistant.follow_up_search')) {
+      $controller->setFollowUpSearch($container->get('ilas_site_assistant.follow_up_search'));
+    }
+
     return $controller;
   }
 
@@ -650,6 +666,13 @@ class AssistantApiController extends ControllerBase {
    */
   public function setAssistantSwitch(?AssistantSwitch $switch): void {
     $this->assistantSwitch = $switch;
+  }
+
+  /**
+   * Hands the controller the search for messages that lean on earlier ones.
+   */
+  public function setFollowUpSearch(?FollowUpSearch $search): void {
+    $this->followUpSearch = $search;
   }
 
   /**
@@ -1427,7 +1450,174 @@ class AssistantApiController extends ControllerBase {
       'dropped_call_choice',
       'dropped_call_report',
       'application_request',
+      'shown_page',
+      'more_pages',
+      'context_search',
     ], TRUE);
+  }
+
+  /**
+   * Reads a message that only makes sense next to the assistant's last reply.
+   *
+   * @return array|null
+   *   An intent for the page pointed at or for more pages, or NULL.
+   */
+  private function replyReferenceIntent(string $message, array $history): ?array {
+    if ($this->followUpSearch === NULL) {
+      return NULL;
+    }
+
+    // The topic stays what it was: "the second one" does not change it.
+    $topic = HistoryIntentResolver::extractTopicContext($history) ?? [];
+    $page = ReplyMemory::pageAskedFor($message, $history);
+    if ($page !== NULL) {
+      return ['type' => 'shown_page', 'confidence' => 1.0, 'source' => 'shown_page', 'extraction' => [], 'page' => $page] + $topic;
+    }
+
+    $context = ReplyMemory::asksForMore($message) ? ReplyMemory::contextText($history, time()) : '';
+    if ($context === '') {
+      return NULL;
+    }
+    $found = $this->followUpSearch->search($context, 5, ReplyMemory::shownUrls($history));
+
+    return ['type' => 'more_pages', 'confidence' => 1.0, 'source' => 'more_pages', 'extraction' => []] + $this->foundPages($found) + $topic;
+  }
+
+  /**
+   * Turns a topic taken from history into a search about that topic.
+   */
+  private function searchTopicInsteadOfRepeatingIt(array $intent): array {
+    $type = (string) ($intent['type'] ?? '');
+    $area = $this->inferAreaFromIntentType($type);
+    if ($this->followUpSearch === NULL || ($intent['source'] ?? '') !== 'history_fallback' || $area === NULL) {
+      return $intent;
+    }
+
+    return ['type' => 'service_area', 'area' => $area, 'topic' => ReplyMemory::topicOf(['type' => $type] + $intent)] + $intent;
+  }
+
+  /**
+   * Searches the site for a message that has no topic of its own.
+   *
+   * A few words ("and defendant") are searched together with what the
+   * conversation is about. A whole sentence is searched as it stands: with the
+   * question before it, it would find that question's pages again.
+   *
+   * @param string $message
+   *   The visitor's message.
+   * @param array $history
+   *   The saved conversation.
+   * @param bool $with_context
+   *   TRUE to search only messages that lean on the conversation, FALSE to
+   *   search only messages that do not.
+   *
+   * @return array|null
+   *   An intent that carries the pages, or NULL when none fit.
+   */
+  private function pagesForMessage(string $message, array $history, bool $with_context): ?array {
+    if ($this->followUpSearch === NULL) {
+      return NULL;
+    }
+
+    $context = HistoryIntentResolver::detectResetSignal($message) ? '' : ReplyMemory::contextText($history, time());
+    $leans = $context !== '' && ReplyMemory::leansOnContext($message);
+    if ($leans !== $with_context) {
+      return NULL;
+    }
+
+    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3);
+    if ($found['items'] === []) {
+      return NULL;
+    }
+
+    return [
+      'type' => 'context_pages',
+      'confidence' => 0.7,
+      'source' => $with_context ? 'context_search' : 'search_after_unsorted',
+      'extraction' => [],
+    ] + $this->foundPages($found);
+  }
+
+  /**
+   * Packs a follow-up search for the intent that will answer with it.
+   */
+  private function foundPages(array $found): array {
+    return ['pages' => $found['items'], 'rerank_meta' => $found['rerank_meta']];
+  }
+
+  /**
+   * Builds the reply about the pages a follow-up asked for.
+   */
+  private function buildReplyReferenceResponse(array $intent, array $canonical_urls): array {
+    $people = [
+      ['label' => $this->t('Call Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'],
+      ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'],
+    ];
+
+    if ($intent['type'] === 'shown_page') {
+      $page = $intent['page'];
+      $item = $this->loadShownPage($page);
+      $excerpt = ReplyMemory::excerpt((string) ($item['full_answer'] ?? $item['answer'] ?? $item['description'] ?? ''));
+      // The final safety check replaces a whole reply that reads like advice.
+      // A page may say "you should"; then give the page and not its text.
+      if (PostGenerationLegalAdviceDetector::containsLegalAdvice($excerpt)) {
+        $excerpt = '';
+      }
+
+      return [
+        'type' => 'shown_page',
+        'response_mode' => 'answer',
+        'reason_code' => 'shown_page_reopened',
+        'message' => $excerpt !== ''
+          ? $this->t('From “@title”: @excerpt', ['@title' => $page['title'], '@excerpt' => $excerpt])
+          : $this->t('Here is the page “@title”.', ['@title' => $page['title']]),
+        'results' => [$item ?? $page],
+        'links' => [['label' => $this->t('Read the whole page'), 'url' => $page['url'], 'type' => 'link'], ...$people],
+        'url' => $page['url'],
+        'primary_action' => ['label' => (string) $this->t('Read the whole page'), 'url' => $page['url']],
+      ];
+    }
+
+    if (empty($intent['pages'])) {
+      return [
+        'type' => 'no_more_pages',
+        'response_mode' => 'navigate',
+        'reason_code' => 'no_more_pages',
+        'message' => $this->t("I don't have more pages about this. To talk with someone, call our Legal Advice Line or apply for help."),
+        'links' => $people,
+        'url' => $canonical_urls['hotline'],
+        'primary_action' => ['label' => (string) $people[0]['label'], 'url' => $people[0]['url']],
+      ];
+    }
+
+    return [
+      'type' => 'resources',
+      'response_mode' => 'answer',
+      'reason_code' => $intent['type'] . '_found',
+      'message' => $this->t('I found some information that might help:'),
+      'results' => $intent['pages'],
+      'fallback_url' => $canonical_urls['resources'],
+      'primary_action' => ['label' => (string) $this->t('Browse Resources'), 'url' => $canonical_urls['resources']],
+    ] + (isset($intent['rerank_meta']) ? ['_follow_up_rerank_meta' => $intent['rerank_meta']] : []);
+  }
+
+  /**
+   * Loads a page a reply listed earlier, or NULL when it cannot be loaded.
+   */
+  private function loadShownPage(array $page): ?array {
+    try {
+      $item = str_starts_with($page['id'], 'faq_') ? $this->faqIndex->getById($page['id']) : NULL;
+      foreach ($item !== NULL ? [] : $this->resourceFinder->findResources($page['title'], 3) as $candidate) {
+        if (is_array($candidate) && ($candidate['url'] ?? '') === $page['url']) {
+          return $candidate;
+        }
+      }
+      return $item;
+    }
+    catch (\Throwable $e) {
+      $this->logger->warning('A page listed earlier could not be loaded again: @class @error_signature', $this->buildExceptionContext($e));
+      return NULL;
+    }
   }
 
   /**
@@ -3138,6 +3328,15 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['processing_stages'][] = 'quick_action_shortcircuit';
         }
       }
+      elseif (($reply_reference = $routing_override_intent === NULL ? $this->replyReferenceIntent($user_message, $server_history) : NULL) !== NULL) {
+        // "The second one", "anything else?": about the assistant's own last
+        // reply, which the router knows nothing of.
+        $intent = $reply_reference;
+
+        if ($debug_mode) {
+          $debug_meta['processing_stages'][] = $intent['source'] . '_shortcircuit';
+        }
+      }
       elseif ($turn_type === TurnClassifier::TURN_INVENTORY) {
         // Inventory routing: resolve to forms/guides/services inventory
         // based on message keywords, bypassing normal intent routing.
@@ -3257,7 +3456,7 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request'], TRUE);
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request', 'shown_page', 'more_pages'], TRUE);
       if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
@@ -3379,6 +3578,7 @@ class AssistantApiController extends ControllerBase {
       if (
       $this->conversationContextSummary &&
       !empty($conversation_context_summary) &&
+      !in_array($intent['type'] ?? '', self::REPLY_REFERENCE_INTENTS, TRUE) &&
       !HistoryIntentResolver::detectResetSignal($user_message) &&
       !$this->isExplicitServiceAreaShift($user_message, (string) ($conversation_context_summary['service_area'] ?? ''))
       ) {
@@ -3390,6 +3590,16 @@ class AssistantApiController extends ControllerBase {
         if (is_array($summary_continuation_intent)) {
           $intent = $summary_continuation_intent;
         }
+      }
+
+      // The visitor has seen this topic's card. A question about the topic is
+      // searched; showing the card again answers nothing.
+      $intent = $this->searchTopicInsteadOfRepeatingIt($intent);
+
+      // No topic, and too few words to search on their own: look for them
+      // together with the question before.
+      if (($intent['type'] ?? '') === 'unknown' && $routing_override_intent === NULL) {
+        $intent = $this->pagesForMessage($user_message, $server_history, TRUE) ?? $intent;
       }
 
       if ($debug_mode) {
@@ -3525,6 +3735,19 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['processing_stages'][] = 'hard_route_forced';
         }
       }
+      elseif (!$is_deterministic_selection
+        && $gate_decision['decision'] === FallbackGate::DECISION_CLARIFY
+        && ($gate_decision['reason_code'] ?? '') === FallbackGate::REASON_LLM_DISABLED
+        && ($found = $this->pagesForMessage($user_message, $server_history, FALSE)) !== NULL) {
+        // Without the language model to ask, pages that fit still beat asking
+        // to rephrase.
+        $intent = $found;
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['processing_stages'][] = 'llm_disabled_searched';
+        }
+      }
       elseif (!$is_deterministic_selection && $gate_decision['decision'] === FallbackGate::DECISION_CLARIFY) {
         // Force clarification response.
         $intent = ['type' => 'clarify', 'original_intent' => $intent['type'], 'extraction' => $intent['extraction'] ?? []];
@@ -3571,7 +3794,13 @@ class AssistantApiController extends ControllerBase {
             $this->environmentDetector,
           ),
         ];
-        $llm_classification = $this->llmEnhancer->classifyIntent($user_message, $llm_current_intent, $ip ?: NULL, $llm_admission);
+        $llm_classification = $this->llmEnhancer->classifyIntent(
+          $user_message,
+          $llm_current_intent,
+          $ip ?: NULL,
+          $llm_admission,
+          $turn_type === TurnClassifier::TURN_RESET ? [] : ReplyMemory::contextForModel($server_history),
+        );
         $llm_route_resolution = ($llm_classification !== 'unknown' && $llm_classification !== 'clarify')
           ? 'rerouted'
           : 'clarify';
@@ -3612,6 +3841,17 @@ class AssistantApiController extends ControllerBase {
             $debug_meta['llm_used'] = TRUE;
             $debug_meta['llm_provider'] = $this->llmEnhancer->getProviderId();
             $debug_meta['processing_stages'][] = 'fallback_llm_classified';
+          }
+        }
+        elseif ($llm_classification === 'unknown' && ($found = $this->pagesForMessage($user_message, $server_history, FALSE)) !== NULL) {
+          // The model failed or could not tell, but the search found pages
+          // that fit: show them instead of asking to rephrase. "clarify" is
+          // the model saying the message is too vague, and is still asked.
+          $intent = $found;
+
+          if ($debug_mode) {
+            $debug_meta['intent_selected'] = $intent['type'];
+            $debug_meta['processing_stages'][] = 'fallback_llm_searched';
           }
         }
         else {
@@ -3669,7 +3909,12 @@ class AssistantApiController extends ControllerBase {
       // Apply Voyage AI reranking (if enabled, after retrieval, before grounding).
       $rerank_meta = NULL;
       $rerank_trace = [];
-      if ($this->voyageReranker && !empty($response['results'])
+      if (isset($response['_follow_up_rerank_meta'])) {
+        // FollowUpSearch ranked these already, with the topic in the query.
+        $rerank_meta = $response['_follow_up_rerank_meta'];
+        $this->lastRerankMeta = $rerank_meta;
+      }
+      elseif ($this->voyageReranker && !empty($response['results'])
         && count($response['results']) >= 2
         && in_array($response['type'] ?? '', ResponseGrounder::CITATION_REQUIRED_TYPES, TRUE)) {
         $rerank_results_before = $response['results'];
@@ -4043,6 +4288,7 @@ class AssistantApiController extends ControllerBase {
           'topic' => $normalized_intent === 'thanks' ? NULL : ($intent['topic'] ?? NULL),
           'response_type' => $response['type'] ?? NULL,
           'reason_code' => is_string($response['reason_code'] ?? NULL) ? $response['reason_code'] : NULL,
+          'shown' => ReplyMemory::shownBy($response),
         ];
         // Keep only last 10 entries (5 exchanges).
         $server_history = array_slice($server_history, -10);
@@ -6504,8 +6750,14 @@ class AssistantApiController extends ControllerBase {
         // Follow-up detection: if user already visited this service area,
         // try to show deeper resources instead of repeating the same link.
         if ($config->get('enable_resources') && $this->isFollowUpInSameArea($intent, $server_history)) {
-          $resource_results = $this->resourceFinder->findResources($area . ' ' . $message, 6);
+          $follow_up = $this->followUpSearch
+            ? $this->followUpSearch->search(trim((ReplyMemory::topicOf($intent) ?: $area) . ' ' . $message), 6)
+            : ['items' => $this->resourceFinder->findResources($area . ' ' . $message, 6), 'rerank_meta' => NULL];
+          $resource_results = $follow_up['items'];
           if (!empty($resource_results)) {
+            if ($follow_up['rerank_meta'] !== NULL) {
+              $response['_follow_up_rerank_meta'] = $follow_up['rerank_meta'];
+            }
             $response['type'] = 'resources';
             if ($is_housing_eviction_followup) {
               $response['message'] = $this->buildConversationContextAck($message, $server_history)
@@ -6639,13 +6891,19 @@ class AssistantApiController extends ControllerBase {
         $response['topic_suggestions'] = $option_links;
         break;
 
+      case 'context_pages':
+      case 'more_pages':
+      case 'shown_page':
+        $response = array_merge($response, $this->buildReplyReferenceResponse($intent, $canonical_urls));
+        break;
+
       case 'ui_troubleshooting':
         // User is reporting that UI elements (chips, buttons, categories)
         // are not displaying. Provide text-based fallback links.
         $prev_type = '';
         if (!empty($server_history)) {
           $last = end($server_history);
-          $prev_type = $last['intent_type'] ?? $last['type'] ?? '';
+          $prev_type = (string) ($last['response_type'] ?? '');
         }
 
         if ($prev_type === 'forms_inventory') {

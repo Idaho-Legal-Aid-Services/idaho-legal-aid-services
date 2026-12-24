@@ -144,8 +144,22 @@ PROMPT;
 
   /**
    * Classifies an ambiguous request into a canonical deterministic intent.
+   *
+   * @param string $query
+   *   The visitor's message.
+   * @param string $currentIntent
+   *   The intent the router found; only 'unknown' is classified.
+   * @param string|null $userIdentifier
+   *   Identifier for the per-visitor budget.
+   * @param array $admissionOptions
+   *   Budget options, see LlmEvalTrafficPolicy.
+   * @param array $previousTurns
+   *   The turns before this one, see ReplyMemory::contextForModel().
+   *
+   * @return string
+   *   One of VALID_INTENTS, or $currentIntent when nothing was classified.
    */
-  public function classifyIntent(string $query, string $currentIntent = 'unknown', ?string $userIdentifier = NULL, array $admissionOptions = []): string {
+  public function classifyIntent(string $query, string $currentIntent = 'unknown', ?string $userIdentifier = NULL, array $admissionOptions = [], array $previousTurns = []): string {
     $per_ip_exempt = !empty($admissionOptions[LlmEvalTrafficPolicy::OPTION_PER_IP_EXEMPT]);
     $this->lastRequestMeta = $this->buildBaseRequestMeta('intent_classification') + [
       'enabled' => $this->isEnabled(),
@@ -184,7 +198,7 @@ PROMPT;
     }
 
     try {
-      $messages = $this->buildClassificationMessages($sanitized_query);
+      $messages = $this->buildClassificationMessages($sanitized_query, $previousTurns);
       $response = $this->completeStructuredRequest(
         'intent_classification',
         $messages,
@@ -468,8 +482,12 @@ PROMPT;
    * @return array<int, array<string, mixed>>
    *   Provider-normalized messages.
    */
-  protected function buildClassificationMessages(string $query): array {
+  protected function buildClassificationMessages(string $query, array $previousTurns = []): array {
     $system_prompt = self::INTENT_SYSTEM_PROMPT;
+    $conversation = $this->describePreviousTurns($previousTurns);
+    if ($conversation !== '') {
+      $system_prompt .= "\n- Earlier turns may come first. Classify only the last user message. Use the earlier turns to understand what it refers to (\"how long do I have\", \"which one am I\").";
+    }
     $language_hint = $this->buildLanguageHint($query);
     if ($language_hint !== '') {
       $system_prompt .= "\n\n" . $language_hint;
@@ -482,9 +500,25 @@ PROMPT;
       ],
       [
         'role' => 'user',
-        'content' => "User message:\n" . $query,
+        'content' => $conversation . "User message:\n" . $query,
       ],
     ];
+  }
+
+  /**
+   * Writes the earlier turns for the prompt, cleaned like the message itself.
+   */
+  protected function describePreviousTurns(array $previousTurns): string {
+    $lines = [];
+    foreach ($previousTurns as $turn) {
+      $visitor = InputNormalizer::normalize((string) ($turn['visitor'] ?? ''));
+      $visitor = $this->policyFilter ? $this->policyFilter->sanitizeForLlmPrompt($visitor) : $visitor;
+      if ($visitor !== '') {
+        $lines[] = '- User: ' . $visitor . "\n  Assistant, " . (string) ($turn['reply'] ?? 'unknown reply');
+      }
+    }
+
+    return $lines === [] ? '' : "Earlier turns:\n" . implode("\n", $lines) . "\n\n";
   }
 
   /**
