@@ -906,6 +906,7 @@ write_summary() {
     echo "ddev_rate_limit_override=${DDEV_RATE_LIMIT_OVERRIDE}"
     echo "node_extra_ca_certs=${NODE_EXTRA_CA_CERTS:-}"
     echo "node_extra_ca_source=${NODE_CA_SOURCE}"
+    echo "dropped_connection_resends=$(node "$GATE_METRICS_SCRIPT" resend-count "$RESULTS_FILE_SMOKE" "$RESULTS_FILE" "$RESULTS_FILE_DEEP" 2>/dev/null || echo unknown)"
     echo "failure_kind=${FAILURE_KIND}"
     echo "failure_code=${FAILURE_CODE}"
     echo "planned_case_count=${PLANNED_CASE_COUNT}"

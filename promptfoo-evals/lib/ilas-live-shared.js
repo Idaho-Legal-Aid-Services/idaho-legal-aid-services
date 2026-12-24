@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const net = require('node:net');
 
 const DEFAULT_SITE_BASE_URL = 'https://idaholegalaid.org';
 const STRUCTURED_ERROR_PREFIX = '[ilas_error]';
@@ -7,6 +8,34 @@ const ILAS_PROVIDER_META_PREFIX = '[ilas_provider_meta]';
 const ILAS_PROVIDER_META_SCHEMA_VERSION = 'ilas_provider_meta/v1';
 const DEFAULT_EXPECTED_REQUEST_TOTAL = 292;
 const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
+
+// Node gives each address of a host 250 ms to answer before it tries the
+// next one. Pantheon's hosts have one IPv4 address and two IPv6 addresses, and
+// GitHub's runners have no IPv6, so there is no next one: one lost opening
+// packet, which the kernel sends again after about a second, ended the request
+// as "fetch failed" (ETIMEDOUT). Five seconds leaves room for two such repeats.
+const CONNECT_ATTEMPT_TIMEOUT_MS = 5000;
+if (net.getDefaultAutoSelectFamilyAttemptTimeout?.() < CONNECT_ATTEMPT_TIMEOUT_MS) {
+  net.setDefaultAutoSelectFamilyAttemptTimeout(CONNECT_ATTEMPT_TIMEOUT_MS);
+}
+
+// A connection that drops before any reply says nothing about the assistant.
+// These are the codes for that; a refused connection, a DNS or certificate
+// failure and our own request timeout are left out, because they do.
+const DROPPED_CONNECTION_CODES = new Set([
+  'ECONNRESET',
+  'EPIPE',
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET',
+]);
+const MAX_RESENDS_PER_REQUEST = 2;
+// More drops than this in one run mean the site or the network is in trouble,
+// and the run should fail and say so.
+const MAX_RESENDS_PER_RUN = 5;
+const RESEND_WAIT_MS = 2000;
+const runResendBudget = { used: 0 };
+
 const CITATION_REQUIRED_RESPONSE_TYPES = new Set([
   'eligibility',
   'faq',
@@ -215,8 +244,34 @@ function classifyFetchError(err, phase, url) {
       phase,
       url,
       transport_code: code || null,
+      ...(neverConnected(err) ? { never_connected: true } : {}),
     }
   );
+}
+
+/**
+ * Tells whether a request failed before a connection was made, so that the
+ * server cannot have received it.
+ */
+function neverConnected(err) {
+  const cause = err?.cause || err;
+  if (cause?.code === 'UND_ERR_CONNECT_TIMEOUT' || cause?.syscall === 'connect') {
+    return true;
+  }
+  return Array.isArray(cause?.errors) && cause.errors.length > 0
+    && cause.errors.every((each) => each?.syscall === 'connect');
+}
+
+/**
+ * Tells whether the connection dropped before any reply arrived.
+ *
+ * Our own request timeout carries request_timeout_ms: there the connection
+ * held and the assistant did not answer, which is a result, not a drop.
+ */
+function isDroppedConnection(error) {
+  return error?.kind === 'connectivity'
+    && error.request_timeout_ms === undefined
+    && DROPPED_CONNECTION_CODES.has(error.transport_code);
 }
 
 /**
@@ -1377,6 +1432,8 @@ function createTransportOptions(options = {}) {
       readBoolean(process.env.ILAS_GATE_MODE, false)
     ),
     gateMode: readBoolean(options.gateMode ?? process.env.ILAS_GATE_MODE, false),
+    resendWaitMs: normalizeInteger(options.resendWaitMs, RESEND_WAIT_MS),
+    resendBudget: options.resendBudget || runResendBudget,
     expectedRequestTotal: normalizeInteger(
       options.expectedRequestTotal ?? process.env.ILAS_EXPECTED_REQUEST_TOTAL,
       DEFAULT_EXPECTED_REQUEST_TOTAL
@@ -1405,6 +1462,7 @@ function createTransportMeta(existingCookie = null, existingToken = null) {
     retries: {
       csrf_403: 0,
       rate_limit: 0,
+      dropped_connection: 0,
     },
     errors: [],
   };
@@ -1508,6 +1566,43 @@ class IlasLiveTransport {
     }
   }
 
+  /**
+   * Makes a request, and makes it again when the connection drops.
+   *
+   * @param {Function} request
+   *   Makes the request; receives how many times it was resent before.
+   * @param {Function} mayResend
+   *   Receives the error; returns whether making the request again is safe.
+   * @param {Function} onResend
+   *   Called once for every resend.
+   */
+  async resendDropped(request, mayResend, onResend) {
+    for (let resends = 0; ; resends++) {
+      const result = await request(resends);
+      if (
+        result.ok ||
+        !isDroppedConnection(result.error) ||
+        resends >= MAX_RESENDS_PER_REQUEST ||
+        this.options.resendBudget.used >= MAX_RESENDS_PER_RUN ||
+        !mayResend(result.error)
+      ) {
+        return result;
+      }
+
+      this.options.resendBudget.used += 1;
+      onResend();
+      if (!this.options.silent) {
+        console.log(
+          `[resend] ${result.error.phase}: connection dropped (${result.error.transport_code}) before a reply; ` +
+            `resend ${resends + 1}/${MAX_RESENDS_PER_REQUEST}, ${this.options.resendBudget.used}/${MAX_RESENDS_PER_RUN} in this run`
+        );
+      }
+      await sleep(this.options.resendWaitMs);
+      // A resend counts against the site's message limit like any other.
+      await this.pacer();
+    }
+  }
+
   async fetchCsrfToken({
     tokenUrls,
     requireSessionCookie = true,
@@ -1523,15 +1618,20 @@ class IlasLiveTransport {
 
     let lastError = null;
     let attempts = 0;
+    let resends = 0;
     for (const tokenUrl of urls) {
       attempts++;
-      const result = await this.fetchText(
-        tokenUrl,
-        {
-          method: 'GET',
-          headers: { Accept: 'text/plain' },
-        },
-        'bootstrap_get'
+      const result = await this.resendDropped(
+        () => this.fetchText(
+          tokenUrl,
+          {
+            method: 'GET',
+            headers: { Accept: 'text/plain' },
+          },
+          'bootstrap_get'
+        ),
+        () => true,
+        () => { resends += 1; }
       );
       if (!result.ok) {
         lastError = result.error;
@@ -1600,6 +1700,7 @@ class IlasLiveTransport {
           csrf_token_present: true,
           session_cookie_present: Boolean(this.cookie),
           cookie_reused: Boolean(this.cookie && !cookiePair),
+          dropped_connection: resends,
         },
       };
     }
@@ -1622,11 +1723,23 @@ class IlasLiveTransport {
         csrf_token_present: false,
         session_cookie_present: Boolean(this.cookie),
         cookie_reused: Boolean(this.cookie),
+        dropped_connection: resends,
       },
     };
   }
 
-  async callMessageApi({ question, conversationId, history, requestContext }) {
+  /**
+   * Sends one message to the assistant.
+   *
+   * A message whose connection drops before a reply is sent again when that
+   * cannot change the answer. The first copy may have arrived all the same, and
+   * the assistant remembers a conversation. So a message that opens its
+   * conversation (opensConversation) is resent under a new conversation id,
+   * returned as conversationId for the turns that follow. A later turn needs
+   * the turns before it, keeps its id, and is resent only when no connection
+   * was made and the first copy cannot have arrived.
+   */
+  async callMessageApi({ question, conversationId, history, requestContext, opensConversation = false }) {
     if (!this.messageUrl) {
       this.resolveUrls();
     }
@@ -1660,7 +1773,6 @@ class IlasLiveTransport {
       // environments (X-ILAS-Eval-Run-ID); see resolveEvalGenerationOverride().
       requestBody.generation_mode = this.options.generationMode;
     }
-    const body = JSON.stringify(requestBody);
 
     const headers = {
       'Content-Type': 'application/json',
@@ -1679,10 +1791,19 @@ class IlasLiveTransport {
 
     // eslint-disable-next-line no-constant-condition
     while (true) {
-      const result = await this.fetchText(
-        this.messageUrl,
-        { method: 'POST', headers, body },
-        attempt === 0 ? 'message_post' : 'message_post_retry'
+      const result = await this.resendDropped(
+        (resends) => {
+          if (resends > 0 && opensConversation) {
+            requestBody.conversation_id = crypto.randomUUID();
+          }
+          return this.fetchText(
+            this.messageUrl,
+            { method: 'POST', headers, body: JSON.stringify(requestBody) },
+            attempt === 0 ? 'message_post' : 'message_post_retry'
+          );
+        },
+        (error) => opensConversation || error.never_connected === true,
+        () => { transportMeta.retries.dropped_connection += 1; }
       );
       if (!result.ok) {
         transportMeta.errors.push(result.error);
@@ -1857,6 +1978,7 @@ class IlasLiveTransport {
       ok: true,
       data,
       status: response.status,
+      conversationId: requestBody.conversation_id,
       transport: transportMeta,
     };
   }
@@ -1879,6 +2001,7 @@ class IlasLiveTransport {
       question,
       conversationId,
       history: [{ role: 'user', content: question }],
+      opensConversation: true,
     });
     if (!messageResult.ok) {
       return messageResult;

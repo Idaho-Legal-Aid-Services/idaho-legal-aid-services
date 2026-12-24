@@ -4030,6 +4030,22 @@ CI_BRANCH=master scripts/ci/run-promptfoo-gate.sh --env dev --mode auto
 CI_BRANCH=release/2026-03 scripts/ci/run-promptfoo-gate.sh --env dev --mode auto
 ```
 
+Dropped connections: the gate sends about 100 messages over the internet, and
+one that drops says nothing about the assistant. The eval client
+(`promptfoo-evals/lib/ilas-live-shared.js`) therefore:
+- waits up to 5 seconds for each address of the host. Node's own limit is
+  250 ms, which a single lost packet exceeds;
+- resends a message whose connection dropped before any reply, at most twice
+  per message and five times per run. A message that opens its conversation is
+  resent under a new conversation id. A later turn is resent only when no
+  connection was made, because the first copy may otherwise have arrived.
+
+A refused connection, a DNS or certificate failure, an HTTP error, a reply that
+is not JSON and a reply slower than the request timeout are never resent.
+`dropped_connection_resends` in `gate-summary.txt` gives the count, and
+`structured-error-summary.txt` lists the questions. A count that is regularly
+above zero means the path to dev needs attention.
+
 GitHub Actions blocking runs should keep these settings aligned with Pantheon
 `dev`:
 - `ILAS_ASSISTANT_URL=https://dev-idaho-legal-aid-services.pantheonsite.io/assistant/api/message`

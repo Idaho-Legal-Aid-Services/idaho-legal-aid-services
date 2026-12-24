@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const {
+  countDroppedConnectionResends,
   countPlannedMetricCases,
   evaluateMetricSet,
   formatDiagnosticSummaryText,
@@ -13,7 +14,7 @@ const {
 
 function usage() {
   process.stderr.write(
-    'Usage: gate-metrics.js <pass-rate|structured-error|metric-rate|evaluate-thresholds|diagnostic-summary|diagnostic-summary-text|render-output> ...\n'
+    'Usage: gate-metrics.js <pass-rate|structured-error|metric-rate|evaluate-thresholds|diagnostic-summary|diagnostic-summary-text|resend-count|render-output> ...\n'
   );
 }
 
@@ -152,6 +153,12 @@ switch (command) {
     }
     const summary = summarizeDiagnosticResults(files, context);
     process.stdout.write(formatDiagnosticSummaryText(summary));
+    break;
+  }
+
+  case 'resend-count': {
+    requireArg(args[0], 'at least one results file is required');
+    process.stdout.write(`${countDroppedConnectionResends(args)}\n`);
     break;
   }
 
