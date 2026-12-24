@@ -3292,6 +3292,7 @@ class AssistantApiController extends ControllerBase {
       $intent_area !== '' &&
       $intent_area !== $history_area &&
       !HistoryIntentResolver::detectResetSignal($user_message) &&
+      !HistoryIntentResolver::asksAboutTopic($user_message) &&
       !$this->isExplicitServiceAreaShift($user_message, $history_area)
       );
       $is_deterministic_intent_source = $this->isDeterministicIntentSource((string) ($intent['source'] ?? ''));
