@@ -4388,7 +4388,7 @@ class AssistantApiController extends ControllerBase {
           'route_source' => $intent['source'] ?? 'direct',
           'safety_flags' => $safety_flags_for_gate,
           'timestamp' => time(),
-          'area' => $normalized_intent === 'thanks' ? NULL : ($intent['area'] ?? $intent['service_area'] ?? $this->inferAreaFromIntentType($history_intent_type)),
+          'area' => $normalized_intent === 'thanks' ? NULL : ($intent['area'] ?? $intent['service_area'] ?? $intent['topic_area'] ?? $this->inferAreaFromIntentType($history_intent_type)),
           'topic_id' => $normalized_intent === 'thanks' ? NULL : ($intent['topic_id'] ?? NULL),
           'topic' => $normalized_intent === 'thanks' ? NULL : ($intent['topic'] ?? NULL),
           'response_type' => $response['type'] ?? NULL,

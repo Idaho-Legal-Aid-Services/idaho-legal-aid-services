@@ -111,7 +111,10 @@ class ConversationContextSummary {
     array $options = [],
   ): array {
     $summary = $this->normalizeStoredSummary($prior_summary);
-    if (HistoryIntentResolver::changesTopic($user_message)) {
+    $area = HistoryIntentResolver::topicArea($intent);
+    if (HistoryIntentResolver::changesTopic($user_message)
+      || ($area !== '' && $summary['service_area'] !== '' && $area !== $summary['service_area'])
+    ) {
       // The visitor left the topic. What they said about themselves stays.
       $summary['service_area'] = $summary['current_topic'] = $summary['deadline_or_notice'] = '';
     }
@@ -213,7 +216,7 @@ class ConversationContextSummary {
     $household_context = [
       'children_present' => (bool) preg_match('/\b(kids?|children|child|minor|daughter|son)\b/u', $lower),
       'survivor_safety_mentioned' => (bool) preg_match('/\b(survivor|survival|domestic\s+violence|abuser|protect(?:ion|ive)\s+order|safe(?:ty)?|stalking)\b/u', $lower),
-      'disability_mentioned' => (bool) preg_match('/\b(disability|disabled|ssi|ssdi|ada|medicaid)\b/u', $lower),
+      'disability_mentioned' => (bool) preg_match('/\b(disability|disabled|ssi|ssdi|ada(?!\s+co(?:unty)?\b)|medicaid)\b/u', $lower),
     ];
 
     $detected_area = $this->detectAreaFromMessage($lower);
@@ -260,7 +263,7 @@ class ConversationContextSummary {
    * Resolves the effective service area for the updated summary.
    */
   private function resolveServiceArea(array $intent, array $summary, array $facts): string {
-    $area = trim((string) ($intent['area'] ?? $intent['service_area'] ?? ''));
+    $area = trim((string) ($intent['area'] ?? $intent['service_area'] ?? $intent['topic_area'] ?? ''));
     if ($area !== '') {
       return $area;
     }

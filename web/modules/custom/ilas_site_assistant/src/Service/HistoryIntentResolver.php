@@ -106,8 +106,9 @@ class HistoryIntentResolver {
    * Returns the part of the conversation that is about the current topic.
    *
    * Everything before the last "different question: ..." is about a topic the
-   * visitor left. Without this cut the message after that one found the old
-   * topic again: "how much does it cost" was answered about the eviction.
+   * visitor left, and so is everything before a question about another area of
+   * the law. Without this cut the message after that one found the old topic
+   * again: "how much does it cost" was answered about the eviction.
    *
    * @param array $history
    *   The saved conversation, oldest turn first.
@@ -118,12 +119,51 @@ class HistoryIntentResolver {
   public static function sinceTopicChange(array $history): array {
     $history = array_values($history);
     for ($i = count($history) - 1; $i > 0; $i--) {
-      if (is_array($history[$i]) && self::changesTopic((string) ($history[$i]['text'] ?? ''))) {
+      if (!is_array($history[$i])) {
+        continue;
+      }
+      if (self::changesTopic((string) ($history[$i]['text'] ?? '')) || self::movesToOtherArea($history, $i)) {
         return array_slice($history, $i);
       }
     }
 
     return $history;
+  }
+
+  /**
+   * Whether a turn is about another area of the law than the topic before it.
+   */
+  private static function movesToOtherArea(array $history, int $turn): bool {
+    $area = self::topicArea($history[$turn]);
+    if ($area === '') {
+      return FALSE;
+    }
+    for ($i = $turn - 1; $i >= 0; $i--) {
+      $previous = self::topicArea($history[$i]);
+      if ($previous !== '') {
+        return $previous !== $area;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Returns the area of the law a turn or an intent is about, or ''.
+   *
+   * @param mixed $turn
+   *   A saved turn, or the intent of the current one.
+   */
+  public static function topicArea(mixed $turn): string {
+    if (!is_array($turn)) {
+      return '';
+    }
+    $type = (string) ($turn['intent'] ?? $turn['type'] ?? '');
+    if ($type !== 'topic' && $type !== 'service_area' && !str_starts_with($type, 'topic_')) {
+      return '';
+    }
+
+    return (string) ($turn['area'] ?? $turn['service_area'] ?? $turn['topic_area'] ?? '');
   }
 
   /**

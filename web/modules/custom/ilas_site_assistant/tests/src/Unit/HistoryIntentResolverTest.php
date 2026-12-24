@@ -532,6 +532,44 @@ class HistoryIntentResolverTest extends TestCase {
   }
 
   /**
+   * A question about another area of the law leaves the topic as well.
+   */
+  #[DataProvider('silentTopicChanges')]
+  public function testASilentTopicChangeIsKept(array $turn, string $area, ?string $intent, int $turns_kept): void {
+    $now = 1000000;
+    $eviction = ['text' => 'I got an eviction notice', 'intent' => 'topic_housing_eviction', 'area' => 'housing', 'topic' => 'eviction', 'timestamp' => $now - 120];
+    $history = [$eviction, $eviction, $turn + ['timestamp' => $now - 60]];
+
+    $this->assertCount($turns_kept, HistoryIntentResolver::sinceTopicChange($history));
+    $this->assertSame($area, HistoryIntentResolver::extractTopicContext($history)['area']);
+    $this->assertSame($intent, HistoryIntentResolver::resolveFromHistory($history, 'how much does it cost', $now)['intent'] ?? NULL);
+  }
+
+  /**
+   * The third turn after two about an eviction, and the topic from then on.
+   */
+  public static function silentTopicChanges(): array {
+    return [
+      'a site topic of another area' => [
+        ['text' => 'how do I change my name', 'intent' => 'topic', 'area' => 'family', 'topic_id' => 46, 'topic' => 'Adult Name Change'],
+        'family', 'topic', 1,
+      ],
+      'custody' => [
+        ['text' => 'I need custody help', 'intent' => 'topic_family_custody', 'area' => 'family', 'topic' => 'custody'],
+        'family', 'topic_family_custody', 1,
+      ],
+      'the same area' => [
+        ['text' => 'where can I read about security deposits', 'intent' => 'topic', 'area' => 'housing', 'topic_id' => 80, 'topic' => 'Security Deposits'],
+        'housing', 'topic_housing_eviction', 3,
+      ],
+      'not a topic' => [
+        ['text' => 'what are your hours', 'intent' => 'offices_contact', 'area' => NULL],
+        'housing', 'topic_housing_eviction', 3,
+      ],
+    ];
+  }
+
+  /**
    * A correction is not a new topic.
    */
   #[DataProvider('topicChanges')]

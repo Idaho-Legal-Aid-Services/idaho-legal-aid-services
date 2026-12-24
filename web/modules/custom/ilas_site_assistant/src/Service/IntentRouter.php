@@ -1028,6 +1028,9 @@ class IntentRouter {
         'type' => 'topic',
         'topic_id' => $topic['id'],
         'topic' => $topic['name'],
+        // For the memory of the conversation only; 'area' would change how the
+        // topic is answered.
+        'topic_area' => $topic['service_areas'][0]['key'] ?? NULL,
         'confidence' => 0.6,
         'extraction' => $extraction,
       ];
