@@ -191,17 +191,17 @@ final class IntentRouterTopIntentRequestTest extends TestCase {
    */
   public function testLexiconOverrideAliasRoutesWithoutAreaRegex(): void {
     $factory = LexiconOverridesTest::configFactoryWith([], [
-      ['phrase' => 'black mold', 'topic_intent' => 'topic_housing_landlord_tenant'],
+      ['phrase' => 'bed bugs', 'topic_intent' => 'topic_housing_landlord_tenant'],
     ]);
     $router = $this->buildRouter(new TopicRouter(NULL, $factory));
 
-    $intent = $router->route('there is black mold growing in our unit and nobody fixes it');
+    $intent = $router->route('there are bed bugs in our unit and nobody fixes it');
     $this->assertSame('topic_housing_landlord_tenant', $intent['type'] ?? NULL);
     $this->assertSame('topic_alias_subtopic', $intent['source'] ?? NULL);
     $this->assertSame('housing', $intent['area'] ?? NULL);
 
     // Without the override the same sentence stays unknown.
-    $this->assertSame('unknown', $this->buildRouter()->route('there is black mold growing in our unit and nobody fixes it')['type'] ?? NULL);
+    $this->assertSame('unknown', $this->buildRouter()->route('there are bed bugs in our unit and nobody fixes it')['type'] ?? NULL);
   }
 
   /**

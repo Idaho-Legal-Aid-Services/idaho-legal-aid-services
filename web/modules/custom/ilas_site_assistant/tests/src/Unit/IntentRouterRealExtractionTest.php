@@ -185,6 +185,32 @@ final class IntentRouterRealExtractionTest extends TestCase {
   }
 
   /**
+   * A correctly spelled sentence goes to its own area.
+   */
+  #[DataProvider('correctlySpelledProvider')]
+  public function testCorrectlySpelledSentenceKeepsItsArea(string $message, string $area): void {
+    $this->assertSame($area, $this->routeArea($message));
+  }
+
+  /**
+   * Sentences whose words used to be "corrected" into another topic.
+   */
+  public static function correctlySpelledProvider(): array {
+    return [
+      ["My heater is not working and my landlord won't fix it", 'housing'],
+      ['My heater is not working', 'housing'],
+      ['theres black mold all over my bathroom and my kids keep getting sick', 'housing'],
+      ['can they really just fire me for anything', 'civil_rights'],
+      ['my mom is elderly and lives alone, would it help for her situation', 'seniors'],
+      ['im getting harassed by debt collectors on my personal credit cards', 'consumer'],
+      ['I got a letter with my case number on it, what does it mean?', ''],
+      ['I am afraid my husband is going to kidnap our daughter', ''],
+      ['my kids would be better off without me', ''],
+      ['they gave me nothing', ''],
+    ];
+  }
+
+  /**
    * Returns the service area a message is routed to, or '' when there is none.
    */
   private function routeArea(string $message): string {
