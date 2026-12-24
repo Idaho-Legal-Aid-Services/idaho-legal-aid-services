@@ -92,7 +92,12 @@ class PdfSignOffRegister {
         foreach ($wanted as $field => $value) {
           $media->set($field, $value);
         }
+        // Guide pages print a document's changed date as "Last updated". A
+        // decision about the assistant does not update the document, and a
+        // syncing save leaves that date as it is.
+        $media->setSyncing(TRUE);
         $media->save();
+        $media->setSyncing(FALSE);
       }
     }
 
