@@ -144,6 +144,47 @@ final class IntentRouterRealExtractionTest extends TestCase {
   }
 
   /**
+   * A topic name inside another word is not that topic.
+   */
+  #[DataProvider('topicNameInsideWordProvider')]
+  public function testTopicNameInsideAnotherWordIsNotThatTopic(string $message): void {
+    $this->assertNotSame('topic', $this->router->route($message)['type'] ?? NULL, "'$message' names no topic");
+  }
+
+  /**
+   * Sentences with SSI, POA or SNAP inside an ordinary word.
+   */
+  public static function topicNameInsideWordProvider(): array {
+    return [
+      ['is it possible to do this online'],
+      ['do I need permission for that'],
+      ['some of my papers are missing'],
+      ['the snapshot they gave me is wrong'],
+    ];
+  }
+
+  /**
+   * Topic names and their endings still resolve.
+   */
+  #[DataProvider('topicNameProvider')]
+  public function testTopicNameResolves(string $text, string $topic): void {
+    $this->assertSame($topic, $this->topicResolver()->resolveFromText($text)['name'] ?? NULL);
+  }
+
+  /**
+   * Texts that name a topic.
+   */
+  public static function topicNameProvider(): array {
+    return [
+      ['they cut off my ssi.', 'SSI'],
+      ['SSI', 'SSI'],
+      ['is a POA enough?', 'POA'],
+      ['two evictions on my record', 'Eviction'],
+      ['guardianships', 'Guardianship'],
+    ];
+  }
+
+  /**
    * Returns the service area a message is routed to, or '' when there is none.
    */
   private function routeArea(string $message): string {

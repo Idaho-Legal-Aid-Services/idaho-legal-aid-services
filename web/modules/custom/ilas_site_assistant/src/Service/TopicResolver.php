@@ -30,6 +30,11 @@ class TopicResolver {
   const CACHE_ID = 'ilas_site_assistant.topics';
 
   /**
+   * Topic names up to this length must match a whole word.
+   */
+  const WHOLE_WORD_NAME_LENGTH = 4;
+
+  /**
    * Retrieval configuration resolver.
    */
   protected RetrievalConfigurationService $retrievalConfiguration;
@@ -116,7 +121,7 @@ class TopicResolver {
 
     // First pass: exact name match.
     foreach ($topics as $topic) {
-      if (strpos($text_lower, $topic['name_lower']) !== FALSE) {
+      if ($this->namesTopic($text_lower, $topic['name_lower'])) {
         return $topic;
       }
     }
@@ -143,6 +148,30 @@ class TopicResolver {
     }
 
     return $best_match;
+  }
+
+  /**
+   * Whether the text contains a topic name as words, not as part of a word.
+   *
+   * A name must start where a word starts. Names of four letters or fewer are
+   * mostly acronyms (SSI, POA, SNAP) and must be the whole word; longer names
+   * may carry an ending, so "evictions" still names "Eviction".
+   *
+   * @param string $text_lower
+   *   The lowercase text.
+   * @param string $name_lower
+   *   The lowercase topic name.
+   *
+   * @return bool
+   *   TRUE when the text names the topic.
+   */
+  protected function namesTopic(string $text_lower, string $name_lower): bool {
+    if ($name_lower === '' || !str_contains($text_lower, $name_lower)) {
+      return FALSE;
+    }
+
+    $end = mb_strlen($name_lower) <= self::WHOLE_WORD_NAME_LENGTH ? '(?![\p{L}\p{N}])' : '';
+    return preg_match('/(?<![\p{L}\p{N}])' . preg_quote($name_lower, '/') . $end . '/u', $text_lower) === 1;
   }
 
   /**
