@@ -1,10 +1,14 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const {
+  countDroppedConnectionResends,
   evaluateMetricSet,
   findStructuredError,
+  formatDiagnosticSummaryText,
   parseResultsPassRate,
   renderAssistantFixture,
   summarizeDiagnosticResults,
@@ -220,4 +224,34 @@ test('diagnostic summary includes grouped quality dimensions', () => {
   assert.ok(groundingGroup);
   assert.equal(retrievalGroup.count > 0, true);
   assert.equal(groundingGroup.count > 0, true);
+});
+
+test('resends after a dropped connection are counted and listed with their question', (t) => {
+  const row = (question, resends, sessionResends = 0) => ({
+    success: true,
+    vars: { question },
+    response: {
+      output: 'ok',
+      metadata: {
+        ilas: {
+          transport: {
+            retries: { dropped_connection: resends },
+            bootstrap: { dropped_connection: sessionResends },
+          },
+        },
+      },
+    },
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilas-resends-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'results.json');
+  fs.writeFileSync(file, JSON.stringify({ results: { results: [row('First?', 0), row('Second?', 2), row('Third?', 0, 1)] } }));
+
+  assert.equal(countDroppedConnectionResends([file, path.join(dir, 'absent.json')]), 3);
+
+  const summary = summarizeDiagnosticResults([file]);
+  assert.equal(summary.totals.dropped_connection_resends, 3);
+  const text = formatDiagnosticSummaryText(summary);
+  assert.match(text, /^dropped_connection_resends=3$/m);
+  assert.match(text, /times=2 passed=yes question=Second\?/);
 });

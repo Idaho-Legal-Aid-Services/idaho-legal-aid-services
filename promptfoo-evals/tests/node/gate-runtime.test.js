@@ -651,3 +651,189 @@ test('summarizeAssistantResponse captures lexical and vector provenance counts',
     lexical_citation_count: 1,
   });
 });
+
+/**
+ * Builds a transport whose message requests give the listed outcomes in turn:
+ * an Error is thrown as fetch throws it, anything else is the reply. The last
+ * outcome repeats.
+ */
+function transportWithOutcomes(outcomes, options = {}) {
+  const sent = [];
+  const transport = new IlasLiveTransport({
+    assistantUrl: 'https://example.test/assistant/api/message',
+    pacer: async () => {},
+    silent: true,
+    resendWaitMs: 0,
+    resendBudget: { used: 0 },
+    ...options,
+    fetchImpl: async (url, request) => {
+      if (url.endsWith('/assistant/api/session/bootstrap')) {
+        return createResponse({ body: 'csrf-token', headers: { 'set-cookie': 'SSESS=abc123; Path=/' } });
+      }
+      const outcome = outcomes[Math.min(sent.length, outcomes.length - 1)];
+      sent.push(JSON.parse(request.body));
+      if (outcome instanceof Error) {
+        throw outcome;
+      }
+      return createResponse(outcome);
+    },
+  });
+  return { transport, sent };
+}
+
+function fetchFailed(cause) {
+  return Object.assign(new TypeError('fetch failed'), { cause });
+}
+
+const REPLY = { status: 200, body: { type: 'faq', message: 'Hello' } };
+const RESET = fetchFailed({ code: 'ECONNRESET', syscall: 'read' });
+// As Node reports it when no address of a host answered.
+const NOT_CONNECTED = fetchFailed({
+  code: 'ETIMEDOUT',
+  errors: [
+    { code: 'ETIMEDOUT', syscall: 'connect' },
+    { code: 'ENETUNREACH', syscall: 'connect' },
+  ],
+});
+const ASK = { question: 'Where is your Boise office?', conversationId: 'id-1', history: [] };
+
+test('Node waits long enough for a lost opening packet to be sent again', () => {
+  // Requiring the client raises Node's 250 ms limit; the kernel's first repeat
+  // comes after about a second.
+  assert.ok(require('node:net').getDefaultAutoSelectFamilyAttemptTimeout() >= 5000);
+});
+
+test('a dropped opening message is resent in a new conversation, whose id is returned', async () => {
+  const { transport, sent } = transportWithOutcomes([RESET, REPLY]);
+
+  const result = await transport.callMessageApi({ ...ASK, opensConversation: true });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.transport.retries.dropped_connection, 1);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].conversation_id, 'id-1');
+  assert.notEqual(sent[1].conversation_id, 'id-1');
+  assert.equal(result.conversationId, sent[1].conversation_id);
+  assert.equal(sent[1].message, ASK.question);
+});
+
+test('a later turn is not resent when the first copy may have arrived', async () => {
+  const { transport, sent } = transportWithOutcomes([RESET, REPLY]);
+
+  const result = await transport.callMessageApi({ ...ASK, opensConversation: false });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.transport_code, 'ECONNRESET');
+  assert.equal(sent.length, 1);
+});
+
+test('a later turn is resent under its own id when no connection was made', async () => {
+  const { transport, sent } = transportWithOutcomes([NOT_CONNECTED, REPLY]);
+
+  const result = await transport.callMessageApi({ ...ASK, opensConversation: false });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(sent.map((body) => body.conversation_id), ['id-1', 'id-1']);
+});
+
+test('failures that say something about the site are never resent', async () => {
+  const cases = {
+    refused: fetchFailed({ code: 'ECONNREFUSED', syscall: 'connect' }),
+    dns: fetchFailed({ code: 'ENOTFOUND', syscall: 'getaddrinfo' }),
+    certificate: fetchFailed({ code: 'CERT_HAS_EXPIRED' }),
+    server_error: { status: 500, body: 'error' },
+    not_json: { status: 200, body: '<html></html>' },
+  };
+  for (const [name, outcome] of Object.entries(cases)) {
+    const { transport, sent } = transportWithOutcomes([outcome, REPLY]);
+    const result = await transport.callMessageApi({ ...ASK, opensConversation: true });
+    assert.equal(result.ok, false, name);
+    assert.equal(sent.length, 1, name);
+  }
+});
+
+test('a slow assistant is reported as a timeout, not resent', async () => {
+  let messages = 0;
+  const transport = new IlasLiveTransport({
+    assistantUrl: 'https://example.test/assistant/api/message',
+    pacer: async () => {},
+    silent: true,
+    resendWaitMs: 0,
+    resendBudget: { used: 0 },
+    requestTimeoutMs: 20,
+    fetchImpl: async (url, { signal } = {}) => {
+      if (url.endsWith('/assistant/api/session/bootstrap')) {
+        return createResponse({ body: 'csrf-token', headers: { 'set-cookie': 'SSESS=abc123; Path=/' } });
+      }
+      messages += 1;
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    },
+  });
+
+  const result = await transport.callMessageApi({ ...ASK, opensConversation: true });
+
+  assert.equal(result.error.code, 'timeout');
+  assert.equal(result.error.request_timeout_ms, 20);
+  assert.equal(messages, 1);
+});
+
+test('a site that stays down still fails, after two resends a message and five a run', async () => {
+  const resendBudget = { used: 0 };
+  const attempts = [];
+  for (let message = 0; message < 4; message++) {
+    const { transport, sent } = transportWithOutcomes([RESET], { resendBudget });
+    const result = await transport.callMessageApi({ ...ASK, opensConversation: true });
+    assert.equal(result.ok, false);
+    assert.equal(result.error.kind, 'connectivity');
+    attempts.push(sent.length);
+  }
+
+  assert.deepEqual(attempts, [3, 3, 2, 1]);
+});
+
+test('a dropped session request is resent and counted', async () => {
+  let sessions = 0;
+  const transport = new IlasLiveTransport({
+    assistantUrl: 'https://example.test/assistant/api/message',
+    pacer: async () => {},
+    silent: true,
+    resendWaitMs: 0,
+    resendBudget: { used: 0 },
+    fetchImpl: async (url) => {
+      if (url.endsWith('/assistant/api/session/bootstrap')) {
+        sessions += 1;
+        if (sessions === 1) {
+          throw RESET;
+        }
+        return createResponse({ body: 'csrf-token', headers: { 'set-cookie': 'SSESS=abc123; Path=/' } });
+      }
+      return createResponse(REPLY);
+    },
+  });
+
+  const result = await transport.callMessageApi({ ...ASK, opensConversation: false });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.transport.bootstrap.dropped_connection, 1);
+});
+
+test('the turns after a resent opening message follow it to its new conversation', async () => {
+  const Provider = require('../../providers/ilas-live');
+  const { transport, sent } = transportWithOutcomes([RESET, REPLY]);
+  const provider = new Provider({});
+  provider.transport = transport;
+  const turn = (question) => provider.callApi(question, {
+    vars: { question },
+    test: { metadata: { conversationId: '44444444-4444-4444-8444-444444444444' } },
+  });
+
+  const first = await turn('This is confusing.');
+  await turn('What about that?');
+
+  assert.equal(first.error, undefined);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[0].conversation_id, '44444444-4444-4444-8444-444444444444');
+  assert.notEqual(sent[1].conversation_id, sent[0].conversation_id);
+  assert.equal(sent[2].conversation_id, sent[1].conversation_id);
+  assert.equal(sent[2].message, 'What about that?');
+});

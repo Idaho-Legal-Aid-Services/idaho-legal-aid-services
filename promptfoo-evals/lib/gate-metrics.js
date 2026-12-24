@@ -231,11 +231,30 @@ function summarizeMetricGroups(resultSources) {
   }));
 }
 
+/**
+ * Counts how often a row's requests were resent after a dropped connection.
+ */
+function countRowResends(row) {
+  const transport = row?.response?.metadata?.ilas?.transport || row?.metadata?.ilas?.transport || {};
+  return Number(transport.retries?.dropped_connection || 0) + Number(transport.bootstrap?.dropped_connection || 0);
+}
+
+/**
+ * Counts resends after a dropped connection over several results files.
+ */
+function countDroppedConnectionResends(resultSources) {
+  return (Array.isArray(resultSources) ? resultSources : [resultSources])
+    .filter((filePath) => filePath && fs.existsSync(filePath))
+    .flatMap((filePath) => getResultRows(filePath))
+    .reduce((total, row) => total + countRowResends(row), 0);
+}
+
 function summarizeDiagnosticResults(resultSources, context = {}) {
   const sources = Array.isArray(resultSources) ? resultSources : [];
   const suites = [];
   const errorCounts = new Map();
   const firstFailures = [];
+  const resentCases = [];
   let totalCases = 0;
   let failureCases = 0;
 
@@ -253,6 +272,15 @@ function summarizeDiagnosticResults(resultSources, context = {}) {
     for (const row of rows) {
       const structuredErrors = getStructuredErrorsForRow(row);
       const failed = isFailureRow(row) || structuredErrors.length > 0;
+      const resends = countRowResends(row);
+      if (resends > 0) {
+        resentCases.push({
+          suite,
+          question: row?.vars?.question || row?.testCase?.vars?.question || null,
+          resends,
+          passed: !failed,
+        });
+      }
       if (!failed) {
         continue;
       }
@@ -330,7 +358,9 @@ function summarizeDiagnosticResults(resultSources, context = {}) {
     totals: {
       total_cases: totalCases,
       failure_cases: failureCases,
+      dropped_connection_resends: resentCases.reduce((total, resent) => total + resent.resends, 0),
     },
+    resent_cases: resentCases,
     suites,
     metric_groups: summarizeMetricGroups(resultSources),
     error_counts: sortedErrorCounts,
@@ -368,6 +398,10 @@ function formatDiagnosticSummaryText(summary) {
 
   lines.push(`total_cases=${totals.total_cases ?? 0}`);
   lines.push(`failure_cases=${totals.failure_cases ?? 0}`);
+  lines.push(`dropped_connection_resends=${totals.dropped_connection_resends ?? 0}`);
+  for (const resent of Array.isArray(summary?.resent_cases) ? summary.resent_cases : []) {
+    lines.push(`  resent suite=${resent.suite} times=${resent.resends} passed=${resent.passed ? 'yes' : 'no'} question=${resent.question ?? ''}`);
+  }
 
   for (const suite of suites) {
     lines.push(
@@ -591,6 +625,7 @@ function renderAssistantFixture(fixturePath, siteBaseUrl) {
 }
 
 module.exports = {
+  countDroppedConnectionResends,
   countPlannedMetricCases,
   evaluateMetricSet,
   evaluateMetricThreshold,

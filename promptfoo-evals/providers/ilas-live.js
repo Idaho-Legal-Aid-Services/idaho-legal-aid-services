@@ -23,6 +23,11 @@ const crypto = require('node:crypto');
 const UUID_V4_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const isUuidV4 = (value) => typeof value === 'string' && UUID_V4_RE.test(value);
 
+// Conversations this run has sent a message to: the id a case asks for, and the
+// id its turns are really sent under. They differ when the opening message had
+// to be resent after a dropped connection.
+const openedConversations = new Map();
+
 class IlasLiveProvider {
   constructor(options = {}) {
     this.providerId = options.id || 'ilas-live';
@@ -151,12 +156,15 @@ class IlasLiveProvider {
 
     this.logProgress(question, context);
 
+    const currentConversationId = openedConversations.get(apiConversationId) || apiConversationId;
     const result = await this.transport.callMessageApi({
       question,
-      conversationId: apiConversationId,
+      conversationId: currentConversationId,
       history,
       requestContext,
+      opensConversation: !openedConversations.has(apiConversationId),
     });
+    openedConversations.set(apiConversationId, result.conversationId || currentConversationId);
 
     if (!result.ok) {
       const providerMeta = buildIlasProviderMeta(
