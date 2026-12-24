@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\ilas_site_assistant\Unit;
 
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Database\Schema;
 use Drupal\ilas_site_assistant\Service\SelectionStateStore;
 use Drupal\ilas_site_assistant\Service\TopIntentsPack;
@@ -216,6 +217,11 @@ class IntegrationFailureContractTest extends TestCase {
       $assistantFlowRunner = $this->createStub(AssistantFlowRunner::class);
     }
 
+    // Feedback /track events now require a valid CSRF token (M-1). Provide a
+    // generator stub that accepts the token used by buildTrackRequest().
+    $csrfTokenGenerator = $this->createStub(CsrfTokenGenerator::class);
+    $csrfTokenGenerator->method('validate')->willReturn(TRUE);
+
     $controller = new ContractTestableController(
       $configFactory,
       $intentRouter,
@@ -233,6 +239,7 @@ class IntegrationFailureContractTest extends TestCase {
       selection_registry: new SelectionRegistry(new TopIntentsPack()),
       selection_state_store: new SelectionStateStore($cache),
       pre_routing_decision_engine: new PreRoutingDecisionEngine($policyFilter),
+      csrf_token_generator: $csrfTokenGenerator,
     );
 
     if ($processIntentException !== NULL) {
@@ -1249,7 +1256,7 @@ class IntegrationFailureContractTest extends TestCase {
       'conversation_id' => $conversationId,
       'response_request_id' => $responseRequestId,
       'response_type' => 'faq',
-    ], ['Origin' => 'http://localhost']));
+    ], ['Origin' => 'http://localhost', 'X-CSRF-Token' => 'valid-token']));
 
     $this->assertSame(200, $response->getStatusCode());
     $payload = $langfuseTracer->getTracePayload();
@@ -1270,7 +1277,7 @@ class IntegrationFailureContractTest extends TestCase {
       'conversation_id' => $conversationId,
       'response_request_id' => 'not-a-uuid',
       'response_type' => 'faq',
-    ], ['Origin' => 'http://localhost']));
+    ], ['Origin' => 'http://localhost', 'X-CSRF-Token' => 'valid-token']));
 
     $this->assertNull($invalidTracer->getTracePayload());
   }
