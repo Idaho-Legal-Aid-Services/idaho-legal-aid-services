@@ -3,12 +3,16 @@ langcode: en
 status: true
 dependencies:
   config:
+    - field.field.media.document.field_assistant_language
+    - field.field.media.document.field_assistant_signed_off
+    - field.field.media.document.field_assistant_use
     - field.field.media.document.field_document_topics
     - field.field.media.document.field_document_type
     - field.field.media.document.field_exclude_from_search
     - field.field.media.document.field_media_document
     - media.type.document
   module:
+    - datetime
     - file
     - path
 _core:
@@ -21,6 +25,24 @@ content:
   created:
     type: datetime_timestamp
     weight: 10
+    region: content
+    settings: {  }
+    third_party_settings: {  }
+  field_assistant_language:
+    type: options_select
+    weight: 6
+    region: content
+    settings: {  }
+    third_party_settings: {  }
+  field_assistant_signed_off:
+    type: datetime_default
+    weight: 5
+    region: content
+    settings: {  }
+    third_party_settings: {  }
+  field_assistant_use:
+    type: options_select
+    weight: 4
     region: content
     settings: {  }
     third_party_settings: {  }

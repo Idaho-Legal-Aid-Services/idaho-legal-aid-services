@@ -107,6 +107,7 @@ class PassageRetriever {
     protected SourceEligibility $sourceEligibility,
     protected LoggerInterface $logger,
     protected ?SourceGovernanceService $sourceGovernance = NULL,
+    protected ?QuestionVector $questionVector = NULL,
   ) {}
 
   /**
@@ -174,6 +175,16 @@ class PassageRetriever {
       $search_query->keys($query);
       $search_query->range(0, $fetch);
       $search_query->addCondition('search_api_language', $langcode);
+      // Page text only. PDF text is in the same index and is searched
+      // separately (PdfGuideFinder), so it can never take a place here.
+      $search_query->addCondition('kind', AssistantPassage::KIND_WEB);
+      if ($this->questionVector !== NULL && $this->pdfGuidesOn()) {
+        // The PDF search asks with the same question: make its vector once.
+        $vector = $this->questionVector->for($index, $query);
+        if ($vector !== []) {
+          $search_query->setOption('vector_input', $vector);
+        }
+      }
 
       $started = microtime(TRUE);
       $run = $this->executeVectorQuery($search_query);
@@ -252,7 +263,7 @@ class PassageRetriever {
           continue;
         }
         $passage = $result_item->getOriginalObject()->getValue();
-        if (!$passage instanceof AssistantPassage) {
+        if (!$passage instanceof AssistantPassage || $passage->get('kind')->value !== AssistantPassage::KIND_WEB) {
           continue;
         }
         $item = $this->buildItem($passage, $raw_score, $normalization, $langcode);
@@ -335,6 +346,30 @@ class PassageRetriever {
     }
 
     return $item;
+  }
+
+  /**
+   * Tells whether a page may be a source right now.
+   *
+   * @param int $nid
+   *   The page.
+   */
+  public function mayServeHost(int $nid): bool {
+    return $this->host($nid) !== NULL;
+  }
+
+  /**
+   * Tells whether passage search is resting after a failure.
+   */
+  public function inBackoff(): bool {
+    return $this->backoffUntil() > time();
+  }
+
+  /**
+   * Tells whether PDFs are offered next to answers on this site.
+   */
+  protected function pdfGuidesOn(): bool {
+    return $this->configFactory->get('ilas_site_assistant.settings')->get('pdf_passages.mode') === PdfGuideFinder::MODE_ON;
   }
 
   /**

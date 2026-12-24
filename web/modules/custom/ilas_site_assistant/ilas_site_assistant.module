@@ -8,6 +8,8 @@
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
 use Drupal\ilas_site_assistant\Service\StorageNotice;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\ilas_site_assistant\Service\PdfSignOff;
+use Drupal\media\MediaInterface;
 use Drupal\node\NodeInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -218,6 +220,20 @@ function ilas_site_assistant_cron() {
       }
     }
 
+    // Bring the passages of signed-off PDFs in line when a document or a
+    // page changed since the last run. Reads a few PDFs at most per run.
+    if (\Drupal::hasService('ilas_site_assistant.pdf_passage_builder')) {
+      try {
+        \Drupal::service('ilas_site_assistant.pdf_passage_builder')->syncIfDirty();
+      }
+      catch (\Throwable $e) {
+        \Drupal::logger('ilas_site_assistant')->warning('PDF passage rebuild failed: @class @error_signature', [
+          '@class' => get_class($e),
+          '@error_signature' => ObservabilityPayloadMinimizer::exceptionSignature($e),
+        ]);
+      }
+    }
+
     // Queue again any indexed item that has fewer vectors than chunks: an
     // embedding request that failed while it was indexed. Search API's own
     // cron indexing then does it again.
@@ -343,6 +359,7 @@ function ilas_site_assistant_form_node_form_alter(array &$form, FormStateInterfa
 function ilas_site_assistant_node_insert(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
   _ilas_site_assistant_sync_passages($node);
+  _ilas_site_assistant_pdf_passages_changed();
 }
 
 /**
@@ -351,6 +368,7 @@ function ilas_site_assistant_node_insert(NodeInterface $node) {
 function ilas_site_assistant_node_update(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
   _ilas_site_assistant_sync_passages($node);
+  _ilas_site_assistant_pdf_passages_changed();
 }
 
 /**
@@ -359,6 +377,80 @@ function ilas_site_assistant_node_update(NodeInterface $node) {
 function ilas_site_assistant_node_delete(NodeInterface $node) {
   _ilas_site_assistant_invalidate_office_directory_for_node($node);
   _ilas_site_assistant_sync_passages($node, TRUE);
+  _ilas_site_assistant_pdf_passages_changed();
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_presave() for media.
+ *
+ * Replacing a document's file ends its sign-off for the assistant: what was
+ * read and allowed is no longer what the document holds (rule of 10 December
+ * 2026, clause 2.2). The document goes back to "link only" unless the same
+ * save also gives it a new sign-off date.
+ */
+function ilas_site_assistant_media_presave(MediaInterface $media) {
+  if ($media->isNew() || $media->bundle() !== PdfSignOff::BUNDLE || !$media->hasField(PdfSignOff::FIELD_USE)) {
+    return;
+  }
+  $original = $media->getOriginal();
+  if (!$original instanceof MediaInterface) {
+    return;
+  }
+  $before = PdfSignOff::facts($original);
+  $after = PdfSignOff::facts($media);
+  $file_replaced = $before['file_uuid'] !== '' && $before['file_uuid'] !== $after['file_uuid'];
+  if ($after['use'] === PdfSignOff::USE_QUOTE && $file_replaced && $before['signed_off'] === $after['signed_off']) {
+    $media->set(PdfSignOff::FIELD_USE, PdfSignOff::USE_LINK);
+    \Drupal::messenger()->addWarning(t('The file of "@name" was replaced, so the assistant no longer reads it. To allow it again, read the new file, set "Assistant: use of this PDF" to "May be quoted" and enter today as the sign-off date.', ['@name' => $media->label()]));
+    \Drupal::logger('ilas_site_assistant')->notice('Sign-off of document @mid ended because its file was replaced.', ['@mid' => $media->id()]);
+  }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_insert() for media.
+ */
+function ilas_site_assistant_media_insert(MediaInterface $media) {
+  _ilas_site_assistant_pdf_passages_changed($media);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_update() for media.
+ */
+function ilas_site_assistant_media_update(MediaInterface $media) {
+  _ilas_site_assistant_pdf_passages_changed($media);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_delete() for media.
+ */
+function ilas_site_assistant_media_delete(MediaInterface $media) {
+  _ilas_site_assistant_pdf_passages_changed($media);
+}
+
+/**
+ * Notes that the passages of signed-off PDFs may be out of date.
+ *
+ * Called when a document or a page is saved or deleted. The rows are brought
+ * in line on the next cron run, because that can mean reading a PDF, which
+ * is too slow for a save. Until then a PDF whose sign-off or page is gone is
+ * already left out of replies: that is checked again when a PDF is offered.
+ *
+ * @param \Drupal\media\MediaInterface|null $media
+ *   The saved document; NULL when a page was saved.
+ */
+function _ilas_site_assistant_pdf_passages_changed(?MediaInterface $media = NULL): void {
+  if ($media !== NULL && $media->bundle() !== PdfSignOff::BUNDLE) {
+    return;
+  }
+  if (!\Drupal::hasService('ilas_site_assistant.pdf_passage_builder')) {
+    return;
+  }
+  try {
+    \Drupal::service('ilas_site_assistant.pdf_passage_builder')->markDirty();
+  }
+  catch (\Throwable $e) {
+    \Drupal::logger('ilas_site_assistant')->warning('PDF passages could not be marked for a rebuild: @class', ['@class' => get_class($e)]);
+  }
 }
 
 /**

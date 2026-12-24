@@ -1,0 +1,162 @@
+{
+ "schema": "ilas-assistant-pdf-sign-off/v1",
+ "signed_off": "2026-12-10",
+ "note": "The PDFs the site lead allowed the assistant to read on 10 December 2026. Every other document stays what it was: a link.",
+ "documents": [
+  {
+   "uri": "public://2025-12/right-to-a-jury-trial.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/sex-discrimination-brochure-spanish.pdf.pdf",
+   "use": "quote",
+   "language": "es"
+  },
+  {
+   "uri": "public://2025-12/utility-shutoff-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/manufactured-homes-advice-renters.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/idaho-landlord-tenant-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/idaho-landlord-tenant-guide-spanish.pdf",
+   "use": "quote",
+   "language": "es"
+  },
+  {
+   "uri": "public://2025-12/normal-wear-tear-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/renting-foreclosed-property-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/contempt-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/custody-basics-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/custody-court-process.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/divorce-no-minor-children-process.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/spousal-maintenance-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/community-property-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/dv-housing-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/civil-protection-order-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/address-confidentiality-program-school-implementation-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/end-of-life-planning-brochure.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/probate-brochure.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/probate-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/senior-legal-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/common-financial-scams-brochure.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/common-financial-scams-flyer.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/identity-theft-flyer.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/identity-theft-manual.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/small-claims-trial-preparation-defendant-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/small-claims-trial-preparation-plaintiff-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/serving-small-claims-papers-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/small-claims-case-guide-plaintiff.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2025-12/public-accommodations-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  },
+  {
+   "uri": "public://2026-02/name-change-instructions-guide.pdf",
+   "use": "quote",
+   "language": "en"
+  }
+ ]
+}

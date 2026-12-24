@@ -801,6 +801,22 @@ if (
 }
 
 /**
+ * ILAS Site Assistant: PDFs offered next to an answer.
+ *
+ * Exported config keeps pdf_passages.mode "off". An environment opts in with
+ * ILAS_PDF_PASSAGES_MODE=on; "off" there switches it off whatever the config
+ * says. PDFs are offered only where passage retrieval is on as well.
+ */
+$ilas_pdf_passages_mode = mb_strtolower(trim((string) _ilas_get_secret('ILAS_PDF_PASSAGES_MODE')));
+if (
+  in_array($ilas_pdf_passages_mode, ['on', 'off'], TRUE)
+  && in_array($ilas_vector_search_environment, ['local', 'dev', 'test', 'live'], TRUE)
+) {
+  $config['ilas_site_assistant.settings']['pdf_passages']['mode'] = $ilas_pdf_passages_mode;
+  $settings['ilas_pdf_passages_override_channel'] = 'settings.php runtime toggle ILAS_PDF_PASSAGES_MODE -> getenv/pantheon_get_secret';
+}
+
+/**
  * Voyage AI reranking API key.
  *
  * On Pantheon: type "runtime", scope "web", key "ILAS_VOYAGE_API_KEY".

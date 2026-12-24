@@ -65,6 +65,6 @@ services:
       - { name: drush.command }
   ilas_site_assistant.passage_commands:
     class: \Drupal\ilas_site_assistant\Commands\PassageCommands
-    arguments: ['@ilas_site_assistant.passage_builder']
+    arguments: ['@ilas_site_assistant.passage_builder', '@ilas_site_assistant.pdf_passage_builder', '@ilas_site_assistant.pdf_sign_off_register', '@extension.list.module']
     tags:
       - { name: drush.command }

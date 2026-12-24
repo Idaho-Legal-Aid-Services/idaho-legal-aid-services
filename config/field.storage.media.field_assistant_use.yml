@@ -1,0 +1,30 @@
+uuid: b9967687-583e-470b-8a0e-0d3b526eec5a
+langcode: en
+status: true
+dependencies:
+  module:
+    - media
+    - options
+id: media.field_assistant_use
+field_name: field_assistant_use
+entity_type: media
+type: list_string
+settings:
+  allowed_values:
+    -
+      value: quote
+      label: 'May be quoted'
+    -
+      value: link
+      label: 'Link only'
+    -
+      value: none
+      label: 'Do not use'
+  allowed_values_function: ''
+module: options
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false
