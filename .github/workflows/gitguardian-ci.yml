@@ -45,7 +45,7 @@ jobs:
 
       - name: Scan new commits for secrets
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: GitGuardian/ggshield/actions/secret@9124e4c246c16c7e58398ad4aa23dae5a90a9aae # v1.56.0
+        uses: GitGuardian/ggshield/actions/secret@aa9a0c3487fd1dc4f883543bddc4da1bc064ac2b # v1.57.0
         env:
           GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
           GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}

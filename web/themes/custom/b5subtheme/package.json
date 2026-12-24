@@ -18,15 +18,15 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@fullhuman/postcss-purgecss": "^6.0.0",
-    "bootswatch": "^5.3.6",
+    "@fullhuman/postcss-purgecss": "^8.0.0",
+    "bootswatch": "^5.3.8",
     "laravel-mix": "^6.0.49",
     "sass": "^1.89.2",
     "sass-loader": "^12.6.0"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",
-    "bootstrap": "^5.3.6"
+    "bootstrap": "^5.3.9"
   },
   "_overrides_note": [
     "Every entry below forces a transitive build-time dep of laravel-mix 6 up to",
@@ -60,7 +60,6 @@
     "on-headers": "1.1.0",
     "webpack": "5.104.1",
     "serialize-javascript": "7.0.5",
-
     "@babel/core": "7.29.7",
     "@babel/plugin-transform-modules-systemjs": "7.29.7",
     "ajv@^6": "6.15.0",
@@ -79,6 +78,8 @@
     "websocket-driver": "0.8.3",
     "ws": "8.23.4",
     "yaml": "1.10.3",
-    "postcss-svgo": { "svgo": "2.8.4" }
+    "postcss-svgo": {
+      "svgo": "2.8.4"
+    }
   }
 }
