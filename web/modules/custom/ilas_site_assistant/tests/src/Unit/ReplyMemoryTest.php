@@ -59,7 +59,9 @@ final class ReplyMemoryTest extends TestCase {
     $many = array_map(static fn(int $i): array => ['title' => "Page $i", 'url' => "/p$i"], range(1, 9));
     $this->assertCount(ReplyMemory::MAX_SHOWN, ReplyMemory::shownBy(['type' => 'resources', 'results' => $many]));
     // A topic reply carries results for its citations but does not draw them.
+    // A topic reply cites its results and lists its own pages.
     $this->assertSame([], ReplyMemory::shownBy(['type' => 'topic', 'results' => $many]));
+    $this->assertCount(1, ReplyMemory::shownBy(['type' => 'topic', 'results' => $many, 'topic_pages' => [$many[0]]]));
   }
 
   /**

@@ -187,4 +187,18 @@ final class FollowUpSearchTest extends TestCase {
     return ['id' => '9', 'title' => $title, 'description' => 'About it.', 'url' => $url, 'score' => $score];
   }
 
+  /**
+   * Weak matches are left out; a page nothing has scored is not judged.
+   */
+  public function testWeakMatchesAreLeftOut(): void {
+    $items = [
+      ['url' => '/fits', 'score' => 30, 'voyage_score' => 0.5],
+      ['url' => '/weak', 'score' => 30, 'voyage_score' => 0.3],
+      ['url' => '/weak-search', 'score' => 30],
+      ['url' => '/unscored'],
+    ];
+
+    $this->assertSame(['/fits', '/unscored'], array_column(FollowUpSearch::withoutWeak($items), 'url'));
+  }
+
 }

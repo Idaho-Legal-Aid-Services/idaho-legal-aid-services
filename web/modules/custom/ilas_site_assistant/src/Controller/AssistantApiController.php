@@ -1510,11 +1510,13 @@ class AssistantApiController extends ControllerBase {
    * @param bool $with_context
    *   TRUE to search only messages that lean on the conversation, FALSE to
    *   search only messages that do not.
+   * @param bool $with_faqs
+   *   FALSE when the FAQs were searched for this message already.
    *
    * @return array|null
    *   An intent that carries the pages, or NULL when none fit.
    */
-  private function pagesForMessage(string $message, array $history, bool $with_context): ?array {
+  private function pagesForMessage(string $message, array $history, bool $with_context, bool $with_faqs = TRUE): ?array {
     if ($this->followUpSearch === NULL) {
       return NULL;
     }
@@ -1525,7 +1527,7 @@ class AssistantApiController extends ControllerBase {
       return NULL;
     }
 
-    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3, [], $leans);
+    $found = $this->followUpSearch->search($leans ? $context . ' ' . $message : $message, 3, [], $leans, $with_faqs);
     if ($found['items'] === []) {
       return NULL;
     }
@@ -1536,6 +1538,52 @@ class AssistantApiController extends ControllerBase {
       'source' => $with_context ? 'context_search' : 'search_after_unsorted',
       'extraction' => [],
     ] + $this->foundPages($found);
+  }
+
+  /**
+   * Whether a reply is a list of matches of which none fits the question.
+   */
+  private function hasOnlyWeakMatches(array $response, string $message): bool {
+    return self::listsMatches($response, $message)
+      && !empty($response['results'])
+      && FollowUpSearch::withoutWeak($response['results']) === [];
+  }
+
+  /**
+   * Keeps the matches that fit the question, and lists pages for a topic.
+   *
+   * A topic reply keeps all of its results: they are what it cites. The pages
+   * worth showing go in a field of their own.
+   */
+  private function withPagesThatFit(array $response, string $message): array {
+    if (empty($response['results']) || !is_array($response['results'])) {
+      return $response;
+    }
+
+    if (self::listsMatches($response, $message)) {
+      $response['results'] = FollowUpSearch::withoutWeak($response['results']);
+    }
+    elseif (($response['type'] ?? '') === 'topic') {
+      $pages = array_map(FollowUpSearch::withListFields(...), FollowUpSearch::withoutWeak($response['results']));
+      $response['topic_pages'] = array_map(static fn(array $page): array => [
+        'id' => (string) ($page['id'] ?? $page['paragraph_id'] ?? ''),
+        'title' => $page['title'],
+        'url' => (string) ($page['url'] ?? ''),
+        'description' => (string) ($page['description'] ?? ''),
+      ], array_slice($pages, 0, 3));
+    }
+
+    return $response;
+  }
+
+  /**
+   * Whether a reply only lists what a search for the question found.
+   *
+   * "Show me your FAQs" asks for the list itself, whatever is in it.
+   */
+  private static function listsMatches(array $response, string $message): bool {
+    return (($response['type'] ?? '') === 'faq' || ($response['decision_reason'] ?? '') === 'faq_miss_resource_fallthrough')
+      && preg_match('/\b(faqs?|frequently\s+asked|common\s+questions?|preguntas\s+frecuentes)\b/iu', $message) !== 1;
   }
 
   /**
@@ -3967,6 +4015,33 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['rerank_meta'] = $rerank_meta;
         }
       }
+
+      if ($this->hasOnlyWeakMatches($response, $user_message)) {
+        // The FAQs found share a word with the question and are about
+        // something else. Look with the question before it (an "unknown"
+        // message already had that search) or among the other pages. When
+        // nothing fits, ask for more detail.
+        $with_context = ($intent['type'] ?? '') !== 'unknown'
+          ? $this->pagesForMessage($user_message, $server_history, TRUE)
+          : NULL;
+        $intent = $with_context ?? $this->pagesForMessage($user_message, $server_history, FALSE, FALSE) ?? [
+          'type' => 'clarify',
+          'original_intent' => $intent['type'] ?? 'unknown',
+          'extraction' => $intent['extraction'] ?? [],
+        ];
+        $response = $builder->enforceHardRouteUrlWithOverrideIntent(
+          $this->processIntent($intent, $user_message, $context, $request_id, $server_history, $conversation_context_summary),
+          $intent,
+          $routing_override_intent,
+        );
+        $rerank_meta = $response['_follow_up_rerank_meta'] ?? $rerank_meta;
+        $this->lastRerankMeta = $rerank_meta;
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['processing_stages'][] = 'weak_matches_dropped';
+        }
+      }
+      $response = $this->withPagesThatFit($response, $user_message);
 
       // Apply response grounding (add citations, validate info).
       $grounding_trace = [];

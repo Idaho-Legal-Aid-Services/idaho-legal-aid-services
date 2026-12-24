@@ -83,11 +83,13 @@ class FollowUpSearch {
    *   Links that were already shown, as keys.
    * @param bool $in_context
    *   Whether the query holds what the conversation is about.
+   * @param bool $with_faqs
+   *   FALSE when the FAQs were searched with this query already.
    *
    * @return array{items: array, rerank_meta: ?array}
    *   The pages, best first, and what the reranker reported.
    */
-  public function search(string $query, int $limit = 3, array $exclude_urls = [], bool $in_context = FALSE): array {
+  public function search(string $query, int $limit = 3, array $exclude_urls = [], bool $in_context = FALSE, bool $with_faqs = TRUE): array {
     $query = trim($query);
     if ($query === '') {
       return ['items' => [], 'rerank_meta' => NULL];
@@ -98,7 +100,7 @@ class FollowUpSearch {
     try {
       $config = $this->configFactory->get('ilas_site_assistant.settings');
       $results = [
-        ...($config->get('enable_faq') ? $this->faqIndex->search($query, $fetch) : []),
+        ...($with_faqs && $config->get('enable_faq') ? $this->faqIndex->search($query, $fetch) : []),
         ...($config->get('enable_resources') ? $this->resourceFinder->findResources($query, $fetch) : []),
       ];
     }
@@ -117,7 +119,7 @@ class FollowUpSearch {
       if ($url === '' || isset($exclude_urls[$url]) || isset($candidates[$url])) {
         continue;
       }
-      $candidates[$url] = $this->withListFields($item);
+      $candidates[$url] = self::withListFields($item);
     }
 
     $candidates = array_values($candidates);
@@ -126,7 +128,7 @@ class FollowUpSearch {
       ['items' => $candidates, 'meta' => $meta] = $this->reranker->rerank($query, $candidates);
     }
 
-    $relevant = array_filter($candidates, fn(array $item): bool => $this->fits($item, $in_context));
+    $relevant = array_filter($candidates, static fn(array $item): bool => self::fits($item, $in_context));
 
     return [
       'items' => array_slice(array_values($relevant), 0, $limit),
@@ -137,7 +139,7 @@ class FollowUpSearch {
   /**
    * Whether a page is relevant enough to show.
    */
-  protected function fits(array $item, bool $in_context): bool {
+  public static function fits(array $item, bool $in_context = FALSE): bool {
     $score = (float) ($item['score'] ?? 0);
     if (!is_numeric($item['voyage_score'] ?? NULL)) {
       return $score >= ($in_context ? self::MIN_SEARCH_SCORE_IN_CONTEXT : self::MIN_SEARCH_SCORE_ALONE);
@@ -149,9 +151,20 @@ class FollowUpSearch {
   }
 
   /**
+   * Leaves out the pages whose scores say they are about something else.
+   *
+   * A page without any score is kept: when both the vector search and the
+   * reranker are down there is nothing to judge a word match by.
+   */
+  public static function withoutWeak(array $items): array {
+    return array_values(array_filter($items, static fn($item): bool => is_array($item)
+      && (self::fits($item) || (!is_numeric($item['voyage_score'] ?? NULL) && !is_numeric($item['score'] ?? NULL)))));
+  }
+
+  /**
    * Gives an FAQ entry the title and description a resource list draws.
    */
-  protected function withListFields(array $item): array {
+  public static function withListFields(array $item): array {
     $item['title'] = (string) ($item['title'] ?? $item['question'] ?? '');
     if (trim((string) ($item['description'] ?? '')) === '' && !empty($item['answer'])) {
       $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));

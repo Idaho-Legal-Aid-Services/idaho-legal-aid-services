@@ -310,6 +310,7 @@
         'type',
         'message',
         'results',
+        'topic_pages',
         'guides',
         'guides_label',
         'generation',
@@ -1573,22 +1574,30 @@
     },
 
     /**
-     * Append a text paragraph to a message fragment.
+     * Append text to a message fragment, keeping its paragraphs and lines.
+     *
+     * An empty line starts a new paragraph, a single line break stays one.
      */
     appendMessageParagraph: function (container, text, className, emphasize) {
       if (typeof text !== 'string' || text === '') {
         return;
       }
 
-      var paragraph = this.createElement('p', className || '');
-      if (emphasize) {
-        var emphasis = document.createElement('em');
-        emphasis.textContent = text;
-        paragraph.appendChild(emphasis);
-      } else {
-        paragraph.textContent = text;
-      }
-      container.appendChild(paragraph);
+      var self = this;
+      text.split(/\n\s*\n/).forEach(function (block) {
+        if (block.trim() === '') {
+          return;
+        }
+        var paragraph = self.createElement('p', className || '');
+        var target = emphasize ? paragraph.appendChild(document.createElement('em')) : paragraph;
+        block.trim().split('\n').forEach(function (line, index) {
+          if (index > 0) {
+            target.appendChild(document.createElement('br'));
+          }
+          target.appendChild(document.createTextNode(line));
+        });
+        container.appendChild(paragraph);
+      });
     },
 
     /**
@@ -1660,6 +1669,10 @@
 
         case 'topic':
           fragment.appendChild(this.renderTopicInfo(response.topic, response.service_area_url));
+          var topicPages = this.renderTopicPages(response.topic_pages);
+          if (topicPages) {
+            fragment.appendChild(topicPages);
+          }
           break;
 
         case 'escalation':
@@ -2110,7 +2123,7 @@
     /**
      * Render resource results.
      */
-    renderResourceResults: function (results, fallbackUrl, fallbackLabel) {
+    renderResourceResults: function (results, fallbackUrl, fallbackLabel, listMode) {
       if (!results || results.length === 0) {
         var fallback = document.createElement('p');
         var label = fallbackLabel || Drupal.t('Browse all resources');
@@ -2119,7 +2132,7 @@
       }
 
       var self = this;
-      var mode = this.classifyResults(results);
+      var mode = listMode || this.classifyResults(results);
       var list = this.createElement('ul', 'resource-results');
 
       results.forEach(function (resource, index) {
@@ -2175,6 +2188,25 @@
         }
       });
       return list;
+    },
+
+    /**
+     * Render the pages about a topic, under the topic's own answer.
+     *
+     * The answer comes first, so no page is marked as the best match.
+     */
+    renderTopicPages: function (pages) {
+      var listed = (Array.isArray(pages) ? pages : []).filter(function (page) {
+        return page && page.title && page.url;
+      });
+      if (listed.length === 0) {
+        return null;
+      }
+
+      var fragment = document.createDocumentFragment();
+      fragment.appendChild(this.createElement('p', '', Drupal.t('Pages about this:')));
+      fragment.appendChild(this.renderResourceResults(listed, '', '', 'ambiguous'));
+      return fragment;
     },
 
     /**
