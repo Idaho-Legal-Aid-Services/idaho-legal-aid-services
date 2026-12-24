@@ -11,7 +11,11 @@ database:
     version: "10.6"
 use_dns_when_possible: true
 composer_version: "2"
-web_environment: []
+# The assistant searches like the hosted sites. Both need vector search, so they
+# do nothing where it is off, such as in CI. See docs/env-vars.md.
+web_environment:
+  - ILAS_PASSAGE_RETRIEVAL_MODE=on
+  - ILAS_PDF_PASSAGES_MODE=on
 corepack_enable: false
 
 # Key features of DDEV's config.yaml:

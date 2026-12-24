@@ -156,6 +156,11 @@ Use local-only files for local values. Do not commit real credentials.
   answer generation.
 - Keep `ILAS_VECTOR_SEARCH_ENABLED=0` by default and only set it to `1` when
   intentionally verifying vector rollout behavior.
+- To check the assistant's answers, search the way the hosted sites do:
+  `ILAS_VECTOR_SEARCH_ENABLED=1` and `ILAS_VOYAGE_ENABLED=0` in the local env
+  file. `.ddev/config.yaml` already switches page-text search and PDF offers on
+  (`ILAS_PASSAGE_RETRIEVAL_MODE`, `ILAS_PDF_PASSAGES_MODE`). With the reranker
+  on, a limit can look right locally and be wrong on the hosted sites.
 - Set `ILAS_LOCAL_BROWSER_OBSERVABILITY=1` only if you intentionally want local
   browser injection when the corresponding secrets exist
 
