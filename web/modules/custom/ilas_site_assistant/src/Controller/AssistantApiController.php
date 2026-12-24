@@ -1564,13 +1564,11 @@ class AssistantApiController extends ControllerBase {
       $response['results'] = FollowUpSearch::withoutWeak($response['results']);
     }
     elseif (($response['type'] ?? '') === 'topic') {
-      $pages = array_map(FollowUpSearch::withListFields(...), FollowUpSearch::withoutWeak($response['results']));
       $response['topic_pages'] = array_map(static fn(array $page): array => [
         'id' => (string) ($page['id'] ?? $page['paragraph_id'] ?? ''),
-        'title' => $page['title'],
+        'title' => (string) ($page['title'] ?? $page['question'] ?? ''),
         'url' => (string) ($page['url'] ?? ''),
-        'description' => (string) ($page['description'] ?? ''),
-      ], array_slice($pages, 0, 3));
+      ], array_slice(FollowUpSearch::withoutWeak($response['results']), 0, 3));
     }
 
     return $response;
@@ -3297,7 +3295,7 @@ class AssistantApiController extends ControllerBase {
       // FAQs share a word with the question.
       $hours_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
         && $application_request === NULL && $routing_override_intent === NULL
-        && $this->isAboutOurHours($user_message, $server_history);
+        && ContactReplyBuilder::asksForHours($user_message);
 
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
@@ -8274,20 +8272,11 @@ class AssistantApiController extends ControllerBase {
     if (($intent['source'] ?? '') === 'hours_request'
       && !ContactReplyBuilder::namesAdviceLine($message)
       && $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message) === NULL) {
-      $hours = $builder->hours(ContactReplyBuilder::asksAboutCalling($message));
       return $reply + [
-        'message' => $hours['message'],
+        'message' => $builder->hours(ContactReplyBuilder::asksAboutCalling($message))['message'],
         'reason_code' => ContactReplyBuilder::REASON_HOURS,
         'cta' => $this->t('Find Offices'),
-        // A click sends the label, which names the office. Every button needs
-        // an action of its own: the same action twice counts as a repeat.
-        'topic_suggestions' => array_map(fn(string $slug, string $office): array => [
-          'label' => $this->t('@office office', ['@office' => $office]),
-          'action' => 'office_hours:' . $slug,
-        ], array_keys($hours['offices']), $hours['offices']),
-        'links' => $hours['offices'] === []
-          ? [$call_advice_line, $apply, ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices']]
-          : [$call_advice_line],
+        'links' => [$call_advice_line],
       ];
     }
 
@@ -8305,21 +8294,6 @@ class AssistantApiController extends ControllerBase {
     }
 
     return NULL;
-  }
-
-  /**
-   * Whether a message asks for our hours, or answers "Which office?".
-   */
-  protected function isAboutOurHours(string $message, array $server_history): bool {
-    if (ContactReplyBuilder::asksForHours($message)) {
-      return TRUE;
-    }
-
-    $previous = $server_history === [] ? [] : $server_history[array_key_last($server_history)];
-    return is_array($previous)
-      && ($previous['reason_code'] ?? NULL) === ContactReplyBuilder::REASON_HOURS
-      && str_word_count($message) <= 5
-      && $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message) !== NULL;
   }
 
   /**

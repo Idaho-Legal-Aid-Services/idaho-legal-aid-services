@@ -136,7 +136,7 @@ class FollowUpSearch {
   /**
    * Gives an FAQ entry the title and description a resource list draws.
    */
-  public static function withListFields(array $item): array {
+  private static function withListFields(array $item): array {
     $item['title'] = (string) ($item['title'] ?? $item['question'] ?? '');
     if (trim((string) ($item['description'] ?? '')) === '' && !empty($item['answer'])) {
       $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(PlainReplyText::withoutTags((string) $item['answer']), ENT_QUOTES | ENT_HTML5)));

@@ -474,23 +474,16 @@ final class ContactReplyBuilderTest extends TestCase {
   }
 
   /**
-   * The hours reply gives the line's hours and asks which office.
+   * The hours reply gives the line's hours and points to the offices.
    */
   public function testHours(): void {
-    $reply = $this->builder()->hours();
+    $line = 'The Legal Advice Line takes calls Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time. Call 208-746-7541. The line is closed on holidays.';
+
     $this->assertSame(
-      "The Legal Advice Line takes calls Monday to Wednesday, 10:00 a.m. to 1:30 p.m. Mountain time. Call 208-746-7541. The line is closed on holidays.\n\n"
-      . 'Each office has its own hours. Which office do you want to visit?',
-      $reply['message'],
+      $line . "\n\nEach office has its own hours. You can find them on the page of the office.",
+      $this->builder()->hours()['message'],
     );
-    // Nampa's details were withheld, so it is not offered.
-    $this->assertSame(['boise' => 'Boise', 'coeur_dalene' => "Coeur d'Alene", 'lewiston' => 'Lewiston'], $reply['offices']);
-
-    $calls = $this->builder()->hours(TRUE);
-    $this->assertStringNotContainsString('office', $calls['message']);
-    $this->assertSame([], $calls['offices']);
-
-    $this->assertStringEndsWith('You can find them on the page of the office.', $this->builder([])->hours()['message']);
+    $this->assertSame($line, $this->builder()->hours(TRUE)['message']);
   }
 
 }

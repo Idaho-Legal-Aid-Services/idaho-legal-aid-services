@@ -283,39 +283,25 @@ class ContactReplyBuilder {
    * Answers "What are your hours?".
    *
    * The advice line and the offices keep different hours, and so does each
-   * office, so the reply gives the line's hours and asks which office.
+   * office, so the reply gives the line's hours and points to the offices.
    *
    * @param bool $calls_only
    *   TRUE when the question is only about calling.
    *
-   * @return array{message: string, offices: array<string, string>, source_url: string}
-   *   The message, the names of the offices to choose from by slug, and the
-   *   page the reply rests on.
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
    */
   public function hours(bool $calls_only = FALSE): array {
-    $paragraphs = [
-      self::plain($this->t('The Legal Advice Line takes calls @hours. Call @phone. The line is closed on holidays.', [
-        '@hours' => $this->adviceLineHours(),
-        '@phone' => $this->adviceLinePhone(),
-      ])),
-    ];
+    $message = self::plain($this->t('The Legal Advice Line takes calls @hours. Call @phone. The line is closed on holidays.', [
+      '@hours' => $this->adviceLineHours(),
+      '@phone' => $this->adviceLinePhone(),
+    ]));
     if ($calls_only) {
-      return ['message' => $paragraphs[0], 'offices' => [], 'source_url' => self::ADVICE_LINE_URL];
+      return ['message' => $message, 'source_url' => self::ADVICE_LINE_URL];
     }
-
-    $offices = [];
-    foreach ($this->offices?->all() ?? [] as $slug => $office) {
-      if (empty($office['poisoned']) && ($office['hours'] ?? '') !== '') {
-        $offices[(string) $slug] = (string) $office['name'];
-      }
-    }
-    $paragraphs[] = self::plain($offices === []
-      ? $this->t('Each office has its own hours. You can find them on the page of the office.')
-      : $this->t('Each office has its own hours. Which office do you want to visit?'));
 
     return [
-      'message' => implode("\n\n", $paragraphs),
-      'offices' => $offices,
+      'message' => $message . "\n\n" . self::plain($this->t('Each office has its own hours. You can find them on the page of the office.')),
       'source_url' => self::OFFICES_URL,
     ];
   }

@@ -32,7 +32,7 @@ test('a topic lists its pages under the answer', async () => {
     type: 'topic',
     message: 'Information about divorce in Idaho.',
     results: [{ question: 'Only cited', url: '/faq#cited' }],
-    topic_pages: [{ title: 'Divorce Forms', url: '/divorce/forms', description: 'Court forms.' }],
+    topic_pages: [{ title: 'Divorce Forms', url: '/divorce/forms' }],
     buttons: [],
   });
   const links = [...reply.querySelectorAll('.resource-results a')];
