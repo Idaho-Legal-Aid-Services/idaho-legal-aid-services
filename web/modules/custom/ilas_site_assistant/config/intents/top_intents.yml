@@ -659,7 +659,11 @@ intents:
     synonyms:
       - what do you do
       - who are you
-      - about
+      # Not "about" alone: it is in "what about that" and "a question about".
+      - about you
+      - about us
+      - about ilas
+      - about idaho legal aid
       - que hacen
 
   meta_information:
