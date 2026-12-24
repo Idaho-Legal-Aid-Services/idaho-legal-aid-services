@@ -26,6 +26,12 @@ updates:
         update-types:
           - minor
           - patch
+    # js-yaml 5 reads the eval files the same but writes them differently, which
+    # would rewrite the generated test files for no gain while 4.x is maintained
+    # (December 2026). Security updates are not affected by this rule.
+    ignore:
+      - dependency-name: "js-yaml"
+        update-types: ["version-update:semver-major"]
 
   # ------------------------------------------------- npm: b5subtheme (theme)
   # Build tooling: laravel-mix/webpack, sass, purgecss. Holds the majority of
@@ -42,6 +48,17 @@ updates:
         update-types:
           - minor
           - patch
+    # Major versions turned down on purpose (December 2026). Security updates
+    # are not affected by these rules.
+    #   sass-loader 17: writes a byte order mark after the font import, so the
+    #     first selector of the compiled CSS no longer matches anything.
+    #   Font Awesome 7: a redesign (new shapes, every icon 1.25em wide), not a
+    #     fix. Take it as a design change, with the pages looked at.
+    ignore:
+      - dependency-name: "sass-loader"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@fortawesome/fontawesome-free"
+        update-types: ["version-update:semver-major"]
 
   # -------------------------------------------- npm: promptfoo-evals (evals)
   - package-ecosystem: npm
@@ -55,6 +72,12 @@ updates:
         update-types:
           - minor
           - patch
+    # js-yaml 5 reads the eval files the same but writes them differently, which
+    # would rewrite the generated test files for no gain while 4.x is maintained
+    # (December 2026). Security updates are not affected by this rule.
+    ignore:
+      - dependency-name: "js-yaml"
+        update-types: ["version-update:semver-major"]
 
   # ----------------------------------------------------------------- composer
   # Drupal core + contrib. This is the only ecosystem that actually ships to

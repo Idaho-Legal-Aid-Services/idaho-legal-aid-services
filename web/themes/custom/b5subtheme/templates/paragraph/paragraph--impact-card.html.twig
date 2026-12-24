@@ -24,24 +24,22 @@
   'impact-card--' ~ color
 ] %}
 
-{# Plain-text accessible name — rendered field markup may include CKEditor wrappers. #}
+{# Plain-text title — rendered field markup may include CKEditor wrappers. #}
 {% set card_title = content.field_topic_title|render|striptags|trim %}
-{% set card_aria_label = card_title
-  ? '@title: show details'|t({'@title': card_title})
-  : 'Show details'|t %}
 
 {# Stable id so the trigger's aria-controls points at the back face. #}
 {% set back_id = 'impact-card-back-' ~ paragraph.id() %}
 
 <div{{ attributes.addClass(classes) }}>
   <div class="card-inner">
-    {# Front of card — the trigger button is the ONLY interactive element on this face. #}
+    {# Front of card — the trigger button is the ONLY interactive element on this face.
+       It has no aria-label on purpose: its spoken name is the visible text, number
+       included, plus "Show details" (WCAG 2.5.3). #}
     <div class="card-front">
       <button type="button"
               class="impact-card__trigger"
               aria-expanded="false"
-              aria-controls="{{ back_id }}"
-              aria-label="{{ card_aria_label }}">
+              aria-controls="{{ back_id }}">
         <span class="impact-card__content">
           <span class="impact-card__title">
             {{ content.field_topic_title }}
@@ -50,6 +48,7 @@
             {{ content.field_topic_description }}
           </span>
         </span>
+        <span class="visually-hidden">{{ 'Show details'|t }}</span>
       </button>
     </div>
 

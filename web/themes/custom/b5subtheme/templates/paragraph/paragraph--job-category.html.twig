@@ -227,7 +227,7 @@
                 <div class="job-category__header-apply">
                   <a href="/eapplication?job={{ job.uuid.value }}"
                      class="btn btn-primary"
-                     aria-label="{{ 'Apply for %title% position'|t|replace({'%title%': job.field_accordion_title.value}) }}">
+                     aria-label="Apply Now: {{ job.field_accordion_title.value }}">
                     <span class="job-category__apply-text">Apply Now</span>
                     <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
                   </a>
@@ -277,7 +277,7 @@
                       <div class="job-category__apply">
                         <a href="/eapplication?job={{ job.uuid.value }}"
                            class="btn btn-primary btn-lg"
-                           aria-label="{{ 'Apply for %title% position'|t|replace({'%title%': job.field_accordion_title.value}) }}">
+                           aria-label="Apply Now: {{ job.field_accordion_title.value }}">
                           Apply Now
                           <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
                         </a>

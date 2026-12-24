@@ -58,9 +58,8 @@
     "node": ">=22.22.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.10.2",
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
-    "jest-environment-jsdom": "^30.3.0",
     "js-yaml": "^4.3.3",
     "jsdom": "^29.0.1",
     "promptfoo": "^0.126.0"
