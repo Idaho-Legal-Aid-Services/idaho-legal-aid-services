@@ -305,6 +305,41 @@ class AssistantMultiTurnFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * "Anything else?" after a crisis reply repeats the crisis numbers.
+   *
+   * The debt question before it must not take over.
+   */
+  public function testAnythingElseAfterACrisisRepeatsTheNumbers(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+    $convId = \Drupal::service('uuid')->generate();
+
+    $this->sendAnonymousMessage($cookies, $token, 'a debt collector is suing me', $convId);
+    $this->sendAnonymousMessage($cookies, $token, 'I am thinking about suicide', $convId);
+    $reply = $this->sendAnonymousMessage($cookies, $token, 'anything else?', $convId);
+
+    $this->assertSame('crisis_follow_up', $reply['reason_code'] ?? NULL);
+    $this->assertStringContainsString('988', $reply['message'] ?? '');
+    $this->assertContains('tel:988', array_column($reply['buttons'] ?? [], 'url'));
+    $this->assertDoesNotMatchRegularExpression('/debt|collector/', $this->responseText($reply));
+  }
+
+  /**
+   * A topic left with "different question" does not come back later.
+   */
+  public function testALeftTopicDoesNotComeBack(): void {
+    $this->clearMessageFloodEvents();
+    [$cookies, $token] = $this->getAnonymousSessionCookiesAndToken();
+    $convId = \Drupal::service('uuid')->generate();
+
+    $this->sendAnonymousMessage($cookies, $token, 'I got an eviction notice', $convId);
+    $this->sendAnonymousMessage($cookies, $token, 'different question: how do I change my name', $convId);
+    $text = $this->responseText($this->sendAnonymousMessage($cookies, $token, 'how much does it cost', $convId));
+
+    $this->assertDoesNotMatchRegularExpression('/evict|landlord|tenant|housing/', $text);
+  }
+
+  /**
    * Thanks followed by a new question is answered as the question.
    */
   public function testThanksThenNewQuestionIsAnswered(): void {

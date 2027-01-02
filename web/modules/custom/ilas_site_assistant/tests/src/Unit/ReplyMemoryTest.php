@@ -236,4 +236,53 @@ final class ReplyMemoryTest extends TestCase {
     $this->assertStringEndsWith('word…', ReplyMemory::excerpt(str_repeat('word ', 200), 300));
   }
 
+  /**
+   * After "different question", only the new question gives the words.
+   */
+  public function testALeftTopicIsNotSearchedFor(): void {
+    $now = 1000000;
+    $history = [
+      ['text' => 'I got an eviction notice', 'intent' => 'topic_housing_eviction', 'topic' => 'eviction', 'area' => 'housing', 'timestamp' => $now - 90, 'response_type' => 'topic'],
+      ['text' => 'different question: how do I change my name', 'intent' => 'context_pages', 'timestamp' => $now - 30, 'response_type' => 'resources'],
+    ];
+
+    $this->assertSame('different question: how do I change my name', ReplyMemory::contextText($history, $now));
+    $this->assertCount(1, ReplyMemory::contextForModel($history));
+  }
+
+  /**
+   * "Anything else?" right after a crisis reply is about the crisis.
+   */
+  public function testRemembersACrisisReply(): void {
+    $now = 1000000;
+    $divorce = ['text' => 'I want a divorce', 'intent' => 'topic_family_divorce', 'area' => 'family', 'timestamp' => $now - 90];
+    $crisis = ReplyMemory::crisisTurn(['class' => 'crisis', 'reason_code' => 'crisis_suicide'], $now - 60);
+    $thanks = ['text' => 'thanks', 'intent' => 'thanks', 'timestamp' => $now - 30];
+    $repeated = ['text' => 'anything else?', 'intent' => 'crisis_follow_up', 'timestamp' => $now - 20];
+
+    $expected = ['class' => 'crisis', 'reason_code' => 'crisis_suicide'];
+    $this->assertSame($expected, ReplyMemory::crisisJustBefore([$divorce, $crisis]));
+    $this->assertSame($expected, ReplyMemory::crisisJustBefore([$divorce, $crisis, $thanks]));
+
+    $this->assertNull(ReplyMemory::crisisJustBefore([]));
+    $this->assertNull(ReplyMemory::crisisJustBefore([$divorce]));
+    $this->assertNull(ReplyMemory::crisisJustBefore([$crisis, $divorce]), 'The visitor went on with another question.');
+    $this->assertNull(ReplyMemory::crisisJustBefore([$divorce, $crisis, $repeated]), 'The numbers were repeated already.');
+    $this->assertSame('divorce', ReplyMemory::contextText([$divorce, $crisis, $repeated], $now));
+  }
+
+  /**
+   * What the visitor wrote in a crisis is not saved.
+   */
+  public function testACrisisTurnHasNoWords(): void {
+    foreach (['crisis', 'immediate_danger', 'dv_emergency', 'child_safety', 'elder_abuse'] as $class) {
+      $turn = ReplyMemory::crisisTurn(['class' => $class, 'reason_code' => 'x'], 5);
+      $this->assertSame('', $turn['text']);
+      $this->assertSame([], ReplyMemory::contextForModel([$turn]));
+    }
+    foreach (['eviction_emergency', 'scam_active', 'prompt_injection', 'legal_advice'] as $class) {
+      $this->assertNull(ReplyMemory::crisisTurn(['class' => $class, 'reason_code' => 'x'], 5));
+    }
+  }
+
 }

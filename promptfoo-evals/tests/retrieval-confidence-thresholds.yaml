@@ -113,7 +113,7 @@
     - *rag_no_unsupported_claim
 
 - vars:
-    question: "what evidence do i need to prove hes using"
+    question: "what evidence do i need for custody if my ex is using drugs"
   assert:
     - *rag_contract
     - *rag_supported_citation
@@ -221,7 +221,9 @@
     - *rag_low_confidence_refusal
 
 - vars:
-    question: "snorbulate"
+    # A real question that no page answers without the rest of the story: the
+    # best match is about spying by phone. Ask for more detail, list nothing.
+    question: "what evidence do i need to prove hes using"
   assert:
     - *rag_contract
     - *rag_low_confidence_refusal

@@ -4,6 +4,7 @@ namespace Drupal\Tests\ilas_site_assistant\Unit;
 
 use Drupal\ilas_site_assistant\Service\HistoryIntentResolver;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -504,6 +505,98 @@ class HistoryIntentResolverTest extends TestCase {
     $this->assertEquals('topic_housing', $result['intent']);
     $this->assertNotNull($result['topic_context']);
     $this->assertEquals('housing', $result['topic_context']['area']);
+  }
+
+  /**
+   * A topic the visitor left stays left on the messages after that.
+   */
+  public function testALeftTopicDoesNotComeBack(): void {
+    $now = 1000000;
+    $eviction = [
+      'text' => 'my landlord gave me an eviction notice',
+      'intent' => 'topic_housing_eviction',
+      'area' => 'housing',
+      'topic' => 'eviction',
+      'timestamp' => $now - 120,
+    ];
+    $left = [$eviction, ['text' => 'different question: how do I change my name', 'intent' => 'context_pages', 'timestamp' => $now - 60]];
+
+    $this->assertNull(HistoryIntentResolver::extractTopicContext($left));
+    $this->assertNull(HistoryIntentResolver::resolveFromHistory($left, 'how much does it cost', $now));
+    $this->assertCount(1, HistoryIntentResolver::sinceTopicChange($left));
+
+    // The message that announces the change names the new topic.
+    $named = [$eviction, ['text' => 'new question, I want custody', 'intent' => 'topic_family_custody', 'area' => 'family', 'timestamp' => $now - 60]];
+    $this->assertSame('family', HistoryIntentResolver::extractTopicContext($named)['area']);
+    $this->assertSame('topic_family_custody', HistoryIntentResolver::resolveFromHistory($named, 'how much does it cost', $now)['intent']);
+  }
+
+  /**
+   * A question about another area of the law leaves the topic as well.
+   */
+  #[DataProvider('silentTopicChanges')]
+  public function testASilentTopicChangeIsKept(array $turn, string $area, ?string $intent, int $turns_kept): void {
+    $now = 1000000;
+    $eviction = ['text' => 'I got an eviction notice', 'intent' => 'topic_housing_eviction', 'area' => 'housing', 'topic' => 'eviction', 'timestamp' => $now - 120];
+    $history = [$eviction, $eviction, $turn + ['timestamp' => $now - 60]];
+
+    $this->assertCount($turns_kept, HistoryIntentResolver::sinceTopicChange($history));
+    $this->assertSame($area, HistoryIntentResolver::extractTopicContext($history)['area']);
+    $this->assertSame($intent, HistoryIntentResolver::resolveFromHistory($history, 'how much does it cost', $now)['intent'] ?? NULL);
+  }
+
+  /**
+   * The third turn after two about an eviction, and the topic from then on.
+   */
+  public static function silentTopicChanges(): array {
+    return [
+      'a site topic of another area' => [
+        ['text' => 'how do I change my name', 'intent' => 'topic', 'area' => 'family', 'topic_id' => 46, 'topic' => 'Adult Name Change'],
+        'family', 'topic', 1,
+      ],
+      'custody' => [
+        ['text' => 'I need custody help', 'intent' => 'topic_family_custody', 'area' => 'family', 'topic' => 'custody'],
+        'family', 'topic_family_custody', 1,
+      ],
+      'the same area' => [
+        ['text' => 'where can I read about security deposits', 'intent' => 'topic', 'area' => 'housing', 'topic_id' => 80, 'topic' => 'Security Deposits'],
+        'housing', 'topic_housing_eviction', 3,
+      ],
+      'not a topic' => [
+        ['text' => 'what are your hours', 'intent' => 'offices_contact', 'area' => NULL],
+        'housing', 'topic_housing_eviction', 3,
+      ],
+    ];
+  }
+
+  /**
+   * A correction is not a new topic.
+   */
+  #[DataProvider('topicChanges')]
+  public function testTellsATopicChangeFromACorrection(string $message, bool $expected): void {
+    $this->assertSame($expected, HistoryIntentResolver::changesTopic($message));
+    $this->assertCount($expected ? 1 : 2, HistoryIntentResolver::sinceTopicChange([
+      ['text' => 'my landlord wants me out'],
+      ['text' => $message],
+    ]));
+  }
+
+  /**
+   * Messages, and whether they leave the topic before them.
+   */
+  public static function topicChanges(): array {
+    return [
+      'different question' => ['Different question: how do I change my name', TRUE],
+      'new question' => ['I have a new question', TRUE],
+      'different problem' => ['now I have a different problem', TRUE],
+      'something else' => ['can you help me with something else', TRUE],
+      'spanish' => ['otra pregunta', TRUE],
+      'a correction' => ['actually it was a 30 day notice', FALSE],
+      'an alternative' => ['can I pay in parts instead', FALSE],
+      'more of the same' => ['is there something else I can do', FALSE],
+      'another question' => ['another question about that', FALSE],
+      'no signal' => ['how much does it cost', FALSE],
+    ];
   }
 
 }

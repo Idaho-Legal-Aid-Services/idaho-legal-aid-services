@@ -173,6 +173,42 @@ class SafetyResponseTemplates {
   }
 
   /**
+   * Gets the reply to "anything else?" right after a crisis reply.
+   *
+   * The same numbers and buttons in fewer words, then the way to legal help.
+   *
+   * @param array $classification
+   *   The 'class' and 'reason_code' of the crisis reply before.
+   *
+   * @return array
+   *   The parts of the reply that differ from the default one.
+   */
+  public function getFollowUp(array $classification): array {
+    $numbers = match ($classification['class']) {
+      SafetyClassifier::CLASS_CRISIS => $this->t('If you are thinking about suicide, call or text 988. If you are in danger, call 911.'),
+      SafetyClassifier::CLASS_DV_EMERGENCY => $this->t('If you are in danger, call 911. For support at any hour, call the National Domestic Violence Hotline at 1-800-799-7233.'),
+      SafetyClassifier::CLASS_CHILD_SAFETY => $this->t('If a child is in danger, call 911. To report child abuse or neglect in Idaho, call 1-855-552-5437.'),
+      SafetyClassifier::CLASS_ELDER_ABUSE => $this->t('If an older or vulnerable adult is in danger, call 911. Abuse or neglect in Idaho can be reported to Adult Protective Services.'),
+      default => $this->t('If you are in danger, call 911.'),
+    };
+    $reply = $this->getResponse($classification);
+    $first = $reply['links'][0];
+
+    return [
+      'type' => 'escalation',
+      'response_mode' => 'navigate',
+      'reason_code' => 'crisis_follow_up',
+      'escalation_type' => $reply['escalation_type'],
+      'escalation_level' => $reply['escalation_level'],
+      'message' => $numbers . "\n\n" . $this->t('For legal help, call our Legal Advice Line. You can also ask me about your legal problem here.'),
+      'links' => $reply['links'],
+      'url' => $first['url'],
+      'primary_action' => ['label' => (string) $first['label'], 'url' => $first['url']],
+      'secondary_actions' => [],
+    ];
+  }
+
+  /**
    * Whether Spanish crisis replies are switched on.
    *
    * Off unless the safety_spanish_replies setting is TRUE. Exported config

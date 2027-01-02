@@ -394,6 +394,9 @@ class TopicRouter {
     $message = preg_replace('/[^\w\s\-]/u', '', $message);
     // Normalize whitespace.
     $message = preg_replace('/\s+/', ' ', $message);
+    // Ada County is a place, not the disability law ADA. As one word it matches
+    // no topic, like the other counties.
+    $message = preg_replace('/\bada (county|co)\b/', 'ada-$1', $message);
     return $message;
   }
 

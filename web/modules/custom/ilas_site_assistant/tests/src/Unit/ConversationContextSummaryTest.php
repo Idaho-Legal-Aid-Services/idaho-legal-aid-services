@@ -155,4 +155,69 @@ final class ConversationContextSummaryTest extends TestCase {
     $this->assertNull($intent);
   }
 
+  /**
+   * A topic the visitor left is not continued, but facts about them are kept.
+   */
+  public function testALeftTopicIsForgotten(): void {
+    $service = new ConversationContextSummary();
+    $summary = $service->summarizeTurn(
+      'I got a 3 day eviction notice in Ada County',
+      ['type' => 'topic_housing_eviction', 'area' => 'housing', 'topic' => 'eviction'],
+      ['type' => 'topic'],
+    );
+    $this->assertSame('housing', $summary['service_area']);
+
+    $summary = $service->summarizeTurn(
+      'different question: how do I change my name',
+      ['type' => 'context_pages', 'source' => 'search_after_unsorted'],
+      ['type' => 'resources'],
+      $summary,
+    );
+
+    $this->assertSame('', $summary['service_area']);
+    $this->assertSame('', $summary['current_topic']);
+    $this->assertSame('', $summary['deadline_or_notice']);
+    $this->assertSame('ada', $summary['county']);
+    $this->assertNull($service->buildContinuationIntent('what should I do next', ['type' => 'unknown'], $summary));
+  }
+
+  /**
+   * A question about another area of the law replaces the topic.
+   */
+  public function testASilentTopicChangeReplacesTheTopic(): void {
+    $service = new ConversationContextSummary();
+    $summary = $service->summarizeTurn(
+      'I got a 3 day eviction notice',
+      ['type' => 'topic_housing_eviction', 'area' => 'housing', 'topic' => 'eviction'],
+      ['type' => 'topic'],
+    );
+    $same_area = $service->summarizeTurn(
+      'where can I read about security deposits',
+      ['type' => 'topic', 'topic' => 'Security Deposits', 'topic_area' => 'housing'],
+      ['type' => 'topic'],
+      $summary,
+    );
+    $this->assertSame('housing_eviction', $same_area['current_topic']);
+    $this->assertSame('eviction_notice', $same_area['deadline_or_notice']);
+
+    $other_area = $service->summarizeTurn(
+      'how do I change my name',
+      ['type' => 'topic', 'topic' => 'Adult Name Change', 'topic_area' => 'family'],
+      ['type' => 'topic'],
+      $summary,
+    );
+    $this->assertSame('family', $other_area['service_area']);
+    $this->assertSame('', $other_area['current_topic']);
+    $this->assertSame('', $other_area['deadline_or_notice']);
+  }
+
+  /**
+   * Ada County says where someone lives, not that they have a disability.
+   */
+  public function testAdaCountyIsNotADisability(): void {
+    $service = new ConversationContextSummary();
+    $this->assertFalse($service->extractMessageFacts('I live in Ada County')['household_context']['disability_mentioned']);
+    $this->assertTrue($service->extractMessageFacts('is that against the ADA')['household_context']['disability_mentioned']);
+  }
+
 }

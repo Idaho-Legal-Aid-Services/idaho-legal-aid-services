@@ -88,7 +88,20 @@ final class ReplyMemory {
    *
    * "Tell me more about the second one" is not what the conversation is about.
    */
-  private const EMPTY_INTENTS = ['greeting', 'thanks', 'shown_page', 'more_pages', 'ui_troubleshooting'];
+  private const EMPTY_INTENTS = ['greeting', 'thanks', 'shown_page', 'more_pages', 'crisis_follow_up', 'ui_troubleshooting'];
+
+  /**
+   * Safety replies about someone in danger.
+   *
+   * The others are about a topic (an eviction, a scam) or are refusals.
+   */
+  private const CRISIS_CLASSES = [
+    SafetyClassifier::CLASS_CRISIS,
+    SafetyClassifier::CLASS_IMMEDIATE_DANGER,
+    SafetyClassifier::CLASS_DV_EMERGENCY,
+    SafetyClassifier::CLASS_CHILD_SAFETY,
+    SafetyClassifier::CLASS_ELDER_ABUSE,
+  ];
 
   /**
    * Returns the pages a reply lists, in the order the visitor sees them.
@@ -208,6 +221,58 @@ final class ReplyMemory {
   }
 
   /**
+   * Returns the turn to save after a crisis reply, or NULL for other replies.
+   *
+   * What the visitor wrote is left out: only the kind of reply is needed, and
+   * it expires with the conversation.
+   *
+   * @param array $classification
+   *   The SafetyClassifier result.
+   * @param int $now
+   *   The current time.
+   */
+  public static function crisisTurn(array $classification, int $now): ?array {
+    $class = (string) ($classification['class'] ?? '');
+    if (!in_array($class, self::CRISIS_CLASSES, TRUE)) {
+      return NULL;
+    }
+
+    return [
+      'role' => 'user',
+      'text' => '',
+      'intent' => 'urgent_safety',
+      'route_source' => 'safety_exit',
+      'timestamp' => $now,
+      'response_type' => 'escalation',
+      'safety_class' => $class,
+      'reason_code' => (string) ($classification['reason_code'] ?? ''),
+    ];
+  }
+
+  /**
+   * Returns the crisis the last reply was about, or NULL.
+   *
+   * A "thanks" in between does not count. Anything else the visitor asked
+   * does, and so does a reply that repeated the numbers already.
+   *
+   * @return array{class: string, reason_code: string}|null
+   *   What SafetyResponseTemplates needs to know of the crisis.
+   */
+  public static function crisisJustBefore(array $history): ?array {
+    foreach (array_reverse($history) as $turn) {
+      if (is_array($turn) && in_array($turn['intent'] ?? '', ['greeting', 'thanks'], TRUE)) {
+        continue;
+      }
+      $class = is_array($turn) ? (string) ($turn['safety_class'] ?? '') : '';
+      return in_array($class, self::CRISIS_CLASSES, TRUE)
+        ? ['class' => $class, 'reason_code' => (string) ($turn['reason_code'] ?? '')]
+        : NULL;
+    }
+
+    return NULL;
+  }
+
+  /**
    * Returns the start of a page's text, ending at a full sentence.
    */
   public static function excerpt(string $text, int $length = 600): string {
@@ -252,6 +317,7 @@ final class ReplyMemory {
       return '';
     }
 
+    $history = HistoryIntentResolver::sinceTopicChange($history);
     $topic = self::topicWords($history);
     if ($topic !== '') {
       return $topic;
@@ -323,7 +389,7 @@ final class ReplyMemory {
    */
   public static function contextForModel(array $history): array {
     $turns = [];
-    foreach (array_slice($history, -self::CONTEXT_TURNS) as $turn) {
+    foreach (array_slice(HistoryIntentResolver::sinceTopicChange($history), -self::CONTEXT_TURNS) as $turn) {
       $visitor = is_array($turn) ? trim((string) ($turn['text'] ?? '')) : '';
       if ($visitor === '' || self::isGuarded($turn)) {
         continue;

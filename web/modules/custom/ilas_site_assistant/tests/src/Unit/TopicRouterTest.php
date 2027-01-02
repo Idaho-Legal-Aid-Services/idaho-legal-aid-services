@@ -280,6 +280,10 @@ class TopicRouterTest extends TestCase {
       ['cat'],
       ['weather'],
       ['basketball'],
+      // A county, not the disability law.
+      ['Ada County'],
+      ["I'm in Ada County"],
+      ['ada county, idaho'],
     ];
   }
 

@@ -16,6 +16,7 @@ use Drupal\ilas_site_assistant\Controller\AssistantApiController;
 use Drupal\ilas_site_assistant\Service\AcronymExpander;
 use Drupal\ilas_site_assistant\Service\AnalyticsLogger;
 use Drupal\ilas_site_assistant\Service\AssistantFlowRunner;
+use Drupal\ilas_site_assistant\Service\ConversationContextSummary;
 use Drupal\ilas_site_assistant\Service\Disambiguator;
 use Drupal\ilas_site_assistant\Service\FallbackGate;
 use Drupal\ilas_site_assistant\Service\FaqIndex;
@@ -27,7 +28,10 @@ use Drupal\ilas_site_assistant\Service\NavigationIntent;
 use Drupal\ilas_site_assistant\Service\PolicyFilter;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\ResourceFinder;
+use Drupal\ilas_site_assistant\Service\ResponseGrounder;
 use Drupal\ilas_site_assistant\Service\RetrievalAugmenter;
+use Drupal\ilas_site_assistant\Service\SafetyClassifier;
+use Drupal\ilas_site_assistant\Service\SafetyResponseTemplates;
 use Drupal\ilas_site_assistant\Service\SelectionRegistry;
 use Drupal\ilas_site_assistant\Service\SelectionStateStore;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
@@ -45,8 +49,8 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * Whole conversations in which a message leans on the assistant's last reply.
  *
- * The router, the gate, the policy filter and the follow-up search are real;
- * only the search index and the language model are replaced.
+ * The router, the gate, the safety and policy filters and the follow-up search
+ * are real; only the search index and the language model are replaced.
  */
 #[Group('ilas_site_assistant')]
 final class ConversationMemoryContractTest extends TestCase {
@@ -106,7 +110,7 @@ final class ConversationMemoryContractTest extends TestCase {
       'enable_logging' => FALSE,
       'langfuse.environment' => 'test',
       'langfuse.enabled' => FALSE,
-      'retrieve_first' => ['enabled' => TRUE, 'intent_types' => ['topic'], 'max_results' => 3],
+      'retrieve_first' => ['enabled' => TRUE, 'intent_types' => ['topic', 'escalation'], 'max_results' => 3],
     ];
     $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(
@@ -219,6 +223,49 @@ final class ConversationMemoryContractTest extends TestCase {
     $this->assertStringContainsString('Garnishment', $reply['message']);
     $this->assertStringNotContainsString('You should', $reply['message']);
     $this->assertContains('/faq#garnishment', array_column($reply['buttons'], 'url'));
+  }
+
+  /**
+   * After "different question", the old topic stays out of the search.
+   */
+  public function testALeftTopicStaysLeft(): void {
+    $this->say('a debt collector is suing me');
+    $this->say('different question: what does plaintiff mean');
+    $reply = $this->say('and defendant');
+
+    $this->assertSame(['/faq#words'], array_column($reply['results'] ?? [], 'url'));
+  }
+
+  /**
+   * "Anything else?" after a crisis reply repeats the numbers, once.
+   */
+  public function testAnythingElseAfterACrisisRepeatsTheNumbers(): void {
+    $this->say('a debt collector is suing me');
+    $crisis = $this->say('I want to kill myself');
+    $this->assertSame('crisis', $crisis['escalation_type']);
+
+    $reply = $this->say('anything else?');
+    $this->assertSame('escalation', $reply['type']);
+    $this->assertStringContainsString('988', $reply['message']);
+    $this->assertStringContainsString('911', $reply['message']);
+    $this->assertStringContainsString('Legal Advice Line', $reply['message']);
+    $this->assertSame([], $reply['results'] ?? []);
+    $this->assertSame(['tel:988', 'tel:911', '/Legal-Advice-Line'], array_slice(array_column($reply['buttons'], 'url'), 0, 3));
+
+    $this->assertStringNotContainsString('988', $this->say('anything else?')['message']);
+  }
+
+  /**
+   * No pages come with the repeated numbers, whatever the search finds.
+   */
+  public function testNoPagesComeWithTheRepeatedNumbers(): void {
+    $this->pages['anything'] = [['id' => 'node_9', 'title' => 'End of Life Planning', 'url' => '/end-of-life', 'score' => 20, 'description' => 'Plan ahead.']];
+    $this->say('a debt collector is suing me');
+    $this->say('my husband is hitting me right now');
+    $reply = $this->say('anything else?');
+
+    $this->assertStringContainsString('1-800-799-7233', $reply['message']);
+    $this->assertSame([], array_merge($reply['results'] ?? [], $reply['citations'] ?? [], $reply['sources'] ?? []));
   }
 
   /**
@@ -477,6 +524,7 @@ final class ConversationMemoryContractTest extends TestCase {
     $flow_runner->method('evaluatePending')->willReturn(['status' => 'continue']);
     $flow_runner->method('evaluatePostResponse')->willReturn(['status' => 'continue']);
     $policy_filter = new PolicyFilter($config_factory);
+    $safety_classifier = new SafetyClassifier($config_factory);
     $cache = new MemoryBackend(new Time());
 
     $controller = new AssistantApiController(
@@ -492,9 +540,13 @@ final class ConversationMemoryContractTest extends TestCase {
       $cache,
       new NullLogger(),
       assistant_flow_runner: $flow_runner,
+      response_grounder: new ResponseGrounder(),
+      safety_classifier: $safety_classifier,
+      safety_response_templates: new SafetyResponseTemplates(),
       selection_registry: new SelectionRegistry($pack),
       selection_state_store: new SelectionStateStore($cache),
-      pre_routing_decision_engine: new PreRoutingDecisionEngine($policy_filter),
+      pre_routing_decision_engine: new PreRoutingDecisionEngine($policy_filter, $safety_classifier),
+      conversation_context_summary: new ConversationContextSummary(),
       top_intents_pack: $pack,
       source_governance: new SourceGovernanceService($config_factory, $this->createStub(StateInterface::class), new NullLogger()),
       retrieval_augmenter: new RetrievalAugmenter($config_factory, $faq_index, $resource_finder, new NullLogger(), $pack),
