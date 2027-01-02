@@ -45,6 +45,18 @@ final class StorageNoticeTest extends TestCase {
   }
 
   /**
+   * The sentences about the buttons promise no more than the buttons do.
+   *
+   * Exit and Clear chat empty this browser tab. They reach neither the
+   * browser's history nor the text the site keeps for RETENTION_DAYS.
+   */
+  public function testControlsWording(): void {
+    $notice = (new StorageNotice($this->translation()))->toSettings();
+
+    $this->assertSame('The Exit and Clear chat buttons remove the chat from this browser tab. They do not erase your browser history or our stored copy.', $notice['controls']);
+  }
+
+  /**
    * Both settings files carry the line above the chat, word for word.
    */
   public function testTheLineAboveTheChatIsTheApprovedOne(): void {

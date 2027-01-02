@@ -16,6 +16,7 @@ import { loadWidget } from './_widget-harness.mjs';
 const NOTICE = {
   lead: 'Please do not type personal details such as your name, address, phone number or case number.',
   more: "What you type and Aila's replies are stored for 30 days after your last message.",
+  controls: 'The Exit and Clear chat buttons remove the chat from this browser tab.',
   moreLabel: 'What is stored?',
   privacyLabel: 'Read our privacy policy:',
   privacyPath: '/privacy-policy',
@@ -68,7 +69,7 @@ test('"What is stored?" opens the rest in place, and closes it again', async () 
   click(window, toggle);
   assert.equal(rest.hidden, false);
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(flat(rest.textContent), NOTICE.more + ' Read our privacy policy: https://idaholegalaid.org/privacy-policy');
+  assert.equal(flat(rest.textContent), NOTICE.more + ' ' + NOTICE.controls + ' Read our privacy policy: https://idaholegalaid.org/privacy-policy');
   const link = rest.querySelector('a');
   assert.equal(link.getAttribute('href'), '/privacy-policy');
   assert.equal(link.textContent, 'https://idaholegalaid.org/privacy-policy');

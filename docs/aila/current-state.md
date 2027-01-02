@@ -229,7 +229,7 @@ Primary request flow diagram: `docs/aila/system-map.mmd`.[^CLAIM-038][^CLAIM-043
 | Inputs/outputs | Sends JSON to `/assistant/api/message` and `/assistant/api/track`; renders typed response variants (`faq`, `resources`, `navigation`, `escalation`, etc.).[^CLAIM-024][^CLAIM-026][^CLAIM-049][^CLAIM-050] |
 | State used | Client-side ephemeral UUIDv4 `conversationId`, in-memory `messageHistory`, and `drupalSettings.ilasSiteAssistant` config object.[^CLAIM-023][^CLAIM-024][^CLAIM-029] |
 | Toggles/flags | `enable_global_widget`, `enable_assistant_page`, `excluded_paths`, `enable_faq`, `enable_resources`, disclaimer/canonical URL settings propagated to JS.[^CLAIM-015][^CLAIM-021][^CLAIM-094] |
-| Accessibility | Dialog roles/labels, ARIA live log, Escape close, focus trap lifecycle, typing indicator status labels, page template ARIA labels.[^CLAIM-025][^CLAIM-032] |
+| Accessibility | Non-modal dialog with a label (the page behind it stays usable), ARIA live log, labeled question box, Escape close, typing indicator text, page template ARIA labels.[^CLAIM-025][^CLAIM-032] |
 | Mobile/desktop rendering | Theme SCSS includes dedicated mobile breakpoints, reduced-motion handling, and high-contrast rules.[^CLAIM-031] |
 | CSP/SecKit implications | CSP enabled with explicit script/style/connect/frame allowlists; Permissions-Policy header is manually set in settings.php.[^CLAIM-100][^CLAIM-101] |
 | Failure + observability | Client uses 15s timeout/offline/status-specific messaging; assistant telemetry POSTs normalized records to `/assistant/api/track`, emits minimized browser custom events for internal observability, and does not push assistant-originated events to GA/dataLayer.[^CLAIM-026][^CLAIM-027][^CLAIM-049][^CLAIM-245] |

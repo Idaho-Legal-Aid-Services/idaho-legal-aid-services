@@ -115,15 +115,34 @@ final class AccessibilityMobileUxAcceptanceGateTest extends TestCase {
   }
 
   /**
-   * Typing indicator must have role="status" and aria-label.
+   * Typing indicator must have a text equivalent, and hide its dots.
+   *
+   * The chat log announces it. What a screen reader gets is tested on the
+   * real widget: assistant-widget-accessibility.test.mjs.
    */
-  public function testTypingIndicatorHasRoleStatusAndAriaLabel(): void {
+  public function testTypingIndicatorHasTextEquivalent(): void {
     $js = self::widgetJs();
 
-    // Typing indicator container must have status role.
-    $this->assertMatchesRegularExpression('/typing.*role=["\']status["\']|role=["\']status["\'].*typing/s', $js);
-    // Must have aria-label for SR.
-    $this->assertMatchesRegularExpression('/typing.*aria-label/s', $js);
+    $this->assertMatchesRegularExpression('/visually-hidden">\' \+ this\.escapeHtml\(Drupal\.t\(\'Aila is typing\'\)\)/', $js);
+    $this->assertStringContainsString('<div class="typing-indicator" aria-hidden="true">', $js);
+  }
+
+  /**
+   * Both question boxes must have a label, not only a placeholder.
+   */
+  public function testQuestionBoxesHaveLabels(): void {
+    $this->assertStringContainsString('<label for="assistant-widget-input"', self::widgetJs());
+    $this->assertStringContainsString('<label for="assistant-input"', self::pageTemplate());
+  }
+
+  /**
+   * Both surfaces must offer "Clear chat", hidden until there is a chat.
+   */
+  public function testBothSurfacesOfferClearChat(): void {
+    $button = '<button type="button" class="assistant-clear-btn" hidden>';
+
+    $this->assertStringContainsString($button, self::widgetJs());
+    $this->assertStringContainsString($button, self::pageTemplate());
   }
 
   /**

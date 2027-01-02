@@ -170,7 +170,13 @@ Evidence precedence used in this audit:
     allowlisted `quickAction`)
 
 ### CLAIM-025
-- Claim: Widget enforces accessibility semantics: dialog roles/labels, Escape-to-close, focus trap, typing status ARIA.
+- Claim: Widget enforces accessibility semantics: dialog roles/labels, Escape-to-close, typing status for screen readers.
+- Addendum (2027-01-02): the focus trap and `aria-modal` are gone. The pop-up is
+  a non-modal dialog, so the page and its Exit link stay usable while it is
+  open. The line numbers below are from before that change; the behavior is
+  tested in
+  `web/modules/custom/ilas_site_assistant/tests/js/node/assistant-widget-accessibility.test.mjs`
+  and `tests/a11y/chat-window.spec.js`.
 - Evidence:
   - `web/modules/custom/ilas_site_assistant/js/assistant-widget.js:300-315`
   - `web/modules/custom/ilas_site_assistant/js/assistant-widget.js:385-390`

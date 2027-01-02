@@ -35,6 +35,7 @@ custom-scripts:
   js:
     js/scripts.js: {}
     js/phone-click-tracking.js: {}
+    js/quick-exit.js: {}
   dependencies:
     - core/jquery
     - core/drupal

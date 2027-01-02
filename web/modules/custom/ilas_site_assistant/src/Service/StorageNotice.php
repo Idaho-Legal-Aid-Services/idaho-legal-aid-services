@@ -29,6 +29,10 @@ use Drupal\Core\StringTranslation\TranslationInterface;
  * that the pop-up shows the sentence about personal details and a "What is
  * stored?" control that opens the remaining sentences and the privacy
  * policy's address; the full assistant page always shows all of it.
+ *
+ * The sentences about the Exit and Clear chat buttons came with those buttons
+ * in January 2027 and are not part of the wording above. They stand between
+ * what is stored and the privacy policy's address.
  */
 final class StorageNotice {
 
@@ -73,6 +77,16 @@ final class StorageNotice {
   }
 
   /**
+   * The sentences about the Exit and Clear chat buttons.
+   *
+   * They say what the buttons cannot do as well: someone who shares a device
+   * must not think that either one hides the visit.
+   */
+  public function controls(): string {
+    return PlainReplyText::decode($this->t('The Exit and Clear chat buttons remove the chat from this browser tab. They do not erase your browser history or our stored copy.'));
+  }
+
+  /**
    * The words on the control that opens the rest of the notice in the pop-up.
    */
   public function moreLabel(): string {
@@ -89,13 +103,14 @@ final class StorageNotice {
   /**
    * The notice as the widget receives it.
    *
-   * @return array{lead: string, more: string, moreLabel: string, privacyLabel: string, privacyPath: string}
+   * @return array{lead: string, more: string, controls: string, moreLabel: string, privacyLabel: string, privacyPath: string}
    *   The widget writes the page's full address after the label, as a link.
    */
   public function toSettings(): array {
     return [
       'lead' => $this->lead(),
       'more' => $this->more(),
+      'controls' => $this->controls(),
       'moreLabel' => $this->moreLabel(),
       'privacyLabel' => $this->privacyLabel(),
       'privacyPath' => self::PRIVACY_POLICY_PATH,
