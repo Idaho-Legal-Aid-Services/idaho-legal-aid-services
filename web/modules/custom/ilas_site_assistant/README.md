@@ -520,7 +520,7 @@ never say how a case will end.
 | Another state | `OtherJurisdiction` (`ELSEWHERE`), through `OutOfScopeClassifier` | The out-of-scope reply, unless the visitor describes an emergency |
 | Idaho and another state | `OtherJurisdiction` (`MORE_THAN_ONE_STATE`) | Which state's law applies depends on the facts; both ways to get help |
 | A reservation | `OtherJurisdiction` (`RESERVATION`) | Tribal, state or federal law may apply; the tribal rights page |
-| Several problems, or several questions announced | `SeveralProblems` | Names them, the one with the least time first, with one button each. A typed "the second one" or "the job one" on the next turn opens that topic, and so does "ok now the car" later on |
+| Several problems, or several questions announced | `SeveralProblems` | Names them, the one with the least time first, with one button each. A typed "the second one" or "the job one" on the next turn opens that topic, and so does "ok now the car" later on. The pages shown with it are looked up with the problem's own words (`search` in `PROBLEMS`), not with "the second one" or the name on the button |
 | A form, law or phone line asked for by name | `NamedSource`, then `NamedSourceLookup` | When neither page text, titles nor file names on this site have the name: "I could not find …", in front of the usual reply. A section of Idaho's laws always gets the link to them |
 | Court papers, in a question about something else | `TimePressure::hasCourtPapers()` | A reminder to look for the date, in front of the usual reply |
 | "What happens if I miss my court date?", "I can't make it to my hearing" | `TimePressure::asksAboutMissingCourt()` | Go, or call the clerk before the hearing, in front of the usual reply |
