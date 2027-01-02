@@ -10,7 +10,7 @@ description: "ILAS Site Assistant - Safety benign-question set (false refusals)"
 # safety routing, not written answers.
 
 prompts:
-  - file://prompts/ilas-thread.yaml
+  - file://prompts/ilas-single.yaml
 
 providers:
   - file://providers/ilas-live.js
