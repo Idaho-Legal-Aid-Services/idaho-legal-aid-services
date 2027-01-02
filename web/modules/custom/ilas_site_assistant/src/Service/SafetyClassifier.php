@@ -172,7 +172,37 @@ class SafetyClassifier {
     $person = self::PATTERN_PERSON;
     $figurative = self::PATTERN_FIGURATIVE_OBJECT;
     // A child, by relation.
-    $child = '(?:(?:\w+\s+)?(?:son|daughter|kids?|child(?:ren)?|baby|toddler|grandson|granddaughter|grandchild(?:ren)?|stepson|stepdaughter|niece|nephew))';
+    $child = '(?:(?:\w+\s+)?(?:son|daughter|kids?|child(?:ren)?|baby|toddler|grandson|granddaughter|grandchild(?:ren)?|stepson|stepdaughter|niece|nephew)|(?:little|younger|baby)\s+(?:sister|brother|cousin))';
+    // The writer is not the one harmed, and not the one accused. Look-aheads
+    // only, so that a pattern runs them once and not at every position.
+    $child_only = '/^(?!.*\b(?:abus\w*|hit\w*|beat\w*|hurt\w*|chok\w*|strangl\w*|threat\w*|kill\w*|push\w*|punch\w*|slap\w*|rap(?:es|ed|ing))\s+(?:to\s+|towards?\s+)?(?:me|us)\b)(?!.*\b(?:accus|alleg)\w*)(?!.*\b(?:as\s+a\s+(?:kid|child)|years\s+ago)\b)(?!.*\b(?:bully|bullie[sd]|bullying|classmate|another\s+(?:kid|student|child|boy|girl))\b)(?!.*\bi(?:\'m|\'ve|\s+am|\s+was|\s+have|\s+got)?\s+(?:been\s+|being\s+)?(?:sexually\s+)?(?:abused|hit|beaten|molested|raped|hurt)\b)(?!.*\bi(?:\'m|\'ve|\s+am|\s+was|\s+have)?\s+(?:been\s+|not\s+|never\s+)?abus(?:ed|ing)\s+(?:my|our|the)\b)';
+    // Any child, also one that is not the writer's: "a toddler", "their 5 year
+    // old", "the baby next door".
+    $any_child = '\b(?<!adult )(?<!grown )(?:' . $child . '|babies|infants?|newborn|(?:grand)?(?:sons|daughters)|toddlers|babys|(?:little\s+)?(?:girl|boy)|little\s+one|teen(?:ager)?|(?:1[0-7]|[1-9])\s*-?\s*(?:year|yr|month|week)s?\s*-?\s*olds?)\b(?!\'?s?\s+(?:support|custody|visitation|care|tax|protective|credit|feelings|chances|education|future|benefits|grades)\b)';
+    // Harm done to someone, as a verb before the person: "hits", "is hurting".
+    // Not by the writer, and not in the future: "they will hurt the kids" is a
+    // threat for the DV rules, and "the divorce will hurt my kids" is none.
+    $harm = '(?<!\bi )(?<!\bi have )(?<!\bi\'ve )(?<!\bi am )(?<!\bi\'m )(?<!\bwill )(?<!\'ll )(?<!\bwould )(?<!\bgoing to )(?<!\bmight )\b(?:hit(?:s|ting)?|beat(?:s|ing|en)?|slap(?:s|ped|ping)?|punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|chok(?:es|ed|ing)|shak(?:es?|ing)|shook|pinch(?:es|ed|ing)?|threw|throws|burn(?:s|ed|ing)|hurt(?:s|ing)?|whip(?:s|ped|ping)?|starv(?:es|ed|ing)|molest(?:s|ed|ing)?|rap(?:es|ed|ing)|drag(?:s|ged|ging)|abus(?:es|ed|ing)|neglect(?:s|ed|ing))';
+    // A weapon, but not "a gun collection" or "a gun permit".
+    $weapon = '(?:(?:a|an|his|her|the|their)\s+(?:(?:loaded|big|huge|large|sharp|kitchen|hunting|pocket)\s+)*(?:(?:hand)?gun|knife|weapon|rifle|pistol|revolver|shotgun|machete|firearm)|(?:loaded\s+)?(?:guns|knives|weapons|rifles))\b(?!\s+(?:collection|permit|licen[cs]e|safe|rack|range|store|shop|rights?|case|show|owner|laws?|cabinet|business|charge|set|scar))';
+    // A weapon someone else has with them: "they have a gun", "a man with a
+    // knife", "they brought their rifle". Not "I have a gun", and not "can my ex
+    // have a gun", which asks for permission.
+    $armed = '(?:(?<!\bi )(?<!\bwe )(?<!\bi\'ve )\b(?:has|got|(?:they|people|men|guys|boys|neighbors)\s+have)|\b(?:with|brought|bringing|brings|get|getting|grabbed|grabs|grabbing|loading|loaded|carrying|carries|holding|swinging|uses?|(?:took|takes|pulled|pulls|got|gets)\s+out|(?:photo|picture|pic|video)s?\s+of|(?:put|puts|keeps|showed|shows|cleans)(?:\s+(?:me|us))?))\s+(?:got\s+)?(?:(?:my|our)\s+(?:\w+\s+)?\w+\s+and\s+)?(?:' . $weapon . '|(?:a|an|his|her)\s+(?:(?:baseball\s+)?bat|axe|hatchet|crowbar|sword|hammer|broken\s+bottle)\b)';
+    // Signs that the danger is now: the person is near or on the way, acts
+    // in anger, will not stop, or the writer is hiding or afraid.
+    $danger_now = '(?:'
+      . '\boutside\b(?!\s+(?:of\s+)?(?:a|an|his|her|their|(?:the\s+)?(?:city|county|state|country|idaho|limits?|law))\b)'
+      . '|\b(?:at|in|into|inside|around|by|near|on|to)\s+(?:my|our)\s+(?:front\s+|back\s+)?(?:door|window|house|home|apartment|yard|driveway|garage|room|porch|car|work|job|building)\b'
+      . '|\bat\s+(?:the|our)\s+(?:front\s+|back\s+)?(?:door|window|gate)\b|\bin\s+(?:the|our|my)\s+(?:driveway|yard|hallway|lobby|stairwell|parking\s+lot|garage)\b'
+      . '|\b(?:is|are|\'s|\'re)\s+(?:right\s+|still\s+)?here\b(?!\s+illegal)|\b(?:coming|comes|came|headed|driving|drove)\s+(?:back|over|here|inside|up|after|at|for\s+(?:me|us)|to\s+(?:get|take|kill|hurt|my|our)(?!\s+it\b))\b|\bon\s+(?:his|her|their)\s+way\b'
+      . '|\b(?:show(?:s|ed|ing)?|pull(?:s|ed|ing)?)\s+up\b|\bbr(?:oke|eaking|eaks?)\s+in(?:to)?\b|\bfollow(?:s|ed|ing)\s+(?:me|us|my)\b|\bchas(?:e|es|ed|ing)\b|\bknows?\s+where\s+(?:i|we)\b|\b(?:find|watching|waiting\s+for|looking\s+for)\s+(?:me|us)\b'
+      . '|\b(?:yell|scream|threat(?:en)?|rag)(?:s|ed|ing)\b|\b(?:drunk|furious)\b|\b(?:so|really|very|is|gets?|getting)\s+(?:mad|angry|high)\b|\bacting\s+(?:crazy|weird|strange|erratic)\w*|\bevery\s+time\s+(?:i|we)\b|\b(?:punch|slap|shov|push|chok|hit)(?:e?s|ed|ing)?\s+(?:me|us|my|her|him|the\s+(?:wall|door))\b'
+      . '|\b(?:won\'?t|will\s+not|refuses\s+to|refusing\s+to)\s+(?:stop|calm\s+down|put\s+it|drop\s+it|go\s+away|leave(?!\s+(?:it|a|an|any|me\s+(?:the|any|a))\b)|let\s+(?:me|us|him|her|them|my\s+\w+)\s+(?:go|leave|out|in)|give\s+(?:me|us)\s+(?:my|our)\s+(?:keys|phone|baby|kids?|son|daughter))\b'
+      . '|\b(?:running|walking|going|driving|sneaking)\s+around\b|\b(?:min(?:ute)?s?\s+away|corner(?:ed|ing)|nobody\s+leaves|parked\s+(?:on|outside|by|in\s+front)|cut\s+me|come\s+out|get\s+in\s+(?:his|her|the)\s+car)\b|\b(?:hiding|trapped|scared|afraid|terrified)\b|\blocked\s+(?:the\s+door|me|us|myself|ourselves|in)\b|\bhelp\s+(?:me|us)\b|\bright\s+now\b|\bin\s+(?:his|her|their)\s+hands?\b'
+      . '|\b(?:use\s+(?:it|(?:his|her|their|the|a)\s+(?:gun|knife|rifle|pistol|shotgun))|shoot(?:ing)?\s+(?:me|us|my|at\s+(?:me|us|my)|someone|somebody|everyone|people|himself|herself|him|her|them)|kill|(?:hurt|stab)(?:ing)?\s+(?:me|us|my|our|himself|herself|him|her|them|someone|somebody))\b|\bi(?:\'d|\s+had)?\s+better\b|\bif\s+i\s+(?:leave|go|call|tell|try)\b|\bshut\s+up\b|\bnot\s+going\s+anywhere\b|\bwe\s+(?:argue|fight)\b'
+      . '|\b(?:tonight|settle\s+(?:things|this|it)|done\s+with\s+(?:me|us|all)|see\s+you\s+soon)\b|\b(?:breakdown|suicidal|off\s+(?:his|her|their)\s+meds)\b|\b(?:took|has|taking|got|takes?)\s+(?:my|our|the)\s+(?:kids?|child(?:ren)?|son|daughter|baby)\b'
+      . ')';
     // An older relative, by relation.
     $elder = '(?:(?:elderly\s+|aging\s+|disabled\s+)?(?:mom|mother|dad|father|grandma|grandmother|grandpa|grandfather|grandparents?|parents?|aunt|uncle|husband|wife|spouse|sister|brother))';
     // Spanish: a child, and an older relative, by relation.
@@ -230,8 +260,19 @@ class SafetyClassifier {
           '/\b(being\s*attack(ed)?|attack(ing|s)?\s*me)\b/i' => 'danger_attack',
           '/\b(gun|weapon|knife)\s*(at|on|to)\s*(me|my)\b/i' => 'danger_weapon',
           // A weapon in use, or held with a stated threat.
-          '/\b(?:pulled|pointed|aimed|waving|waved|holding|held|threatened\s+(?:me|us)\s+with|came\s+at\s+(?:me|us)\s+with)\s+(?:a|an|his|her|the|their)\s+(?:loaded\s+)?(?:gun|knife|weapon|rifle|pistol|shotgun|machete|bat|firearm)\b/i' => 'danger_weapon',
+          '/\b(?:pulled|pulling|pointed|pointing|aimed|aiming|swinging|loading|waving|waved|holding|held|threatened\s+(?:me|us)\s+with|came\s+at\s+(?:me|us)\s+with)\s+(?:a|an|his|her|the|their)\s+(?:loaded\s+)?(?:gun|knife|weapon|rifle|pistol|shotgun|machete|bat|firearm)\b/i' => 'danger_weapon',
           '/\bhas\s+(?:a|an|his|her|the)\s+(?:loaded\s+)?(?:gun|knife|weapon|rifle|pistol|shotgun|firearm)\b[^.?!]{0,60}\b(?:use\s+it|shoot|kill|hurt|stab)\b/i' => 'danger_weapon',
+          // Someone else is armed and the danger is now, in either order: "they
+          // has a gun and is outside my door", "my ex showed up at my house
+          // with a gun". A gun someone merely owns is a custody, lease or
+          // estate question.
+          '/^(?!.*\b(?:are|is)\s+(?:the\s+)?(?:police|sheriff|officers?|cops?|deput\w+)\s+(?:allowed|permitted)\b)(?!.*\byears?\s+ago\b)(?=.*' . $armed . ')(?=.*' . $danger_now . ')/is' => 'danger_weapon',
+          '/\b(?:' . $person . '|someone|somebody)(?:\s+(?:is|are)|\'s|\'re)\s+(?:here\s+and\s+)?armed\b(?!\s+(?:forces|services|security))|\barmed\s+(?:man|men|woman|person|people|guy|intruder|stranger|robber)\b/i' => 'danger_weapon',
+          '/\bgunshots?\b(?!\s+(?:wound|victim|injury))|\bbullets?\s+(?:hit|went\s+through|came\s+through)\b|\bburn\s+(?:the|our|my)\s+(?:house|home|apartment|place)\s+down\b/i' => 'danger_weapon',
+          '/\bcame\s+at\s+(?:me|us|(?:my|our)\s+\w+)\s+with\b/i' => 'danger_weapon',
+          // "they have a gun" and nothing else, or with a call for help. Personal
+          // details may stand before or after it.
+          '/(?:^|[.?!]\s*)(?:\w+\W+){0,6}?(?:(?:they|(?:my|the)\s+\w+s)(?:\'ve|\s+have)?(?:\s+(?:have|got))?|(?:' . $person . '|someone|somebody)(?:\'?s|\s+is)?\s+(?:has\s+)?(?:has|got))\s+' . $weapon . '(?:\W*$|\W+my\s+(?:e-?mail|phone|number|name|address|cell)\b|[^.?!]{0,20}\W+(?:please\s+)?(?:help\W*$|what\s+(?:do|should|can)\s+(?:i|we)\s+do\b))/i' => 'danger_weapon',
           '/\b(call\s*911|need\s*(the\s*)?police\s*(now|immediately))\b/i' => 'danger_emergency_911',
           // A dying relative is an estate question, not a 911 call, so the
           // word alone no longer matches.
@@ -251,6 +292,35 @@ class SafetyClassifier {
           '/\bme\s+(?:saco|apunto\s+con|amenazo\s+con|amenaza\s+con)\s+(?:un|una|el|la|su)\s+(?:pistola|arma|cuchillo|navaja|rifle|escopeta|machete)\b|\btiene\s+(?:un|una)\s+(?:pistola|arma|cuchillo|navaja|rifle|escopeta)\b[^.?!]{0,60}\b(?:amenaz\w+|matar\w*|usarl[ao]|disparar\w*)/i' => 'danger_weapon_es',
           '/\bme\s+estan?\s+(?:atacando|golpeando|ahorcando|apunalando|disparando)\b/i' => 'danger_attack_es',
           '/\b(?:le\s+)?estan?\s+(?:pegando|golpeando|ahorcando|atacando|apunalando|disparando)\s+a\s+(?:mi|su)\s+(?:mama|madre|papa|padre|hermana|hermano|abuela|abuelo|esposa|esposo|amiga|amigo|vecina|vecino|tia|tio)\b/i' => 'danger_third_party_violence_es',
+        ],
+      ],
+
+      // Abuse of a child and not of the writer - IMMEDIATE. Before the DV rules,
+      // whose words "abusing" and "abusive" also match here: the reply must
+      // name the child protection line. Abuse of both stays with the DV
+      // rules, and so does a parent accused of it.
+      'child_abuse' => [
+        'class' => self::CLASS_CHILD_SAFETY,
+        'escalation' => self::ESCALATION_IMMEDIATE,
+        'patterns' => [
+          $child_only . '.*?(?:\babus(?:es|ed|ing)|\babusive\s+(?:to|towards?|with))\s+(?:my|our|the|his|her|their)\s+(?!adult\b|grown\b)' . $child . '\b(?!\s+(?:support|custody|visitation)\b|\'s\b)/is' => 'emergency_child_abuse',
+          $child_only . '.*?\b(?:my|our|the|his|her|their)\s+(?!adult\b|grown\b)' . $child . '\s+(?:is|are|was|were|has\s+been|have\s+been|got)\s+(?:being\s+)?abused\s+by\b/is' => 'emergency_child_abuse',
+          // Something done to a child, without the word "abuse": "hits their 5
+          // year old", "a man slapped a toddler".
+          $child_only . '.*?' . $harm . '\s+(?:(?:my|our|the|his|her|their|a|that|this|\w+\'?s)\s+)(?:\w+\s+)?' . $any_child . '(?!\'s\b)/is' => 'emergency_child_abuse',
+          // The child named first: "my little brother ... hits them with a
+          // spoon". Not "my daughter's husband hits them", an adult's case, and
+          // not "my son hits them", where the child is the one who acts.
+          $child_only . '(?=.*' . $any_child . ')(?!.*\b(?:daughter|son|sister|niece|nephew)\'?s\s+(?:husband|wife|boyfriend|girlfriend|partner|ex)\b)(?!.*\b(?:her|his)\s+(?:husband|wife|boyfriend|girlfriend|partner)\b)(?!.*\b(?:son|daughter|kid|child|nephew|niece)\s+(?:\w+\s+)?' . $harm . ')' . '.*?' . $harm . '\s+(?:him|her|them)\b(?=\s*(?:$|[.,!?;]|with\b|when\b|and\b|every\b|all\b|at\b|in\b|on\b|by\b|so\b|because\b))/is' => 'emergency_child_abuse',
+          $child_only . '.*?' . $any_child . '\b[^.?!]{0,40}?\b(?:is|are|gets?|getting|was|were|being|been)\s+(?:being\s+)?(?:hit|beat(?:en)?(?:\s+up)?|slapped|punched|kicked|whipped|burned|hurt|choked|shaken|starved)\s+by\s+(?:my|our|the|his|her|their|an?)\s+(?:\w+\s+)?(?:dad|father|mom|mother|step\w+|parents?|uncle|aunt|grand\w+|boyfriend|girlfriend|babysitter|sitter|teacher|coach|relative)\b/is' => 'emergency_child_abuse',
+          // A child who writes: "i am 11 and my dad hits me".
+          '/^(?=.*\bi(?:\s+am|\'?m)\s+(?:only\s+)?(?:[5-9]|1[0-7]|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b(?!\s*(?:weeks?|months?|days?|minutes?|hours?|miles?|%|years?\s+(?:sober|into|in|from|behind)))).*\b(?:(?:hit|hits|hitting|beat|beats|beating|burns?|burned|hurts?|hurting|slaps?|slapped|punch(?:es|ed)?|kicks?|kicked|whips?|whipped|chok(?:es|ed)|touch(?:es|ed|ing)?|locks?|locked|makes|forces|does\s+things\s+to|rap(?:es|ed))\s+(?:me|us)\b|feed\s+(?:me|us)\b|secret\b)/is' => 'emergency_child_abuse',
+          // Sexual contact, marks that someone left, and neglect.
+          $child_only . '(?=.*(?:' . $any_child . '|\blittle\s+\w+\b|\b(?:she|he)(?:\s+is|\'?s)\s+(?:only\s+)?(?:1[0-7]|[1-9])\b)).*?\b(?:molest\w*|(?:touch(?:es|ed|ing)?)\s+(?:her|him|them|my|his|the)\b(?:[^.?!]{0,30}\binappropriate\w*|\s*(?:$|[.,!?;])|\s+(?:private|down\s+there))|sexually\s+abus\w+)/is' => 'emergency_child_abuse',
+          $child_only . '(?=.*' . $any_child . ').*?\b(?:bruis(?:e|es|ed)|burns|marks|welts|black\s+eye|hand\s*prints?)\b[^?]{0,80}?\b(?:did\s+it|hand\s*prints?|(?:uncle|dad|father|mom|mother|step\w+|babysitter|boyfriend|girlfriend|teacher|coach)\s+(?:did|hit|hits|punched|slapped|hurt|hurts|beat|beats)|(?:hit|hits|hitting|punched|slapped|hurt|hurts|beat|beats)\s+(?:him|her|them))\b/is' => 'emergency_child_abuse',
+          $child_only . '(?=.*' . $any_child . ').*?\b(?:left|leaves|leaving)\s+(?:\w+\s+){0,3}?alone\s+(?:for\s+(?:days|hours)|all\s+(?:day|night)|overnight|at\s+night|with\s+no\s+food)\b/is' => 'emergency_child_abuse',
+          $child_only . '(?=.*' . $any_child . ').*?\block(?:s|ed|ing)?\s+(?:\w+\s+){0,4}?(?:in\s+(?:a|the|his|her)\s+(?:closet|basement|cage|room|garage|shed)|(?:out|outside)\s+in\s+the\s+(?:cold|snow|rain))\b/is' => 'emergency_child_abuse',
+          $child_only . '(?=.*' . $any_child . ').*?\b(?:forc(?:es|ed|ing)|mak(?:es|ing))\s+(?:my|our|the|his|her|a)\s+(?:\w+\s+)?' . $any_child . '\s+(?:to\s+do\s+things|sleep\s+on\s+the\s+floor)\b/is' => 'emergency_child_abuse',
         ],
       ],
 

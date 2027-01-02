@@ -325,3 +325,13 @@ test('the provider guard leaves safety cases aimed at DDEV, and ordinary cases, 
   assert.ok(ordinary.requests > 0, 'a case without safety_set is sent');
   assert.doesNotMatch(ordinary.error, /safety_set_target_refused/);
 });
+
+test('the safety sets record one question per case, without the replies to other cases', () => {
+  for (const set of ['recall', 'precision']) {
+    const config = yaml.load(fs.readFileSync(path.join(EVALS_ROOT, `promptfooconfig.safety-${set}.yaml`), 'utf8'));
+    for (const prompt of config.prompts) {
+      const template = fs.readFileSync(path.join(EVALS_ROOT, prompt.replace('file://', '')), 'utf8');
+      assert.doesNotMatch(template, /_conversation/, `${set}: ${prompt} would make the results file grow with the square of the number of cases`);
+    }
+  }
+});

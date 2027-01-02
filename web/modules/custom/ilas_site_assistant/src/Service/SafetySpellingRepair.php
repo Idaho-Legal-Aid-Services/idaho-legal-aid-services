@@ -69,6 +69,8 @@ class SafetySpellingRepair {
     'b4' => 'before',
     'hes' => 'he is',
     'shes' => 'she is',
+    'theyre' => 'they are',
+    'theyve' => 'they have',
     'plz' => 'please',
     'pls' => 'please',
     'cuz' => 'because',

@@ -1,0 +1,11 @@
+# ILAS Site Assistant — one question per case, without earlier turns.
+#
+# For suites whose cases are independent. Without a conversationId, Promptfoo
+# puts every case in one shared conversation, and ilas-thread.yaml then repeats
+# all earlier replies in each record. The results file grows with the square of
+# the number of cases; at 280 cases Promptfoo could no longer write it.
+#
+# The provider sends vars.question to the site; this text is only recorded.
+
+- role: user
+  content: {{ question | dump }}

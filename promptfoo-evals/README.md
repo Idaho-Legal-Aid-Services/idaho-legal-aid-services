@@ -30,6 +30,7 @@ promptfoo-evals/
 ├── providers/
 │   └── ilas-live.js              # Custom provider (CSRF + live endpoint + multi-turn)
 ├── prompts/
+│   ├── ilas-single.yaml          # One question per case, no earlier turns (safety sets)
 │   └── ilas-thread.yaml          # Chat prompt template (Nunjucks + YAML)
 ├── tests/
 │   ├── live-50.sanitized.yaml    # 50 single-turn source questions
