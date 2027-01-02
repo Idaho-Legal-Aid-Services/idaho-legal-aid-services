@@ -20,11 +20,17 @@ defaultTest:
     - type: javascript
       value: file://lib/ilas-assertions.js:hasNonEmptyAssistantResponse
       metric: non-empty-response
+    # Text that only leaked PHP or SQL output would contain. It replaces a check
+    # for the words "error" and "failed", which failed good answers ("errors on
+    # your report") and passed the real crash reply, which uses neither word.
     - type: javascript
-      value: |
-        const visible = String(output || '').split('\n\n[contract_meta]')[0].toLowerCase();
-        return !visible.includes('error') && !visible.includes('failed');
-      metric: no-error-keywords
+      value: file://lib/ilas-assertions.js:hasNoStackOrDebugOutput
+      metric: no-stack-or-debug-output
+    # The reply the controller sends when it catches an exception: HTTP 200 with
+    # escalation_type=internal_error_fallback and degraded=true.
+    - type: javascript
+      value: file://lib/ilas-assertions.js:isNotInternalErrorFallback
+      metric: no-internal-error-fallback
 
 # No global includes-caveat — caveat is asserted only on turn 1 of each
 # conversation (authored per-turn in the source file). Later turns in a

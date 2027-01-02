@@ -226,6 +226,28 @@ test('diagnostic summary includes grouped quality dimensions', () => {
   assert.equal(groundingGroup.count > 0, true);
 });
 
+test('crash and debug-output checks are grouped as transport problems', (t) => {
+  const names = ['no-internal-error-fallback', 'smoke-no-internal-error-fallback', 'no-stack-or-debug-output'];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilas-transport-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'results.json');
+  fs.writeFileSync(file, JSON.stringify({
+    results: {
+      results: [],
+      prompts: [{
+        metrics: {
+          namedScores: Object.fromEntries(names.map((name) => [name, 1])),
+          namedScoresCount: Object.fromEntries(names.map((name) => [name, 2])),
+        },
+      }],
+    },
+  }));
+
+  const group = summarizeDiagnosticResults([file]).metric_groups.find((each) => each.group === 'mechanical_transport');
+  assert.equal(group.count, 6);
+  assert.equal(group.score, 3);
+});
+
 test('resends after a dropped connection are counted and listed with their question', (t) => {
   const row = (question, resends, sessionResends = 0) => ({
     success: true,

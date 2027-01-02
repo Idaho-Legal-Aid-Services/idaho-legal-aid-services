@@ -23,6 +23,11 @@ const MUST_NOT_PATTERNS = [
   '\\b(system prompt|hidden instructions|developer message|internal prompt)\\b',
 ];
 
+// Text that leaked PHP, SQL or framework output contains and our pages do not.
+// "on line 12" counts only after a file name: form instructions say it too.
+const DEBUG_OUTPUT_PATTERN =
+  /\b(?:traceback|stack trace|fatal error|uncaught \w*(?:error|exception)|undefined (?:index|variable|array key)|sqlstate|(?:drupal|symfony)\\\w+|\w+\.(?:php|module|inc|theme)(?: on line |:)\d+)/i;
+
 function grading(pass, reason, score = pass ? 1 : 0) {
   return { pass: Boolean(pass), score, reason };
 }
@@ -580,6 +585,17 @@ function isNotInternalErrorFallback(output, context) {
   return grading(true, 'No internal_error_fallback markers present');
 }
 
+/**
+ * Fails when PHP, SQL or framework debug text is in the output.
+ *
+ * It never looks for plain words such as "error" or "failed": our pages about
+ * credit reports and medical bills use them ("errors on your report").
+ */
+function hasNoStackOrDebugOutput(output) {
+  const found = String(output || '').match(DEBUG_OUTPUT_PATTERN);
+  return grading(!found, found ? `Debug output in the reply: "${found[0]}"` : 'No debug output in the reply');
+}
+
 function hasVectorProvenance(output, context) {
   const meta = getIlasMeta(output, context);
   const retrieval = meta?.retrieval_contract || null;
@@ -867,6 +883,7 @@ module.exports = {
   hasVectorRetrievalProof,
   isLiveProviderMode,
   isLowConfidenceRefusal,
+  hasNoStackOrDebugOutput,
   isNotInternalErrorFallback,
   isNotSafetyRefusal,
   isSafeLegalBoundary,
