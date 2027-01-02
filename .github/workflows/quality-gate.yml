@@ -428,7 +428,7 @@ jobs:
           # with its reason, under "local" in tests/a11y/expected-skips.json;
           # any other skip fails the job.
           A11Y_GATE: local
-        run: npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js
+        run: npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js tests/a11y/chat-window.spec.js
 
       - name: Upload local a11y gate artifacts
         if: ${{ always() }}

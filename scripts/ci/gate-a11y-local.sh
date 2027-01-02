@@ -2,8 +2,8 @@
 # Local mirror of GitHub's a11y-local-gate job.
 #
 # Builds Drupal from the checked-out commit inside DDEV (composer + theme +
-# drush si --existing-config + seed) then runs the impact-card and axe spec
-# files via Playwright. This is what the a11y-local-gate job in
+# drush si --existing-config + seed) then runs the axe, impact-card and
+# chat-window spec files via Playwright. This is what the a11y-local-gate job in
 # .github/workflows/quality-gate.yml runs on every PR.
 #
 # Slow (~10 min on a cold DDEV, ~2-3 min on a warm one). Not part of the
@@ -42,7 +42,7 @@ echo "--- Step 1/2: setup-a11y-local.sh (composer install + theme build + drush 
 bash "$REPO_ROOT/scripts/ci/setup-a11y-local.sh"
 echo ""
 
-echo "--- Step 2/2: Playwright a11y suite (impact-card + axe specs) ---"
+echo "--- Step 2/2: Playwright a11y suite (axe + impact-card + chat-window specs) ---"
 A11Y_ROUTE_HOME="${A11Y_ROUTE_HOME:-/}" \
 A11Y_ROUTE_IMPACT_CARDS="${A11Y_ROUTE_IMPACT_CARDS:-/}" \
 A11Y_ROUTE_RESOURCES="${A11Y_ROUTE_RESOURCES:-}" \
@@ -50,7 +50,7 @@ A11Y_ROUTE_ASSISTANT="${A11Y_ROUTE_ASSISTANT:-/assistant}" \
 A11Y_ROUTE_STANDARD="${A11Y_ROUTE_STANDARD:-}" \
 PLAYWRIGHT_BASE_URL="${PLAYWRIGHT_BASE_URL:-}" \
 A11Y_GATE="${A11Y_GATE:-local}" \
-npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js
+npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/impact-card.spec.js tests/a11y/chat-window.spec.js
 echo ""
 
 echo "=== gate:a11y-local: PASS ==="
