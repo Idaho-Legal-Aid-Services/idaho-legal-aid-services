@@ -146,6 +146,30 @@ final class SeveralProblems {
   ];
 
   /**
+   * What to look up instead of a subject's own word.
+   *
+   * These words alone find pages on something else: "job" and "will" found
+   * "Contempt", "car" found "Caregiving".
+   */
+  private const SUBJECT_SEARCH = [
+    'apartment' => 'landlord and tenant',
+    'housing' => 'landlord and tenant',
+    'rent' => 'landlord and tenant',
+    'job' => 'employment',
+    'work' => 'employment',
+    'boss' => 'employment',
+    'employer' => 'employment',
+    'car' => 'car loans',
+    'truck' => 'car loans',
+    'collector' => 'debt collection',
+    'kids' => 'custody',
+    'children' => 'custody',
+    'visitation' => 'custody',
+    'benefits' => 'health benefits',
+    'will' => 'wills',
+  ];
+
+  /**
    * Longest answer still read as choosing one of the offered topics.
    */
   private const CHOICE_MAX_WORDS = 8;
@@ -232,7 +256,8 @@ final class SeveralProblems {
         $words[$topic] ??= self::PROBLEMS[$name]['search'];
       }
       elseif (preg_match(self::SUBJECTS[$name][1], $message, $match) === 1) {
-        $words[$topic] ??= mb_strtolower($match[0]);
+        $word = mb_strtolower($match[0]);
+        $words[$topic] ??= self::SUBJECT_SEARCH[$word] ?? $word;
       }
     }
     return $words;

@@ -134,6 +134,11 @@ class SeveralProblemsTest extends TestCase {
       'topic_housing_landlord_tenant' => 'landlord',
       'topic_health' => 'food stamps',
     ], SeveralProblems::searchWords('I have several issues, my landlord and my food stamps'));
+    // Unless that word alone finds pages on something else.
+    $this->assertSame([
+      'topic_housing_landlord_tenant' => 'landlord',
+      'topic_employment' => 'employment',
+    ], SeveralProblems::searchWords('a few questions first is about my landlord and second is about a job thing'));
     $this->assertSame([], SeveralProblems::searchWords('How do I get custody?'));
   }
 
