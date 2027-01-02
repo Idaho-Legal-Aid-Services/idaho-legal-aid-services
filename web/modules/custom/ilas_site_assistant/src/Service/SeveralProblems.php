@@ -24,91 +24,110 @@ final class SeveralProblems {
    * In order of how little time they usually leave: the first one found is
    * the one to start with. `area` keeps two signs of the same problem from
    * counting twice.
+   * `search` is what the pages for it are looked up with: each was tried
+   * against the site's pages.
    */
   private const PROBLEMS = [
     'eviction' => [
       'area' => 'housing',
       'topic' => 'topic_housing_eviction',
+      'search' => 'eviction',
       'pattern' => '/\b(?:\d{1,2}|three|five|seven|ten|thirty)[\s-]*days?\s+(?:\w+\s+)?notice\b|\b(?:eviction|notice\s+to\s+(?:quit|vacate|leave|pay))\b|\b(?:evicting|evict)\s+(?:me|us)\b|\b(?:being|getting|got|been)\s+evicted\b|\bkick(?:ed|ing)?\s+(?:me|us)\s+out\b|\bpaper\s+that\s+says\s+\d+\s+days\b/i',
     ],
     'lawsuit' => [
       'area' => 'debt',
       'topic' => 'topic_consumer_debt_collection',
+      'search' => 'debt collection',
       'pattern' => '/\b(?:is|are|\'s|\'re)\s+(?:now\s+|also\s+)?suing\s+(?:me|us)\b|\b(?:i|we)(?:\'?m|\'?re|\s+am|\s+are|\s+was|\s+were|\s+got)?\s+(?:being\s+|getting\s+)?sued\b|\b(?:debt\s+)?(?:collector|collection\s+agency|hospital|bank)\b.{0,20}\b(?:sued|lawsuit|took\s+me\s+to\s+court)\b/i',
     ],
     'garnishment' => [
       'area' => 'debt',
       'topic' => 'topic_consumer_debt_collection',
+      'search' => 'wage garnishment',
       'pattern' => '/\b(?:garnish(?:ed|ing)?|garnishment)\b/i',
     ],
     'losing_children' => [
       'area' => 'family',
       'topic' => 'topic_family_custody',
+      'search' => 'custody',
       'pattern' => '/\b(?:tak(?:e|es|en|ing)|took|keep(?:s|ing)?|kept|withholding|won\'?t\s+(?:let\s+me\s+see|give\s+back|return))\b.{0,20}\b(?:kids?|children|child|son|daughter|baby|babies|custody)\b|\b(?:need|want|get|fight(?:ing)?\s+for|los(?:e|ing))\s+(?:full\s+|sole\s+|joint\s+)?custody\b/i',
     ],
     'rent' => [
       'area' => 'housing',
       'topic' => 'topic_housing_eviction',
+      'search' => 'behind on rent',
       'pattern' => '/\b(?:behind|late|short)\s+(?:on|with)\s+(?:my\s+|our\s+|the\s+)?rent\b|\b(?:can\'?t|cannot|can\s+not|couldn\'?t|unable\s+to)\s+(?:pay|afford|make)\s+(?:my\s+|our\s+|the\s+)?rent\b|\bowe\b.{0,15}\brent\b/i',
     ],
     'foreclosure' => [
       'area' => 'housing',
       'topic' => 'topic_housing_foreclosure',
+      'search' => 'foreclosure',
       'pattern' => '/\b(?:foreclos(?:e|ed|ing|ure)|behind\s+on\s+(?:my\s+|our\s+|the\s+)?(?:mortgage|house\s+payments?))\b/i',
     ],
     'home_sold' => [
       'area' => 'housing',
       'topic' => 'topic_housing_landlord_tenant',
+      'search' => 'landlord selling the property',
       'pattern' => '/\b(?:landlord|owner|he|she|they)\b.{0,30}\b(?:selling|sold|sell)\s+(?:the|my|our)\s+(?:building|house|home|place|apartment|property|trailer|park)\b/i',
     ],
     'repairs' => [
       'area' => 'housing',
       'topic' => 'topic_housing_landlord_tenant',
+      'search' => 'landlord repairs',
       'pattern' => '/\b(?:landlord|he|she|they|manager)\s+(?:won\'?t|will\s+not|refuses?\s+to|never|hasn\'?t|has\s+not|didn\'?t)\s+(?:\w+\s+)?fix(?:ed)?\b|\b(?:mold|no\s+heat|no\s+hot\s+water|bed\s*bugs|floor\s+is\s+rott(?:ed|ing))\b/i',
     ],
     'job' => [
       'area' => 'work',
       'topic' => 'topic_employment',
+      'search' => 'unemployment',
       'pattern' => '/\b(?:lost|losing)\s+(?:my|our|his|her)\s+(?:job|jobs|work|position)\b|\b(?:got|was|were|been)\s+(?:fired|laid\s+off|let\s+go)\b|\bhours\s+(?:got|were|have\s+been)\s+cut\b/i',
     ],
     'wages' => [
       'area' => 'wages',
       'topic' => 'topic_employment',
+      'search' => 'wage claim',
       'pattern' => '/\b(?:boss|employer|job|company)\s+(?:won\'?t|didn\'?t|hasn\'?t|never|refuses?\s+to)\s+pa(?:y|id)\s+me\b|\b(?:unpaid|stolen)\s+wages\b/i',
     ],
     'repossession' => [
       'area' => 'debt',
       'topic' => 'topic_consumer',
+      'search' => 'car repossession',
       'pattern' => '/\b(?:repossess(?:ed|ion|ing)?|repo\'?(?:e?d)|tow(?:ed|ing)\s+my\s+(?:car|truck))\b/i',
     ],
     'divorce' => [
       'area' => 'family',
       'topic' => 'topic_family_divorce',
+      'search' => 'divorce',
       'pattern' => '/\b(?:need|want|get|getting|filing|file|filed|help\s+with|going\s+through|in\s+the\s+middle\s+of)\s+(?:for\s+|(?:a|my|the)\s+)*divorce\b|\bdivorcing\s+(?:my|me)\b|\b(?:husband|wife|spouse|he|she)\s+(?:wants|filed\s+for|is\s+filing\s+for)\s+(?:a\s+)?divorce\b/i',
     ],
     'child_support' => [
       'area' => 'family',
       'topic' => 'topic_family_child_support',
+      'search' => 'child support',
       'pattern' => '/\b(?:can\'?t|cannot|can\s+not|couldn\'?t|unable\s+to|behind\s+on|owe|owes|won\'?t|stopped|not|doesn\'?t|never)\s+(?:\w+\s+){0,2}child\s+support\b/i',
     ],
     'debts_in_my_name' => [
       'area' => 'debt',
       'topic' => 'topic_consumer',
+      'search' => 'fraud',
       'pattern' => '/\b(?:credit\s+cards?|loans?|debts?|bills?|accounts?)\s+(?:\w+\s+){0,2}in\s+my\s+name\b|\bopened\b.{0,30}\bin\s+my\s+name\b/i',
     ],
     'unknown_loan' => [
       'area' => 'scam',
       'topic' => 'topic_consumer',
+      'search' => 'predatory loans',
       'pattern' => '/\b(?:loan|debt|account|bill)\s+(?:that\s+)?i\s+(?:have\s+|\'ve\s+)?never\s+(?:heard\s+of|took\s+out|opened|signed)\b|\bi\s+must\s+sign\b|\breverse\s+mortgage\b/i',
     ],
     'deed' => [
       'area' => 'deed',
       'topic' => 'topic_seniors',
+      'search' => 'estate planning',
       'pattern' => '/\b(?:add|put|sign)\b.{0,20}\b(?:deed|title)\b(?:\s+(?:to|of)\s+(?:my|the)\s+(?:house|home))?|\bsign\s+over\s+(?:my|the)\s+(?:house|home|property)\b/i',
     ],
     'benefits' => [
       'area' => 'benefits',
       'topic' => 'topic_health',
+      'search' => 'appeal benefits',
       'pattern' => '/\b(?:lost|cut(?:\s+off)?|denied|stopped|stole|took|terminated|reduced)\s+(?:my\s+|our\s+)?(?:food\s*stamps?|snap|ebt|medicaid|ssi|ssdi|disability|unemployment|benefits?)\b|\b(?:food\s*stamps?|snap|ebt|medicaid|ssi|ssdi|disability|unemployment|benefits?)\s+(?:card\s+)?(?:was|were|got|been|is|are)\s+(?:\w+\s+)?(?:cut|denied|stopped|stolen|terminated|reduced|at\s+his)\b/i',
     ],
   ];
@@ -190,6 +209,33 @@ final class SeveralProblems {
    */
   public static function all(string $message): array {
     return array_keys(array_filter(self::PROBLEMS, static fn(array $problem): bool => preg_match($problem['pattern'], $message) === 1));
+  }
+
+  /**
+   * Gives the words to look up each offered topic's pages with.
+   *
+   * "The second one" finds nothing of use, and neither does the name of a
+   * whole area of law when the visitor wrote about a repossessed car.
+   *
+   * @param string $message
+   *   The message that stated the problems, folded for matching.
+   *
+   * @return array<string, string>
+   *   Search words by topic. Only words of this class or of its patterns,
+   *   nothing else from the message. Empty when it is about one thing.
+   */
+  public static function searchWords(string $message): array {
+    $read = self::read($message);
+    $words = [];
+    foreach ($read['problems'] ?? [] as $name => $topic) {
+      if (!$read['listed']) {
+        $words[$topic] ??= self::PROBLEMS[$name]['search'];
+      }
+      elseif (preg_match(self::SUBJECTS[$name][1], $message, $match) === 1) {
+        $words[$topic] ??= mb_strtolower($match[0]);
+      }
+    }
+    return $words;
   }
 
   /**

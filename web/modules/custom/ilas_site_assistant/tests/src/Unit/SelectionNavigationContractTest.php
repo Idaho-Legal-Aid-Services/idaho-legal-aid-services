@@ -494,6 +494,62 @@ final class SelectionNavigationContractTest extends TestCase {
   }
 
   /**
+   * A problem picked from several is looked up by what the visitor told us.
+   *
+   * "Ok the second one" found the page "Contempt" for a question about wages,
+   * and the button "Consumer" found fraud pages for a repossessed car.
+   */
+  public function testPickedProblemIsLookedUpByItsOwnWords(): void {
+    $observed = [];
+    $searched = [];
+    $controller = $this->buildController(
+      $observed,
+      faqSearchCallback: static function (string $query) use (&$searched): array {
+        $searched[] = $query;
+        return [];
+      },
+    );
+    $conversationId = '66666666-6666-4666-8666-666666666666';
+    $say = function (string $message, array $context = []) use ($controller, $conversationId, &$searched): array {
+      $searched = [];
+      $response = $controller->message($this->buildJsonRequest([
+        'message' => $message,
+        'conversation_id' => $conversationId,
+      ] + ($context === [] ? [] : ['context' => $context])));
+      return json_decode((string) $response->getContent(), TRUE);
+    };
+
+    $first = $say("I'm being evicted, my car was repossessed and my boss won't pay me");
+    $this->assertSame('several_problems', $first['reason_code'] ?? NULL);
+
+    $typed = $say('ok the second one');
+    $this->assertSame('topic', $typed['type'] ?? NULL);
+    $this->assertSame(['wage claim'], array_values(array_unique($searched)));
+
+    $clicked = $say('Consumer', [
+      'selection' => [
+        'button_id' => 'topic_consumer',
+        'label' => 'Consumer',
+        'parent_button_id' => '',
+        'source' => 'response',
+      ],
+    ]);
+    $this->assertSame('topic', $clicked['type'] ?? NULL);
+    $this->assertSame(['car repossession'], array_values(array_unique($searched)));
+
+    // A topic that was not one of the problems keeps its own name.
+    $say('Child Support', [
+      'selection' => [
+        'button_id' => 'topic_family_child_support',
+        'label' => 'Child Support',
+        'parent_button_id' => 'topic_family',
+        'source' => 'response',
+      ],
+    ]);
+    $this->assertSame(['Child Support'], array_values(array_unique($searched)));
+  }
+
+  /**
    * Gratitude responses clear active branch state and skip generic retrieval.
    */
   public function testThanksClearsSelectionStateAndSkipsGenericRetrieval(): void {

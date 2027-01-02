@@ -3322,6 +3322,10 @@ class AssistantApiController extends ControllerBase {
           ?? $this->problemChoice($user_message, $server_history);
       }
 
+      // What the pages are looked up with: the visitor's message, or the
+      // problem they told us about when this turn only picks it from a list.
+      $search_message = ($selection_back_navigation ? NULL : $this->chosenProblemWords($resolved_selection, $server_history)) ?? $user_message;
+
       // A report of a dropped call is recognised here, before routing: the
       // same report is otherwise routed by whichever other word it carries
       // ("office", "call", "phone") and only one of those routes asks which
@@ -3784,7 +3788,7 @@ class AssistantApiController extends ControllerBase {
       $config = $this->configFactory->get('ilas_site_assistant.settings');
       $skip_retrieval_intents = ['greeting', 'thanks', 'apply_for_help', 'apply'];
       if ($config->get('enable_faq') && !in_array($intent['type'], $skip_retrieval_intents)) {
-        $early_retrieval = $this->searchFaqOnce($user_message, 3);
+        $early_retrieval = $this->searchFaqOnce($search_message, 3);
       }
       $top_score = !empty($early_retrieval) ? ($early_retrieval[0]['score'] ?? NULL) : NULL;
       $this->langfuseTracer?->endSpan([
@@ -4011,10 +4015,10 @@ class AssistantApiController extends ControllerBase {
 
       // Process based on intent.
       $this->langfuseTracer?->startSpan('intent.process', ['intent_type' => $intent['type'] ?? 'unknown']);
-      $response = $this->processIntent($intent, $user_message, $context, $request_id, $server_history, $conversation_context_summary);
+      $response = $this->processIntent($intent, $search_message, $context, $request_id, $server_history, $conversation_context_summary);
       if ($this->shouldRecoverRepeatedSelectionMenu($resolved_selection, $response, (string) ($selection_state['last_menu_signature'] ?? ''))) {
         $intent = $this->buildSelectionIntent($resolved_selection, $user_message, FALSE, 'selection_recovery');
-        $response = $this->processIntent($intent, $user_message, $context, $request_id, $server_history, $conversation_context_summary);
+        $response = $this->processIntent($intent, $search_message, $context, $request_id, $server_history, $conversation_context_summary);
         if ($debug_mode) {
           $debug_meta['processing_stages'][] = 'selection_repeat_menu_recovered';
           $debug_meta['intent_selected'] = $intent['type'];
@@ -4029,8 +4033,8 @@ class AssistantApiController extends ControllerBase {
       // a legal topic; otherwise it cites its own page: see
       // buildOwnPageCitation(). "Anything else?" after a crisis reply has no
       // words to search with: it found "End of Life Planning".
-      if ($this->retrievalAugmenter && $intent['type'] !== 'crisis_follow_up' && $this->retrievalAugmenter->applies($response, $intent, $user_message)) {
-        $response = $this->retrievalAugmenter->augment($response, $intent, $user_message, $early_retrieval);
+      if ($this->retrievalAugmenter && $intent['type'] !== 'crisis_follow_up' && $this->retrievalAugmenter->applies($response, $intent, $search_message)) {
+        $response = $this->retrievalAugmenter->augment($response, $intent, $search_message, $early_retrieval);
         if ($debug_mode && !empty($response['retrieval_supplemented'])) {
           $debug_meta['processing_stages'][] = 'retrieve_first_augmented';
         }
@@ -4065,7 +4069,7 @@ class AssistantApiController extends ControllerBase {
         ], [
           'candidate_ids_before' => $this->extractRetrievalResultIds($rerank_results_before),
         ]);
-        $rerank_result = $this->voyageReranker->rerank($user_message, $response['results']);
+        $rerank_result = $this->voyageReranker->rerank($search_message, $response['results']);
         $response['results'] = $rerank_result['items'];
         $rerank_meta = $rerank_result['meta'];
         $this->lastRerankMeta = $rerank_meta;
@@ -4088,21 +4092,21 @@ class AssistantApiController extends ControllerBase {
         }
       }
 
-      if ($this->hasOnlyWeakMatches($response, $user_message)) {
+      if ($this->hasOnlyWeakMatches($response, $search_message)) {
         // The FAQs found share a word with the question and are about
         // something else. Look with the question before it (an "unknown"
         // message already had that search) or among the other pages. When
         // nothing fits, ask for more detail.
         $with_context = ($intent['type'] ?? '') !== 'unknown'
-          ? $this->pagesForMessage($user_message, $server_history, TRUE)
+          ? $this->pagesForMessage($search_message, $server_history, TRUE)
           : NULL;
-        $intent = $with_context ?? $this->pagesForMessage($user_message, $server_history, FALSE, FALSE) ?? [
+        $intent = $with_context ?? $this->pagesForMessage($search_message, $server_history, FALSE, FALSE) ?? [
           'type' => 'clarify',
           'original_intent' => $intent['type'] ?? 'unknown',
           'extraction' => $intent['extraction'] ?? [],
         ];
         $response = $builder->enforceHardRouteUrlWithOverrideIntent(
-          $this->processIntent($intent, $user_message, $context, $request_id, $server_history, $conversation_context_summary),
+          $this->processIntent($intent, $search_message, $context, $request_id, $server_history, $conversation_context_summary),
           $intent,
           $routing_override_intent,
         );
@@ -4113,7 +4117,7 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['processing_stages'][] = 'weak_matches_dropped';
         }
       }
-      $response = $this->withPagesThatFit($response, $user_message);
+      $response = $this->withPagesThatFit($response, $search_message);
 
       // Apply response grounding (add citations, validate info).
       $grounding_trace = [];
@@ -4141,7 +4145,7 @@ class AssistantApiController extends ControllerBase {
       }
 
       // PDFs with a current staff sign-off, offered as a block of their own.
-      $response = $this->withPdfGuides($response, $user_message);
+      $response = $this->withPdfGuides($response, $search_message);
 
       if ($debug_mode) {
         $debug_meta['final_action'] = $this->determineFinalAction($response['type']);
@@ -4460,7 +4464,10 @@ class AssistantApiController extends ControllerBase {
           'reason_code' => is_string($response['reason_code'] ?? NULL) ? $response['reason_code'] : NULL,
           'shown' => ReplyMemory::shownBy($response),
         ] + (($intent['risk_category'] ?? '') === 'high_risk_dv' ? ['safety_class' => SafetyClassifier::CLASS_DV_EMERGENCY] : [])
-          + (($intent['situation'] ?? '') === SituationReplyBuilder::SEVERAL_PROBLEMS ? ['choices' => array_column($response['topic_suggestions'] ?? [], 'action')] : []);
+          + (($intent['situation'] ?? '') === SituationReplyBuilder::SEVERAL_PROBLEMS ? [
+            'choices' => array_column($response['topic_suggestions'] ?? [], 'action'),
+            'choice_words' => SeveralProblems::searchWords(InputNormalizer::foldForMatching($user_message)),
+          ] : []);
         // Keep only last 10 entries (5 exchanges).
         $server_history = array_slice($server_history, -10);
 
@@ -8608,6 +8615,21 @@ class AssistantApiController extends ControllerBase {
       }
       $topic = SeveralProblems::choice($folded, $choices);
       return $topic === NULL ? NULL : $this->selectionRegistry->get($topic);
+    }
+    return NULL;
+  }
+
+  /**
+   * The search words for a problem picked from the list the visitor gave us.
+   *
+   * @return string|null
+   *   The words, or NULL when this turn does not pick one of those problems.
+   */
+  private function chosenProblemWords(?array $selection, array $server_history): ?string {
+    foreach ($selection === NULL ? [] : array_reverse($server_history) as $turn) {
+      if (is_array($turn) && is_array($turn['choice_words'] ?? NULL) && $turn['choice_words'] !== []) {
+        return $turn['choice_words'][(string) ($selection['button_id'] ?? '')] ?? NULL;
+      }
     }
     return NULL;
   }

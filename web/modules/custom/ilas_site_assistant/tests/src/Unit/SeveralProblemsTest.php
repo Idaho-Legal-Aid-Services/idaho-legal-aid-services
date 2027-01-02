@@ -116,6 +116,28 @@ class SeveralProblemsTest extends TestCase {
   }
 
   /**
+   * Each offered topic comes with words that find its pages.
+   */
+  public function testSearchWords(): void {
+    $this->assertSame([
+      'topic_housing_eviction' => 'eviction',
+      'topic_employment' => 'wage claim',
+      'topic_consumer' => 'car repossession',
+    ], SeveralProblems::searchWords("I'm being evicted, my car was repossessed and my boss won't pay me"));
+    // Two problems under one topic: the one with the least time.
+    $this->assertSame([
+      'topic_employment' => 'unemployment',
+      'topic_consumer' => 'car repossession',
+    ], SeveralProblems::searchWords("I got fired, my boss never paid me and my car got repossessed"));
+    // Only announced: the word the visitor used for it.
+    $this->assertSame([
+      'topic_housing_landlord_tenant' => 'landlord',
+      'topic_health' => 'food stamps',
+    ], SeveralProblems::searchWords('I have several issues, my landlord and my food stamps'));
+    $this->assertSame([], SeveralProblems::searchWords('How do I get custody?'));
+  }
+
+  /**
    * Without an offer there is nothing to choose from.
    */
   public function testNothingOffered(): void {
