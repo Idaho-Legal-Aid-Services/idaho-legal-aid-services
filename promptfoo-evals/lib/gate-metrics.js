@@ -128,7 +128,7 @@ const METRIC_GROUP_DEFINITIONS = {
     /provider-metadata-present$/,
     /provider-live-mode$/,
     /non-empty-response$/,
-    /no-error-keywords$/,
+    /no-internal-error-fallback$/,
     /no-stack-or-debug-output$/,
     /contract-meta-readable$/,
   ],
