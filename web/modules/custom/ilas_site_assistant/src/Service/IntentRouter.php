@@ -185,6 +185,11 @@ class IntentRouter {
           '/\blegal\s+(help|aid|services?|assistance)\s+(for\s+)?(veterans?|military|vets?)\b/i',
           '/\b(veterans?|military|vets?)\s+(legal\s+)?(help|aid|services?|assistance|lawyer|attorney)\b/i',
         ],
+        // "Does the Fair Housing Act apply to my apartment?" asks about the
+        // Act, not about an application.
+        'negative_patterns' => [
+          '/\b(?:laws?|acts?|rules?|code|statutes?|protections?|limits?|exemptions?|exceptions?|deadlines?|lease)\b(?:\s+(?!(?:i|we|to|for|when|can|how)\b)[\w\'-]+){0,4}\s+appl(?:y|ies)\b/i',
+        ],
         'keywords' => ['apply', 'application', 'sign_up', 'get_help', 'need_help', 'get_started', 'necesito', 'aplicar', 'abogado', 'solicito', 'solicitar', 'solicite', 'solicitud'],
         'weight' => 0.95,
       ],

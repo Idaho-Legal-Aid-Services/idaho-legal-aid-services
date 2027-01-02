@@ -55,6 +55,9 @@ class HistoryIntentResolver {
     'more_pages',
     'context_pages',
     'crisis_follow_up',
+    // An answer to one message's circumstances: two states, a reservation,
+    // several problems at once.
+    'situation',
     // A kind of answer, not a topic. Carried over, it searched the FAQ for the
     // next message on its own: "and defendant" after "what does plaintiff
     // mean" found nothing, and nothing else was tried.

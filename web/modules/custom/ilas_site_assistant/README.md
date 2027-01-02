@@ -489,6 +489,12 @@ wording the site lead approved on 16 December 2026. The text is in
 | Do I qualify? | The rule the FAQ gives; never a yes or no | The FAQ item on eligibility requirements |
 | I already applied, how long until someone calls? | An intake specialist makes contact once the application is reviewed; no waiting time is given | The Apply for Help page, which gives none |
 | The online application will not let me (pick my county) | Apply by phone or at an office, and tell staff which county failed | The Apply for Help page |
+| I need to talk to a person | How to call at this moment, the offices and the email address | `AdviceLineSchedule`, the office pages |
+| Can I apply for my mother? | The website does not say; call and ask | Nothing on the site answers this, and the reply says so |
+
+The last two were added in January 2027 and are not part of the December
+approval. Asking for a person used to count as frustration; only a message that
+also complains still does.
 
 - The replies are chosen in `AssistantApiController::contactReply()`, from the
   `legal_advice_line`, `offices_contact` and `eligibility` intents.
@@ -498,6 +504,35 @@ wording the site lead approved on 16 December 2026. The text is in
   reply's `reason_code` for this.
 - Reply text leaves the controller as plain text (`PlainReplyText`), because
   the widget writes it as text and `t()` escapes placeholder values for HTML.
+
+## Replies to a visitor's situation
+
+Some messages need an answer about the situation before one about the topic.
+Fixed patterns find them, no language model is asked, and the replies are in
+`src/Service/SituationReplyBuilder.php`, pinned word for word by
+`SituationReplyBuilderTest`. They give no number of days, promise no lawyer and
+never say how a case will end.
+
+| Situation | Found by | Reply |
+|---|---|---|
+| A date that must not be missed: ordered to move out, missed court, court soon, missed deadline, served with papers, a deadline | `TimePressure` | First steps for that kind of date, then how to call at this moment. Goes before everything except safety replies, scope and policy exits |
+| Another state | `OtherJurisdiction` (`ELSEWHERE`), through `OutOfScopeClassifier` | The out-of-scope reply, unless the visitor describes an emergency |
+| Idaho and another state | `OtherJurisdiction` (`MORE_THAN_ONE_STATE`) | Which state's law applies depends on the facts; both ways to get help |
+| A reservation | `OtherJurisdiction` (`RESERVATION`) | Tribal, state or federal law may apply; the tribal rights page |
+| Several problems, or several questions announced | `SeveralProblems` | Names them, the one with the least time first, with one button each. A typed "the second one" or "the job one" on the next turn opens that topic, and so does "ok now the car" later on |
+| A form, law or phone line asked for by name | `NamedSource`, then `NamedSourceLookup` | When neither page text, titles nor file names on this site have the name: "I could not find …", in front of the usual reply. A section of Idaho's laws always gets the link to them |
+| Court papers, in a question about something else | `TimePressure::hasCourtPapers()` | A reminder to look for the date, in front of the usual reply |
+| "What happens if I miss my court date?", "I can't make it to my hearing" | `TimePressure::asksAboutMissingCourt()` | Go, or call the clerk before the hearing, in front of the usual reply |
+
+- A question in general terms ("What is the deadline to answer a summons?") and
+  a date of somebody else ("my ex has court tomorrow") are not a visitor's own
+  date. The unit test of each reader lists what it must leave alone; add the
+  sentence there first when one is misread.
+- `NamedSourceLookup` says nothing when the page text has not been collected
+  (`drush ilas:passages-rebuild`) or the database does not answer. It never
+  says that a form or law does not exist.
+- After an urgent eviction reply, other problems in the same message are named
+  in one added paragraph. Replies about someone in danger are never added to.
 
 ## Notice before the first message
 

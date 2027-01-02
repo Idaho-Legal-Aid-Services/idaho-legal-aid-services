@@ -167,6 +167,7 @@ Primary request flow diagram: `docs/aila/system-map.mmd`.[^CLAIM-038][^CLAIM-043
 | `ilas_site_assistant.turn_classifier` | `Drupal\ilas_site_assistant\Service\TurnClassifier` | Conversation turn-type classifier | `-` | [^CLAIM-020] |
 | `ilas_site_assistant.disambiguator` | `Drupal\ilas_site_assistant\Service\Disambiguator` | Intent disambiguation helper | `-` | [^CLAIM-020] |
 | `ilas_site_assistant.out_of_scope_classifier` | `Drupal\ilas_site_assistant\Service\OutOfScopeClassifier` | Deterministic out-of-scope classifier | `'@config.factory'` | [^CLAIM-020] |
+| `ilas_site_assistant.named_source_lookup` | `Drupal\ilas_site_assistant\Service\NamedSourceLookup` | Says whether page text, titles or file names mention a form, law or phone line asked for by name | `'@database', '@logger.channel.ilas_site_assistant'` | [^CLAIM-020] |
 | `ilas_site_assistant.out_of_scope_response_templates` | `Drupal\ilas_site_assistant\Service\OutOfScopeResponseTemplates` | Out-of-scope response templates | `-` | [^CLAIM-020] |
 | `logger.channel.ilas_site_assistant` | `-` | Module log channel | `'ilas_site_assistant'` | [^CLAIM-020] |
 | `ilas_site_assistant.performance_monitor` | `Drupal\ilas_site_assistant\Service\PerformanceMonitor` | Latency/error monitor for health/metrics | `'@state', '@logger.channel.ilas_site_assistant'` | [^CLAIM-020] |

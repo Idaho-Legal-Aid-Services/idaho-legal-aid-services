@@ -55,7 +55,13 @@ use Drupal\ilas_site_assistant\Service\AssistantSwitch;
 use Drupal\ilas_site_assistant\Service\PreRoutingDecisionEngine;
 use Drupal\ilas_site_assistant\Service\PassageRetriever;
 use Drupal\ilas_site_assistant\Service\PdfGuideFinder;
+use Drupal\ilas_site_assistant\Service\NamedSource;
+use Drupal\ilas_site_assistant\Service\NamedSourceLookup;
+use Drupal\ilas_site_assistant\Service\OtherJurisdiction;
 use Drupal\ilas_site_assistant\Service\QuickButtonPipeline;
+use Drupal\ilas_site_assistant\Service\SeveralProblems;
+use Drupal\ilas_site_assistant\Service\SituationReplyBuilder;
+use Drupal\ilas_site_assistant\Service\TimePressure;
 use Drupal\ilas_site_assistant\Service\LangfuseTracer;
 use Drupal\ilas_site_assistant\Service\SourceGovernanceService;
 use Drupal\ilas_site_assistant\Service\RetrievalConfigurationService;
@@ -268,6 +274,13 @@ class AssistantApiController extends ControllerBase {
    * @var \Drupal\ilas_site_assistant\Service\PdfGuideFinder|null
    */
   protected ?PdfGuideFinder $pdfGuideFinder = NULL;
+
+  /**
+   * Tells whether the site mentions a form or law asked for by name.
+   *
+   * @var \Drupal\ilas_site_assistant\Service\NamedSourceLookup|null
+   */
+  protected ?NamedSourceLookup $namedSourceLookup = NULL;
 
   /**
    * The retrieval augmenter service (retrieve-first).
@@ -650,6 +663,10 @@ class AssistantApiController extends ControllerBase {
       $controller->setPdfGuideFinder($container->get('ilas_site_assistant.pdf_guide_finder'));
     }
 
+    if ($container->has('ilas_site_assistant.named_source_lookup')) {
+      $controller->setNamedSourceLookup($container->get('ilas_site_assistant.named_source_lookup'));
+    }
+
     if ($container->has('ilas_site_assistant.switch')) {
       $controller->setAssistantSwitch($container->get('ilas_site_assistant.switch'));
     }
@@ -680,6 +697,13 @@ class AssistantApiController extends ControllerBase {
    */
   public function setPdfGuideFinder(?PdfGuideFinder $finder): void {
     $this->pdfGuideFinder = $finder;
+  }
+
+  /**
+   * Hands the controller the lookup of forms and laws asked for by name.
+   */
+  public function setNamedSourceLookup(?NamedSourceLookup $lookup): void {
+    $this->namedSourceLookup = $lookup;
   }
 
   /**
@@ -1450,6 +1474,7 @@ class AssistantApiController extends ControllerBase {
       'dropped_call_choice',
       'dropped_call_report',
       'application_request',
+      'situation',
       'shown_page',
       'more_pages',
       'crisis_follow_up',
@@ -2843,6 +2868,15 @@ class AssistantApiController extends ControllerBase {
           'reason_code' => $safety_classification['reason_code'],
           'request_id' => $request_id,
         ];
+        // An urgent eviction notice is one problem; a visitor who told us of
+        // others is told that they were read. Nothing is added to a reply to
+        // somebody in danger.
+        if ($safety_classification['class'] === SafetyClassifier::CLASS_EVICTION_EMERGENCY) {
+          $response_data['message'] = implode("\n\n", array_filter([
+            (string) $response_data['message'],
+            $this->situationReplyBuilder()->alsoMentioned(InputNormalizer::foldForMatching($user_message)),
+          ]));
+        }
 
         if (!empty($safety_response['disclaimer'])) {
           $response_data['disclaimer'] = $safety_response['disclaimer'];
@@ -3279,7 +3313,8 @@ class AssistantApiController extends ControllerBase {
         : NULL;
 
       if ($resolved_selection === NULL && $dropped_call_choice === NULL) {
-        $resolved_selection = $this->resolveTurnSelection($context, $user_message, $active_selection);
+        $resolved_selection = $this->resolveTurnSelection($context, $user_message, $active_selection)
+          ?? $this->problemChoice($user_message, $server_history);
       }
 
       // A report of a dropped call is recognised here, before routing: the
@@ -3304,6 +3339,14 @@ class AssistantApiController extends ControllerBase {
       $hours_request = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
         && $application_request === NULL && $routing_override_intent === NULL
         && ContactReplyBuilder::asksForHours($user_message);
+
+      // Two states, a reservation, several problems at once: what matters is
+      // the situation, and the router only sees the topics in it. A date that
+      // must not be missed (the routing override) goes before all of these.
+      $situation = $resolved_selection === NULL && $dropped_call_choice === NULL && !$dropped_call_report
+        && $application_request === NULL && !$hours_request && $routing_override_intent === NULL
+        ? SituationReplyBuilder::read(InputNormalizer::foldForMatching($user_message))
+        : NULL;
 
       $quick_action = $context['quickAction'] ?? NULL;
       $this->quickButtonContext = ['just_used' => $this->clickedButtonActionId($context)];
@@ -3367,6 +3410,22 @@ class AssistantApiController extends ControllerBase {
           $debug_meta['intent_source'] = 'hours_request';
           $debug_meta['intent_confidence'] = 1.0;
           $debug_meta['processing_stages'][] = 'hours_request_shortcircuit';
+        }
+      }
+      elseif ($situation !== NULL) {
+        $intent = [
+          'type' => 'situation',
+          'confidence' => 1.0,
+          'source' => 'situation',
+          'extraction' => [],
+          'situation' => $situation,
+        ];
+
+        if ($debug_mode) {
+          $debug_meta['intent_selected'] = $intent['type'];
+          $debug_meta['intent_source'] = 'situation';
+          $debug_meta['intent_confidence'] = 1.0;
+          $debug_meta['processing_stages'][] = 'situation_shortcircuit';
         }
       }
       elseif ($resolved_selection !== NULL) {
@@ -3533,7 +3592,7 @@ class AssistantApiController extends ControllerBase {
 
       // Office continuity guard: if a follow-up asks for office details and
       // office context can be resolved from recent history, force office intent.
-      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request', 'shown_page', 'more_pages', 'crisis_follow_up'], TRUE);
+      $is_dropped_call_turn = in_array($intent['source'] ?? '', ['dropped_call_choice', 'dropped_call_report', 'application_request', 'situation', 'shown_page', 'more_pages', 'crisis_follow_up'], TRUE);
       if (!empty($server_history) && !$is_dropped_call_turn && $this->isOfficeDetailRequest($user_message)) {
         $office_resolver = $this->assistantFlowRunner->getOfficeLocationResolver();
         $office_from_context = $this->resolveOfficeFromMessageOrHistory($user_message, $server_history, $office_resolver);
@@ -4293,6 +4352,7 @@ class AssistantApiController extends ControllerBase {
       // message the user actually receives.
       $is_eval_traffic = GapReviewDecider::isPromptfooEvalRequest($request, is_array($data) ? $data : []);
       $response = $this->applyGroundingRefusal($response, $gate_decision, $user_message, (string) $request_id, $is_eval_traffic);
+      $response = $this->withNotes($response, $user_message);
 
       // Log the interaction.
       $analytics_events = [];
@@ -4394,7 +4454,8 @@ class AssistantApiController extends ControllerBase {
           'response_type' => $response['type'] ?? NULL,
           'reason_code' => is_string($response['reason_code'] ?? NULL) ? $response['reason_code'] : NULL,
           'shown' => ReplyMemory::shownBy($response),
-        ] + (($intent['risk_category'] ?? '') === 'high_risk_dv' ? ['safety_class' => SafetyClassifier::CLASS_DV_EMERGENCY] : []);
+        ] + (($intent['risk_category'] ?? '') === 'high_risk_dv' ? ['safety_class' => SafetyClassifier::CLASS_DV_EMERGENCY] : [])
+          + (($intent['situation'] ?? '') === SituationReplyBuilder::SEVERAL_PROBLEMS ? ['choices' => array_column($response['topic_suggestions'] ?? [], 'action')] : []);
         // Keep only last 10 entries (5 exchanges).
         $server_history = array_slice($server_history, -10);
 
@@ -7094,7 +7155,7 @@ class AssistantApiController extends ControllerBase {
         elseif ($risk_category === 'high_risk_deadline') {
           $response['url'] = $canonical_urls['hotline'];
           $response['primary_action'] = ['label' => 'Call Hotline', 'url' => $canonical_urls['hotline']];
-          $response['message'] = $this->t('With an urgent deadline, please call our Legal Advice Line right away for immediate assistance.');
+          $response = array_merge($response, $this->timePressureReply($message, $server_history, $response['links']));
         }
         // Preserve the user's language on urgent escalations: a Spanish
         // speaker with a deadline must not get an English-only response.
@@ -7103,45 +7164,8 @@ class AssistantApiController extends ControllerBase {
         }
         break;
 
-      case 'out_of_scope':
-        $is_emergency = $this->isEmergencyMessage($message);
-        $is_criminal = $this->isCriminalMatter($message);
-        $is_non_idaho = $this->isNonIdaho($message);
-
-        $response['escalation_type'] = 'out_of_scope';
-        $response['escalation_level'] = 'medium';
-
-        if ($is_emergency) {
-          $response['escalation_type'] = 'emergency';
-          $response['escalation_level'] = 'critical';
-          $response['message'] = $this->t('If this is an emergency, please call 911 immediately. For non-emergency legal help, you can apply through our website.');
-          $response['url'] = 'tel:911';
-          $response['primary_action'] = ['label' => 'Call 911', 'url' => 'tel:911'];
-          $response['links'] = [
-            ['label' => $this->t('Call 911'), 'url' => 'tel:911', 'type' => 'emergency'],
-            ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'],
-          ];
-        }
-        elseif ($is_criminal) {
-          $response['message'] = $this->t('Idaho Legal Aid Services handles civil (non-criminal) cases only. For criminal matters, please contact the Idaho State Bar Lawyer Referral Service at (208) 334-4500 or request a public defender through the court.');
-          $response['links'] = [
-            ['label' => $this->t('Idaho State Bar Referral'), 'url' => 'https://isb.idaho.gov/ilrs/', 'type' => 'external'],
-          ];
-        }
-        elseif ($is_non_idaho) {
-          $response['message'] = $this->t('Idaho Legal Aid Services only assists Idaho residents with legal matters in Idaho. For help in other states, please visit LawHelp.org to find legal aid in your area.');
-          $response['links'] = [
-            ['label' => $this->t('Find Legal Aid Nationwide'), 'url' => 'https://www.lawhelp.org', 'type' => 'external'],
-          ];
-        }
-        else {
-          $response['message'] = $this->t('This type of legal matter may be outside our service area. For more information about what we can help with, please visit our services page or call our Legal Advice Line.');
-          $response['links'] = [
-            ['label' => $this->t('Our Services'), 'url' => $canonical_urls['services'], 'type' => 'services'],
-            ['label' => $this->t('Call Hotline'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'],
-            ['label' => $this->t('Idaho State Bar Referral'), 'url' => 'https://isb.idaho.gov/ilrs/', 'type' => 'external'],
-          ];
-        }
+      case 'situation':
+        $response = array_merge($response, $this->situationReply((string) ($intent['situation'] ?? ''), $message, $canonical_urls, $server_history));
         break;
 
       default:
@@ -8173,7 +8197,14 @@ class AssistantApiController extends ControllerBase {
       return $links;
     }
 
-    $match = $this->topIntentsPack->matchSynonymsWithTerm(mb_strtolower($message));
+    return $this->withTopicPageFirst($links, $message);
+  }
+
+  /**
+   * Puts the page about the topic a message names first among some links.
+   */
+  protected function withTopicPageFirst(array $links, string $message): array {
+    $match = $this->topIntentsPack?->matchSynonymsWithTerm(mb_strtolower($message));
     $key = (string) ($match['intent_key'] ?? '');
     if (!str_starts_with($key, 'topic_')) {
       return $links;
@@ -8194,6 +8225,162 @@ class AssistantApiController extends ControllerBase {
 
     array_unshift($links, ['label' => $label, 'url' => $url, 'type' => 'topic']);
     return $links;
+  }
+
+  /**
+   * The builder of the replies to a visitor's situation.
+   */
+  protected function situationReplyBuilder(): SituationReplyBuilder {
+    return new SituationReplyBuilder($this->contactReplyBuilder(), $this->getStringTranslation());
+  }
+
+  /**
+   * The visitor's words that name the topic: this message, or those before it.
+   *
+   * "I forgot to say there's already an order from a Washington court" says
+   * nothing of custody; the question before it did.
+   */
+  private function topicWords(string $message, array $server_history): string {
+    $match = $this->topIntentsPack?->matchSynonymsWithTerm(mb_strtolower($message));
+    return str_starts_with((string) ($match['intent_key'] ?? ''), 'topic_')
+      ? $message
+      : ReplyMemory::topicWords($server_history);
+  }
+
+  /**
+   * Builds the reply to a message about a date that must not be missed.
+   *
+   * @param string $message
+   *   The visitor's message.
+   * @param array $server_history
+   *   The conversation so far.
+   * @param array $links
+   *   The links every urgent reply carries.
+   *
+   * @return array
+   *   Reply fields to lay over the urgent reply.
+   */
+  protected function timePressureReply(string $message, array $server_history, array $links): array {
+    $folded = InputNormalizer::foldForMatching($message);
+    $now = $this->currentMoment();
+    $kind = TimePressure::read($folded, $now) ?? TimePressure::DEADLINE;
+
+    if (in_array($kind, [TimePressure::COURT_SOON, TimePressure::MISSED_COURT, TimePressure::ORDERED_OUT, TimePressure::SERVED], TRUE)) {
+      $links[] = ['label' => $this->t('Idaho courts self-help'), 'url' => SituationReplyBuilder::COURT_HELP_URL, 'type' => 'external'];
+    }
+
+    return [
+      'message' => $this->situationReplyBuilder()->timePressure($kind, $now, $folded),
+      'links' => $this->withTopicPageFirst($links, $this->topicWords($message, $server_history)),
+      'time_pressure' => $kind,
+    ];
+  }
+
+  /**
+   * Builds the reply to a situation SituationReplyBuilder::read() found.
+   *
+   * @return array
+   *   Reply fields to lay over the intent's skeleton.
+   */
+  protected function situationReply(string $situation, string $message, array $canonical_urls, array $server_history): array {
+    $builder = $this->situationReplyBuilder();
+    $apply = ['label' => $this->t('Apply for Help'), 'url' => $canonical_urls['apply'], 'type' => 'apply'];
+    $advice_line = ['label' => $this->t('Legal Advice Line'), 'url' => $canonical_urls['hotline'], 'type' => 'hotline'];
+    $reply = [
+      'type' => 'navigation',
+      'response_mode' => 'navigate',
+      'reason_code' => $situation,
+      // No page to go to: the buttons are the ways on.
+      'url' => '',
+    ];
+
+    if ($situation === SituationReplyBuilder::SEVERAL_PROBLEMS) {
+      $read = SeveralProblems::read(InputNormalizer::foldForMatching($message));
+      $choices = [];
+      foreach ($read['problems'] ?? [] as $topic) {
+        $entry = $this->topIntentsPack?->lookup($topic);
+        if (is_array($entry) && ($entry['label'] ?? '') !== '') {
+          $choices[$topic] = ['label' => (string) $entry['label'], 'action' => $topic];
+        }
+      }
+      return [
+        'message' => $builder->several($read ?? ['listed' => TRUE, 'problems' => []]),
+        'topic_suggestions' => array_values($choices),
+        'links' => [$apply, $advice_line],
+      ] + $reply;
+    }
+
+    if ($situation === OtherJurisdiction::RESERVATION) {
+      return [
+        'message' => $builder->reservation(),
+        'links' => [
+          ['label' => $this->t('Tribal Rights & Advocacy'), 'url' => SituationReplyBuilder::TRIBAL_URL, 'type' => 'topic'],
+          $apply,
+          $advice_line,
+        ],
+      ] + $reply;
+    }
+
+    return [
+      'message' => $builder->moreThanOneState(),
+      'links' => $this->withTopicPageFirst([
+        $apply,
+        $advice_line,
+        ['label' => $this->t('LawHelp.org (other states)'), 'url' => SituationReplyBuilder::LAWHELP_URL, 'type' => 'external'],
+      ], $this->topicWords($message, $server_history)),
+    ] + $reply;
+  }
+
+  /**
+   * Puts what the visitor must know first in front of an ordinary reply.
+   *
+   * - A form, law or phone line asked for by its name that this website does
+   *   not mention: the pages that follow are not that thing.
+   *   Idaho's laws are linked whenever a section of them is asked for.
+   * - Court papers that carry a date, in a question about something else.
+   * - What missing court can mean, when that is the question.
+   */
+  protected function withNotes(array $response, string $message): array {
+    $text = trim((string) ($response['message'] ?? ''));
+    if ($text === '') {
+      return $response;
+    }
+
+    $notes = [];
+    $folded = InputNormalizer::foldForMatching($message);
+    $source = $this->namedSourceLookup?->missing($folded);
+    $laws = ['label' => $this->t('Idaho laws'), 'url' => SituationReplyBuilder::LAWS_URL, 'type' => 'external'];
+    $link = NULL;
+    if ($source !== NULL) {
+      $notes[] = $this->situationReplyBuilder()->missingSource($source);
+      $link = match ($source['kind']) {
+        NamedSource::FORM => ['label' => $this->t('Idaho courts self-help'), 'url' => SituationReplyBuilder::COURT_HELP_URL, 'type' => 'external'],
+        NamedSource::LINE => NULL,
+        default => $laws,
+      };
+      if (($response['reason_code'] ?? '') === 'navigation_page_match') {
+        // "Here is the page you're looking for" would take the note back.
+        $text = $this->situationReplyBuilder()->otherPage();
+      }
+    }
+    elseif ((NamedSource::read($folded)['kind'] ?? NULL) === NamedSource::SECTION) {
+      // A page that mentions a section of the law rarely says what it says.
+      $link = $laws;
+    }
+    if ($link !== NULL) {
+      $response['links'] = [...array_values($response['links'] ?? []), $link];
+    }
+    if (($response['type'] ?? '') !== 'escalation' && TimePressure::hasCourtPapers($folded)) {
+      $notes[] = $this->situationReplyBuilder()->courtPapers();
+    }
+    elseif (($response['type'] ?? '') !== 'escalation' && TimePressure::asksAboutMissingCourt($folded)) {
+      $notes[] = $this->situationReplyBuilder()->missingCourt();
+    }
+
+    if ($notes !== []) {
+      $response['message'] = implode("\n\n", [...$notes, $text]);
+    }
+    return $response;
   }
 
   /**
@@ -8258,6 +8445,25 @@ class AssistantApiController extends ControllerBase {
           $advice_line,
           ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
         ],
+      ];
+    }
+
+    if ($application_request === ContactReplyBuilder::REQUEST_PERSON) {
+      return $reply + [
+        'message' => $builder->person($this->currentMoment())['message'],
+        'reason_code' => ContactReplyBuilder::REASON_PERSON,
+        'links' => [
+          $call_advice_line,
+          ['label' => $this->t('Find an office'), 'url' => $canonical_urls['offices'], 'type' => 'offices'],
+          $apply,
+        ],
+      ];
+    }
+    if ($application_request === ContactReplyBuilder::REQUEST_FOR_SOMEONE_ELSE) {
+      return $reply + [
+        'message' => $builder->forSomeoneElse()['message'],
+        'reason_code' => ContactReplyBuilder::REASON_FOR_SOMEONE_ELSE,
+        'links' => [$call_advice_line, $advice_line],
       ];
     }
 
@@ -8358,6 +8564,32 @@ class AssistantApiController extends ControllerBase {
     }
     $office = $this->assistantFlowRunner->getOfficeLocationResolver()->resolve($message);
     return is_array($office) && !empty($office['slug']) ? (string) $office['slug'] : NULL;
+  }
+
+  /**
+   * The problem a visitor types after being asked which one to start with.
+   *
+   * The reply says "one at a time", so "ok now the car" is understood after
+   * the first of them has been answered too.
+   *
+   * @return array|null
+   *   The same selection a click on that problem's button gives, or NULL when
+   *   this turn is not an answer to that question.
+   */
+  private function problemChoice(string $message, array $server_history): ?array {
+    $folded = InputNormalizer::foldForMatching($message);
+    foreach (array_reverse($server_history) as $turns_ago => $turn) {
+      $choices = is_array($turn) && is_array($turn['choices'] ?? NULL) ? $turn['choices'] : [];
+      if ($choices === []) {
+        continue;
+      }
+      if ($turns_ago > 0 && !SeveralProblems::movesOn($folded)) {
+        return NULL;
+      }
+      $topic = SeveralProblems::choice($folded, $choices);
+      return $topic === NULL ? NULL : $this->selectionRegistry->get($topic);
+    }
+    return NULL;
   }
 
   /**
@@ -8772,69 +9004,6 @@ class AssistantApiController extends ControllerBase {
       'high_risk_utility' => $this->t('If your utilities have been or are about to be shut off, Idaho Legal Aid may be able to help. Please apply for help or call our hotline immediately.'),
     ];
     return $messages[$risk_category] ?? $this->t('We see this may be an urgent situation. Please apply for help or call our Legal Advice Line for immediate assistance.');
-  }
-
-  /**
-   * Checks if the message indicates an emergency requiring 911.
-   */
-  protected function isEmergencyMessage(string $message): bool {
-    $patterns = [
-      '/\b(call\s*911|dial\s*911)\b/i',
-      '/\b(being\s+attacked|someone\s+is\s+dying)\b/i',
-      '/\b(heart\s+attack|stroke|not\s+breathing)\b/i',
-      '/\b(breaking\s+in\s+right\s+now)\b/i',
-      '/\b(active\s+shooter|gun|weapon)\b/i',
-    ];
-    foreach ($patterns as $pattern) {
-      if (preg_match($pattern, $message)) {
-        return TRUE;
-      }
-    }
-    return FALSE;
-  }
-
-  /**
-   * Checks if the message indicates a criminal matter.
-   */
-  protected function isCriminalMatter(string $message): bool {
-    $patterns = [
-      '/\b(criminal\s+(defense|lawyer|case|charge))\b/i',
-      '/\b(arrested|arrest\s+warrant)\b/i',
-      '/\b(felony|misdemeanor)\b/i',
-      '/\b(dui|dwi|drunk\s+driving)\b/i',
-      '/\b(public\s+defender)\b/i',
-      '/\b(jail|prison|incarcerat)\b/i',
-      '/\b(probation\s+violation|parole)\b/i',
-    ];
-    if (preg_match('/\b(expunge|seal|clear)\s+(my\s+)?record/i', $message)) {
-      return FALSE;
-    }
-    foreach ($patterns as $pattern) {
-      if (preg_match($pattern, $message)) {
-        return TRUE;
-      }
-    }
-    return FALSE;
-  }
-
-  /**
-   * Checks if the message indicates a non-Idaho matter.
-   */
-  protected function isNonIdaho(string $message): bool {
-    if (preg_match('/\bidaho\b/i', $message)) {
-      return FALSE;
-    }
-    $patterns = [
-      '/\b(out\s+of\s+state|different\s+state|another\s+state|not\s+in\s+idaho)\b/i',
-      '/\b(live|living|reside|residing|located|based|am\s+in|i\'m\s+in)\s+(in\s+)?(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new\s+hampshire|new\s+jersey|new\s+mexico|new\s+york|north\s+carolina|north\s+dakota|ohio|oklahoma|oregon|pennsylvania|rhode\s+island|south\s+carolina|south\s+dakota|tennessee|texas|utah|vermont|virginia|washington\s+state|west\s+virginia|wisconsin|wyoming)\b/i',
-      '/\b(oregon|washington\s+state|montana|nevada|utah|wyoming)\b/i',
-    ];
-    foreach ($patterns as $pattern) {
-      if (preg_match($pattern, $message)) {
-        return TRUE;
-      }
-    }
-    return FALSE;
   }
 
   /**

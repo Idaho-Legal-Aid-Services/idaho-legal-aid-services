@@ -215,6 +215,18 @@ final class IntentRouterTopIntentRequestTest extends TestCase {
   }
 
   /**
+   * A law that applies is not an application for help.
+   */
+  public function testLawThatAppliesIsNotAnApplication(): void {
+    foreach (['Does the Fair Housing Act apply to my apartment?', 'Which law applies to mobile home parks?'] as $message) {
+      $this->assertNotSame('apply_for_help', $this->buildRouter()->route($message)['type'] ?? NULL, $message);
+    }
+    foreach (['How do I apply for help?', 'What is the deadline to apply?'] as $message) {
+      $this->assertSame('apply_for_help', $this->buildRouter()->route($message)['type'] ?? NULL, $message);
+    }
+  }
+
+  /**
    * Resource-qualified topic requests keep resource routing precedence.
    */
   public function testResourceQualifiedTopicDoesNotShortCircuitToTopIntent(): void {

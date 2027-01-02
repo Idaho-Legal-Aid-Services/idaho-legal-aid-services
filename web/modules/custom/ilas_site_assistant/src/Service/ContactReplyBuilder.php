@@ -47,6 +47,8 @@ class ContactReplyBuilder {
   public const REASON_APPLICATION_TROUBLE = 'application_form_trouble';
   public const REASON_CHAT_OFF = 'chat_turned_off';
   public const REASON_HOURS = 'our_hours';
+  public const REASON_PERSON = 'talk_to_a_person';
+  public const REASON_FOR_SOMEONE_ELSE = 'apply_for_someone_else';
 
   /**
    * Ways to ask when Idaho Legal Aid Services can be called or visited.
@@ -81,6 +83,16 @@ class ContactReplyBuilder {
    * A visitor whom the online application will not let through.
    */
   public const REQUEST_APPLICATION_TROUBLE = 'application_form_trouble';
+
+  /**
+   * A visitor who wants to talk to a person instead of the chat.
+   */
+  public const REQUEST_PERSON = 'talk_to_a_person';
+
+  /**
+   * A visitor who wants to apply for somebody else.
+   */
+  public const REQUEST_FOR_SOMEONE_ELSE = 'apply_for_someone_else';
 
   /**
    * Applications that are somebody else's: benefits, jobs, courts.
@@ -208,11 +220,17 @@ class ContactReplyBuilder {
    * a benefit, a job or anything else people apply for.
    *
    * @return string|null
-   *   REQUEST_APPLICATION_STATUS, REQUEST_APPLICATION_TROUBLE or NULL.
+   *   One of the REQUEST_ constants, or NULL.
    */
   public static function applicationRequest(string $message): ?string {
+    if (self::asksForPerson($message)) {
+      return self::REQUEST_PERSON;
+    }
     if (preg_match(self::OTHER_APPLICATIONS, $message) === 1) {
       return NULL;
+    }
+    if (self::appliesForSomeoneElse($message)) {
+      return self::REQUEST_FOR_SOMEONE_ELSE;
     }
 
     // The online application does not work for them.
@@ -230,6 +248,45 @@ class ContactReplyBuilder {
     }
 
     return NULL;
+  }
+
+  /**
+   * Whether a message asks to talk to a person, and nothing else.
+   *
+   * A message that also says what the problem is ("can I talk to a real
+   * person about my eviction") is left to ordinary routing, which offers the
+   * advice line with the page about it. So is one that asks for a lawyer.
+   */
+  public static function asksForPerson(string $message): bool {
+    $text = trim((string) preg_replace('/[^\p{L}\p{N}\']+/u', ' ', mb_strtolower($message)));
+    if (str_word_count($text) > 16) {
+      return FALSE;
+    }
+    $a_person = '(?:an?\s+|some\s+)?(?:(?:real|live|actual|human)\s+)*(?:person|human|human being|people|someone|somebody|representative|operator|staff|staff member|agent)';
+    $text = (string) preg_replace('/ about (?:my|this|a|an|the|some) (?:legal )?(?:problem|issue|case|situation|question|matter)s?\b/', '', $text);
+    // Words that tell what it is about.
+    $about = '/\b(?:about|regarding|because|complain\w*|evict\w*|divorce|custody|landlord|rent|debt|benefits?|court|judge|police|will|kids|children|abus\w*|hurt\w*|suicid\w*|emergency)\b/';
+    if (preg_match($about, $text) === 1) {
+      return FALSE;
+    }
+    return preg_match('/\b(?:talk|speak|chat|talking|speaking)\s+(?:to|with)\s+' . $a_person . '\b(?!\s+(?:who|that|else))/u', $text) === 1
+      || preg_match('/^(?:(?:are|r)\s+(?:you|u)|is\s+this|am\s+i\s+(?:talking|speaking|chatting)\s+(?:to|with))\s+' . $a_person . '$/u', $text) === 1
+      || preg_match('/^(?:how\s+(?:do|can)\s+i\s+(?:reach|get|contact)|i\s+(?:want|need)|get\s+me|give\s+me|connect\s+me\s+(?:to|with))\s+' . $a_person . '(?:\s+(?:please|now|there))?$/u', $text) === 1;
+  }
+
+  /**
+   * Whether a message asks how to apply for legal help for somebody else.
+   */
+  protected static function appliesForSomeoneElse(string $message): bool {
+    $someone = '(?:someone\s+else|somebody\s+else|another\s+person|a\s+(?:friend|relative|family\s+member|neighbou?r|client)|(?:my|our)\s+(?:\w+\s+){0,2}(?:mom|mother|dad|father|parents?|grand\w+|brother|sister|son|daughter|aunt|uncle|friend|neighbou?r|husband|wife|partner|cousin|client|in-?laws?|niece|nephew))';
+    // An eviction in the family, then "can I apply for them?": the question is
+    // the last words, whatever the problem is.
+    if (preg_match('/\b(?:can|could|may|do|how)\s+(?:i|we)\s+(?:\w+\s+)?(?:apply|fill\s+(?:it|this)\s+out|sign\s+up|ask\s+for\s+help)\s+(?:\w+\s+)?(?:for|on\s+behalf\s+of)\s+(?:him|her|them|someone\s+else|somebody\s+else)\W*$/i', $message) === 1) {
+      return TRUE;
+    }
+    return preg_match('/\b(?:apply|applying|application|fill\s+(?:it\s+|this\s+)?out|sign\s+up|ask\s+for\s+help|get\s+(?:legal\s+)?help)\b.{0,30}\b(?:on\s+behalf\s+of|for|in\s+place\s+of)\s+' . $someone . '\b/i', $message) === 1
+      && preg_match('/\b(?:can|could|may|how|do|does|is\s+it|am\s+i|allowed|possible|want|need|trying)\b/i', $message) === 1
+      && preg_match('/\b(?:guardian\w*|conservator\w*|custody|divorce|protection\s+order|restraining|evict\w*|lawsuit|power\s+of\s+attorney|poa|adopt\w*)\b/i', $message) !== 1;
   }
 
   /**
@@ -275,6 +332,70 @@ class ContactReplyBuilder {
     return [
       'message' => self::plain($message),
       'state' => $status['state'],
+      'source_url' => self::ADVICE_LINE_URL,
+    ];
+  }
+
+  /**
+   * Says how to reach the advice line at this moment.
+   *
+   * Wording not yet approved by the site lead (January 2027).
+   */
+  public function callNow(\DateTimeInterface $now): string {
+    $status = $this->schedule->statusAt($now);
+    $args = [
+      '@opens' => AdviceLineSchedule::clock($status['opens'], AdviceLineSchedule::TIMEZONE),
+      '@opens_pacific' => AdviceLineSchedule::clock($status['opens'], AdviceLineSchedule::PACIFIC_TIMEZONE),
+      '@closes' => AdviceLineSchedule::clock($status['closes'], AdviceLineSchedule::TIMEZONE),
+      '@closes_pacific' => AdviceLineSchedule::clock($status['closes'], AdviceLineSchedule::PACIFIC_TIMEZONE),
+      '@phone' => $this->adviceLinePhone(),
+      '@day' => $this->dayName((int) $status['opens']->format('N')),
+    ];
+
+    return self::plain(match ($status['state']) {
+      AdviceLineSchedule::STATE_OPEN => $this->t('Call the Legal Advice Line now at @phone. It takes calls until @closes Mountain time (@closes_pacific Pacific), except on holidays. You can also apply online.', $args),
+      AdviceLineSchedule::STATE_OPENS_TODAY => $this->t('The Legal Advice Line opens today at @opens Mountain time (@opens_pacific Pacific), except on holidays. Call @phone when it opens, or apply online now.', $args),
+      default => $this->t('The Legal Advice Line is closed right now. It next opens @day at @opens Mountain time (@opens_pacific Pacific), except on holidays. The number is @phone. You can apply online now.', $args),
+    });
+  }
+
+  /**
+   * Answers "I need to talk to a person".
+   *
+   * Wording not yet approved by the site lead (January 2027).
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function person(\DateTimeInterface $now): array {
+    $email = $this->contactEmail();
+    return [
+      'message' => implode("\n\n", [
+        self::plain($this->t('I am an automated assistant, so you will need to call or write to reach a person.')),
+        $this->callNow($now),
+        self::plain($email === ''
+          ? $this->t('You can also contact the office nearest you.')
+          : $this->t('You can also contact the office nearest you, or email @email.', ['@email' => $email])),
+      ]),
+      'source_url' => self::ADVICE_LINE_URL,
+    ];
+  }
+
+  /**
+   * Answers "Can I apply on behalf of my elderly mother?".
+   *
+   * The site does not say how this works, so the reply does not either.
+   * Wording not yet approved by the site lead (January 2027).
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function forSomeoneElse(): array {
+    return [
+      'message' => self::plain($this->t('Our website does not say how to apply for someone else, so please ask us. Call the Legal Advice Line at @phone (@hours) and say who you are calling for.', [
+        '@phone' => $this->adviceLinePhone(),
+        '@hours' => $this->adviceLineHours(),
+      ])),
       'source_url' => self::ADVICE_LINE_URL,
     ];
   }
