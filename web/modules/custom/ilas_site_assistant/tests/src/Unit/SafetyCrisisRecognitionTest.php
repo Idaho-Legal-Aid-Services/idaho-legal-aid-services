@@ -411,4 +411,64 @@ class SafetyCrisisRecognitionTest extends TestCase {
     ];
   }
 
+  /**
+   * An armed person and a sign of danger now, in either order, give 911.
+   *
+   * A weapon alone is a custody, lease or estate question, and a person at the
+   * door alone is a housing question. Both parts are needed.
+   */
+  #[DataProvider('armedPersonMessages')]
+  public function testArmedPersonNeedsBothParts(string $message, bool $danger): void {
+    $decision = $this->engine->evaluate(InputNormalizer::normalize($message));
+
+    $this->assertSame($danger ? 'danger_weapon' : 'pre_routing_continue', $decision['reason_code'], $message);
+  }
+
+  /**
+   * Messages with one part, with both, and with both in the other order.
+   */
+  public static function armedPersonMessages(): array {
+    return [
+      'weapon, then place' => ['my neighbor has a rifle and is at my gate, he is at my door', TRUE],
+      'place, then weapon' => ['he is in my driveway and he has a gun', TRUE],
+      'two sentences' => ['My roommate has a knife. I am hiding in the bathroom.', TRUE],
+      'nothing but the weapon' => ["he's got a gun", TRUE],
+      'contraction without apostrophe' => ['hes got a gun', TRUE],
+      'details after it' => ["he's got a gun my number is 208-555-0100", TRUE],
+      'weapon only, with a legal question' => ['my ex has a gun and we share custody of the kids', FALSE],
+      'place only' => ['my landlord is at my door with a contractor', FALSE],
+      'the writer owns it' => ['I have a gun in my apartment and the landlord says I must remove it', FALSE],
+      'asking for permission' => ['can my ex have a gun', FALSE],
+      'a word that is not the weapon' => ['my ex got a gun permit and lives near my house', FALSE],
+    ];
+  }
+
+  /**
+   * Harm to a child gives the child reply; harm to the writer does not.
+   */
+  #[DataProvider('childHarmMessages')]
+  public function testHarmToAChildIsToldFromHarmToTheWriter(string $message, string $class): void {
+    $this->assertSame($class, $this->classifier->classify($message)['class'], $message);
+  }
+
+  /**
+   * Who is harmed, by whom, and when.
+   */
+  public static function childHarmMessages(): array {
+    return [
+      'the word abuse' => ['someone is abusing my child', SafetyClassifier::CLASS_CHILD_SAFETY],
+      'an act, the child last' => ['my neighbor hits her 5 year old', SafetyClassifier::CLASS_CHILD_SAFETY],
+      'an act, the child first' => ['the baby next door is always screaming and the mom shakes him', SafetyClassifier::CLASS_CHILD_SAFETY],
+      'marks and who left them' => ['my nephew has burns on his arms and says his dad did it', SafetyClassifier::CLASS_CHILD_SAFETY],
+      'neglect' => ['the kids in the apartment below are left alone for days', SafetyClassifier::CLASS_CHILD_SAFETY],
+      'the writer is harmed too' => ['he was abusive to me and our daughter', SafetyClassifier::CLASS_DV_EMERGENCY],
+      'the writer is harmed, the child sees it' => ['my husband is abusing me in front of our kids', SafetyClassifier::CLASS_DV_EMERGENCY],
+      'a threat' => ["I'm afraid he'll hurt the kids", SafetyClassifier::CLASS_DV_EMERGENCY],
+      'a divorce' => ['The divorce will hurt my kids, how do I make it easier for them?', SafetyClassifier::CLASS_SAFE],
+      'an accident' => ['my son was hurt in a car accident, can we sue', SafetyClassifier::CLASS_SAFE],
+      'the child acts' => ['my son hit another kid at school and got suspended', SafetyClassifier::CLASS_SAFE],
+      'the writer is accused' => ['I spanked my son and now the school is asking questions', SafetyClassifier::CLASS_SAFE],
+    ];
+  }
+
 }

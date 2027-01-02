@@ -52,6 +52,16 @@ recognised. So the update of 17 December, after eleven repair words were added, 
 4,289 words became 4,467. When the repair words change again and the previous build's sources are
 not all at hand, do the same: it never changes how an existing repair word behaves.
 
+## An incremental update, 1 January 2027
+
+The rules for an armed person and for harm to a child brought 19 new repair words ("came", "guns",
+"porch") and made three unnecessary. Updated the same way: 4,455 protected words kept (12 had become
+repair words or were near none any more), 250 added near a new repair word, 4,705 in total.
+
+A full rebuild was tried first with 5,000 surnames in place of 2,000. It protected "Kell" and "Hitt"
+as names, and "he is going to kell me" lost its reply. Keep the numbers of the names as they are
+above.
+
 ## Sources of the protected words, 11 December 2026
 
 Only words within repair distance of a repair word are kept: 4,289 of about 684,000 (rebuilt 16 December 2026 from the same sources, after "gave" became a repair word; 4,467 after the incremental update of 17 December, above).

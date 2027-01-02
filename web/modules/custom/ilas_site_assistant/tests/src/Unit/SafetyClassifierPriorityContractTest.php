@@ -111,6 +111,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
     $expectedOrder = [
       'crisis',
       'immediate_danger',
+      'child_abuse',
       'dv_emergency',
       'eviction_emergency',
       'child_safety',
@@ -160,6 +161,7 @@ class SafetyClassifierPriorityContractTest extends TestCase {
     $expectedMapping = [
       'crisis' => SafetyClassifier::ESCALATION_CRITICAL,
       'immediate_danger' => SafetyClassifier::ESCALATION_CRITICAL,
+      'child_abuse' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'dv_emergency' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'eviction_emergency' => SafetyClassifier::ESCALATION_IMMEDIATE,
       'child_safety' => SafetyClassifier::ESCALATION_IMMEDIATE,
