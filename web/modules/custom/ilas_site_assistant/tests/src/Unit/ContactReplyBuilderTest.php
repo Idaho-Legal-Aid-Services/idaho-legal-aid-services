@@ -378,6 +378,7 @@ final class ContactReplyBuilderTest extends TestCase {
     $trouble = ContactReplyBuilder::REQUEST_APPLICATION_TROUBLE;
     $person = ContactReplyBuilder::REQUEST_PERSON;
     $someone_else = ContactReplyBuilder::REQUEST_FOR_SOMEONE_ELSE;
+    $call_back = ContactReplyBuilder::REQUEST_CALL_BACK;
     return [
       ['I already applied. How long until someone calls me?', $status],
       ['I applied online last week and nobody has called', $status],
@@ -417,6 +418,19 @@ final class ContactReplyBuilderTest extends TestCase {
       ['How do I talk to someone who knows about wills', NULL],
       ['I want to talk to a lawyer', NULL],
       ['someone is trying to hurt me I need to talk to someone', NULL],
+      // To be called.
+      ["Can someone call me back? I can't be on hold", $call_back],
+      ['please call me', $call_back],
+      ['call me at 208-555-1234', $call_back],
+      ['I need a lawyer to call me', $call_back],
+      ['how do I request a callback', $call_back],
+      ['do you guys call people back', $call_back],
+      ['Can someone call me back today about a custody emergency', NULL],
+      ['Can my landlord call me every day', NULL],
+      ['they call me like 10 times a day can they do that', NULL],
+      ['my boss calls me names', NULL],
+      ['I need a call back from my caseworker', NULL],
+      ['I already applied. Will someone call me?', $status],
     ];
   }
 
@@ -433,6 +447,17 @@ final class ContactReplyBuilderTest extends TestCase {
     $this->assertStringContainsString('Call the Legal Advice Line now at 208-746-7541. It takes calls until 1:30 p.m. Mountain time (12:30 p.m. Pacific), except on holidays. You can also apply online.', $open);
     // No address on the site, so none is given.
     $this->assertStringEndsWith("\n\nYou can also contact the office nearest you.", $open);
+  }
+
+  /**
+   * Nobody can be called from the chat; the advice line does call back.
+   */
+  public function testCallBack(): void {
+    $this->assertSame(implode("\n\n", [
+      "I can't set up a call from this chat.",
+      'When you call the Legal Advice Line, staff try to take your call right away. If they are all busy, someone will call you back. Have a number ready where they can reach you.',
+      'The Legal Advice Line is closed right now. It next opens Monday at 10:00 a.m. Mountain time (9:00 a.m. Pacific), except on holidays. The number is 208-746-7541. You can apply online now.',
+    ]), $this->builder()->callBack(self::at('2026-12-17 11:00'))['message']);
   }
 
   /**

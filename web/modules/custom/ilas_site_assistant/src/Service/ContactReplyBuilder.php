@@ -48,6 +48,7 @@ class ContactReplyBuilder {
   public const REASON_CHAT_OFF = 'chat_turned_off';
   public const REASON_HOURS = 'our_hours';
   public const REASON_PERSON = 'talk_to_a_person';
+  public const REASON_CALL_BACK = 'call_back';
   public const REASON_FOR_SOMEONE_ELSE = 'apply_for_someone_else';
 
   /**
@@ -88,6 +89,7 @@ class ContactReplyBuilder {
    * A visitor who wants to talk to a person instead of the chat.
    */
   public const REQUEST_PERSON = 'talk_to_a_person';
+  public const REQUEST_CALL_BACK = 'call_back';
 
   /**
    * A visitor who wants to apply for somebody else.
@@ -101,6 +103,11 @@ class ContactReplyBuilder {
    * an application for legal help, and is left to ordinary routing.
    */
   private const OTHER_APPLICATIONS = '/\\b(ssi|ssdi|social\\s+security|disability|medicaid|medicare|snap|food\\s*stamps?|ebt|tanf|unemployment|benefits?|section\\s*8|voucher|housing\\s+authority|citizenship|visa|green\\s*card|passport|immigration|job|jobs|position|employment|hired|hiring|resume|internship|career|loan|mortgage|credit|apartment|rental|lease|school|college|license|permit|court|waiver)\\b/i';
+
+  /**
+   * Words that say what a visitor wants to talk about.
+   */
+  private const NAMES_A_PROBLEM = '/\b(?:about|regarding|because|complain\w*|evict\w*|divorce|custody|landlord|rent|debt|benefits?|court|judge|police|kids|children|abus\w*|hurt\w*|suicid\w*|emergency)\b/';
 
   public const ADVICE_LINE_URL = '/Legal-Advice-Line';
   public const OFFICES_URL = '/contact/offices';
@@ -247,7 +254,33 @@ class ContactReplyBuilder {
       return self::REQUEST_APPLICATION_STATUS;
     }
 
-    return NULL;
+    return self::asksForCallBack($message) ? self::REQUEST_CALL_BACK : NULL;
+  }
+
+  /**
+   * Whether a message asks Idaho Legal Aid Services to call the visitor.
+   *
+   * As with a request for a person, a message that also says what the problem
+   * is gets the page about it, which offers the advice line too.
+   */
+  protected static function asksForCallBack(string $message): bool {
+    $text = trim((string) preg_replace('/[^\p{L}\p{N}\']+/u', ' ', mb_strtolower($message)));
+    if (str_word_count($text) > 20 || preg_match(self::NAMES_A_PROBLEM, $text) === 1) {
+      return FALSE;
+    }
+    $us = '(?:someone|somebody|anyone|anybody|you|u|you\s+guys|one\s+of\s+you|an?\s+(?:real\s+)?(?:person|lawyer|attorney)|legal\s+aid)';
+    foreach ([
+      '/\b(?:can|could|will|would)\s+' . $us . '\s+(?:please\s+|just\s+)?(?:call|phone)\s+me\b/u',
+      '/\b(?:want|need|have|get|like)\s+' . $us . '\s+to\s+(?:call|phone)\s+me\b/u',
+      '/^(?:(?:hi|hello|please|just)\s+)*(?:call|phone)\s+me(?:\s+(?:back|at|please|today|tonight|tomorrow|now|later|when|asap|after|before|on)\b|$)/u',
+      '/\b(?:request|schedule|get|want|need|have|arrange|set\s+up)\s+an?\s+(?:call\s*back|return\s+call)\b(?!\s+from\s+(?:my|his|her|the)\b)/u',
+      '/\bdo\s+(?:you|you\s+guys)\s+(?:call|phone)\s+(?:people\s+|us\s+|me\s+)?back\b/u',
+    ] as $pattern) {
+      if (preg_match($pattern, $text) === 1) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
@@ -264,9 +297,7 @@ class ContactReplyBuilder {
     }
     $a_person = '(?:an?\s+|some\s+)?(?:(?:real|live|actual|human)\s+)*(?:person|human|human being|people|someone|somebody|representative|operator|staff|staff member|agent)';
     $text = (string) preg_replace('/ about (?:my|this|a|an|the|some) (?:legal )?(?:problem|issue|case|situation|question|matter)s?\b/', '', $text);
-    // Words that tell what it is about.
-    $about = '/\b(?:about|regarding|because|complain\w*|evict\w*|divorce|custody|landlord|rent|debt|benefits?|court|judge|police|will|kids|children|abus\w*|hurt\w*|suicid\w*|emergency)\b/';
-    if (preg_match($about, $text) === 1) {
+    if (preg_match(self::NAMES_A_PROBLEM, $text) === 1 || preg_match('/\bwill\b/', $text) === 1) {
       return FALSE;
     }
     return preg_match('/\b(?:talk|speak|chat|talking|speaking)\s+(?:to|with)\s+' . $a_person . '\b(?!\s+(?:who|that|else))/u', $text) === 1
@@ -376,6 +407,26 @@ class ContactReplyBuilder {
         self::plain($email === ''
           ? $this->t('You can also contact the office nearest you.')
           : $this->t('You can also contact the office nearest you, or email @email.', ['@email' => $email])),
+      ]),
+      'source_url' => self::ADVICE_LINE_URL,
+    ];
+  }
+
+  /**
+   * Answers "Can someone call me back?".
+   *
+   * That staff call back when all of them are busy is what the Legal Advice
+   * Line page says. Wording not yet approved by the site lead (January 2027).
+   *
+   * @return array{message: string, source_url: string}
+   *   The message and the page it rests on.
+   */
+  public function callBack(\DateTimeInterface $now): array {
+    return [
+      'message' => implode("\n\n", [
+        self::plain($this->t("I can't set up a call from this chat.")),
+        self::plain($this->t('When you call the Legal Advice Line, staff try to take your call right away. If they are all busy, someone will call you back. Have a number ready where they can reach you.')),
+        $this->callNow($now),
       ]),
       'source_url' => self::ADVICE_LINE_URL,
     ];

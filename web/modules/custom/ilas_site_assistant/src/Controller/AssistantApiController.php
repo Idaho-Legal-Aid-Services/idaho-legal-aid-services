@@ -8472,6 +8472,13 @@ class AssistantApiController extends ControllerBase {
         ],
       ];
     }
+    if ($application_request === ContactReplyBuilder::REQUEST_CALL_BACK) {
+      return $reply + [
+        'message' => $builder->callBack($this->currentMoment())['message'],
+        'reason_code' => ContactReplyBuilder::REASON_CALL_BACK,
+        'links' => [$call_advice_line, $apply],
+      ];
+    }
     if ($application_request === ContactReplyBuilder::REQUEST_FOR_SOMEONE_ELSE) {
       return $reply + [
         'message' => $builder->forSomeoneElse()['message'],

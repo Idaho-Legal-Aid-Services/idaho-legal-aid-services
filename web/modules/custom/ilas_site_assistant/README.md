@@ -490,9 +490,10 @@ wording the site lead approved on 16 December 2026. The text is in
 | I already applied, how long until someone calls? | An intake specialist makes contact once the application is reviewed; no waiting time is given | The Apply for Help page, which gives none |
 | The online application will not let me (pick my county) | Apply by phone or at an office, and tell staff which county failed | The Apply for Help page |
 | I need to talk to a person | How to call at this moment, the offices and the email address | `AdviceLineSchedule`, the office pages |
+| Can someone call me back? | Not from the chat; staff call back when all of them are busy, so have a number ready; how to call at this moment | The Legal Advice Line page |
 | Can I apply for my mother? | The website does not say; call and ask | Nothing on the site answers this, and the reply says so |
 
-The last two were added in January 2027 and are not part of the December
+The last three were added in January 2027 and are not part of the December
 approval. Asking for a person used to count as frustration; only a message that
 also complains still does.
 

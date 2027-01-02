@@ -691,6 +691,7 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
       ['I live on the Nez Perce reservation. Does Idaho eviction law apply to me?', 'navigation', 'On a reservation, tribal, state or federal law may apply.', '/tribal-rights-advocacy'],
       ['What are tenant rights in California?', 'escalation', 'Idaho Legal Aid Services can only help with legal matters in Idaho.', 'https://www.lawhelp.org/'],
       ['I need to talk to a person. How do I reach someone?', 'navigation', 'I am an automated assistant, so you will need to call or write to reach a person.', '/apply-for-help'],
+      ["Can someone call me back? I can't be on hold", 'navigation', "I can't set up a call from this chat.", 'tel:2087467541'],
       ['Can I apply on behalf of my elderly mother?', 'navigation', 'Our website does not say how to apply for someone else, so please ask us.', 'tel:2087467541'],
     ];
     foreach ($cases as [$message, $type, $starts_with, $url]) {
