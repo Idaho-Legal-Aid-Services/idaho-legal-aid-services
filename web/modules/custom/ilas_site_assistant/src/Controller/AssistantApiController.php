@@ -726,6 +726,11 @@ class AssistantApiController extends ControllerBase {
     if ($this->pdfGuideFinder === NULL || !$this->pdfGuideFinder->isEnabled()) {
       return $response;
     }
+    // A reply to the visitor's situation is complete as it was written: a
+    // guide near its words is often about something else.
+    if (!empty($response['_written_reply'])) {
+      return $response;
+    }
     $results = is_array($response['results'] ?? NULL) ? $response['results'] : [];
     $searched_page_text = FALSE;
     $best_page_text = 0.0;
@@ -7367,9 +7372,15 @@ class AssistantApiController extends ControllerBase {
       $this->analyticsLogger->log('post_gen_safety_weak_grounding', $request_id);
     }
 
+    // Replies to a situation or about reaching us are written in advance and
+    // cite nothing: a note about "the information cited" would be about
+    // nothing the visitor can see.
+    $shows_sources = empty($response['_written_reply']);
+    unset($response['_written_reply']);
+
     // Check 3: Stale citations caveat.
     // Enforcement: SOFT — adds freshness_caveat to response body.
-    if (!empty($response['_all_citations_stale'])) {
+    if (!empty($response['_all_citations_stale']) && $shows_sources) {
       $response['freshness_caveat'] = 'Some of the information cited may not reflect the most recent updates. Please verify details by contacting our office or checking our website directly.';
       $this->analyticsLogger->log('post_gen_stale_citations', $request_id);
       $meta['stale_citations_caveat_added'] = TRUE;
@@ -7389,7 +7400,7 @@ class AssistantApiController extends ControllerBase {
         ['@request_id' => $request_id, '@level' => $response['_freshness_enforcement']]
       );
       // Add freshness caveat for all-non-fresh if not already set by Check 3.
-      if ($response['_freshness_enforcement'] === 'all_non_fresh' && empty($response['freshness_caveat'])) {
+      if ($response['_freshness_enforcement'] === 'all_non_fresh' && $shows_sources && empty($response['freshness_caveat'])) {
         $response['freshness_caveat'] = 'Some of the information cited may not reflect the most recent updates. Please verify details by contacting our office or checking our website directly.';
         $meta['stale_citations_caveat_added'] = TRUE;
       }
@@ -8273,6 +8284,7 @@ class AssistantApiController extends ControllerBase {
       'message' => $this->situationReplyBuilder()->timePressure($kind, $now, $folded),
       'links' => $this->withTopicPageFirst($links, $this->topicWords($message, $server_history)),
       'time_pressure' => $kind,
+      '_written_reply' => TRUE,
     ];
   }
 
@@ -8292,6 +8304,7 @@ class AssistantApiController extends ControllerBase {
       'reason_code' => $situation,
       // No page to go to: the buttons are the ways on.
       'url' => '',
+      '_written_reply' => TRUE,
     ];
 
     if ($situation === SituationReplyBuilder::SEVERAL_PROBLEMS) {
@@ -8423,7 +8436,7 @@ class AssistantApiController extends ControllerBase {
       'label' => $this->t('Call @phone', ['@phone' => $advice_line_phone]),
       'url' => 'tel:' . preg_replace('/\D+/', '', $advice_line_phone),
     ];
-    $reply = ['type' => 'navigation', 'response_mode' => 'navigate'];
+    $reply = ['type' => 'navigation', 'response_mode' => 'navigate', '_written_reply' => TRUE];
 
     $application_request = (string) ($intent['application_request'] ?? '');
     if ($application_request === ContactReplyBuilder::REQUEST_APPLICATION_STATUS) {

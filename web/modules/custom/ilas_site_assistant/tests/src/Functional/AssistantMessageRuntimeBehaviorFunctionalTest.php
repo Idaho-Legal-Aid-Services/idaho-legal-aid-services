@@ -1050,6 +1050,7 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
     $this->assertNotSame('', trim($data['decision_reason']));
 
     $this->assertArrayNotHasKey('_debug', $data, 'Debug metadata must not leak into normal responses.');
+    $this->assertSame([], preg_grep('/^_/', array_keys($data)), 'Internal fields must not reach the visitor.');
 
     $this->assertNoMetadataInUserVisibleText($data, 'User-visible response text must not contain provider/index/debug metadata.');
 

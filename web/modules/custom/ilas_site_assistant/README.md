@@ -531,6 +531,9 @@ never say how a case will end.
 - `NamedSourceLookup` says nothing when the page text has not been collected
   (`drush ilas:passages-rebuild`) or the database does not answer. It never
   says that a form or law does not exist.
+- These replies and the contact replies are written in advance (`_written_reply`,
+  removed before the reply is sent). They list no pages, so no PDF guide is
+  offered under them and no note says that "the information cited" may be old.
 - After an urgent eviction reply, other problems in the same message are named
   in one added paragraph. Replies about someone in danger are never added to.
 

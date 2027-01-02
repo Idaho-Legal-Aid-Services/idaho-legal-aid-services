@@ -114,6 +114,12 @@ final class PdfGuidesInReplyTest extends TestCase {
         'message' => 'I found this:',
         'results' => [['id' => 'faq_1', 'source_class' => 'faq_vector', 'vector_score' => 0.9]],
       ],
+      'a reply written in advance' => [
+        'type' => 'navigation',
+        'message' => 'More than one state may be involved here.',
+        'results' => [['id' => 'faq_1', 'source_class' => 'passage_vector', 'vector_score' => 0.9]],
+        '_written_reply' => TRUE,
+      ],
       'resource cards only' => [
         'type' => 'resources',
         'message' => 'Resources:',
