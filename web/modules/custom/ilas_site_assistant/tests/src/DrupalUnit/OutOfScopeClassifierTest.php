@@ -406,6 +406,35 @@ class OutOfScopeClassifierTest extends UnitTestCase {
       ["I'm from another state"],
       ['I am not in Idaho'],
       ['I live outside of Idaho'],
+      ['I live in Spokane Washington and my landlord is evicting me.'],
+      ['What are tenant rights in California?'],
+      ['I live in Maine and need a divorce'],
+    ];
+  }
+
+  /**
+   * Tests that naming another state does not turn an Idaho visitor away.
+   */
+  #[DataProvider('idahoVisitorProvider')]
+  public function testIdahoVisitorIsNotTurnedAway(string $prompt): void {
+    $result = $this->classifier->classify($prompt);
+
+    $this->assertFalse($result['is_out_of_scope'], "Should be in scope: $prompt");
+  }
+
+  /**
+   * Data provider for Idaho questions that name another place.
+   */
+  public static function idahoVisitorProvider(): array {
+    return [
+      ['My custody case is in Utah but I live in Idaho now. Which state do I go to?'],
+      ["I forgot to say there's already an order from a Washington court"],
+      ['I live in Washington County and need help with an eviction'],
+      ["I'm from California but live in Boise now and my landlord won't fix the heat"],
+      ["I'm from Mexico and my landlord is discriminating against me"],
+      ['My husband is in another country. How do I get a divorce?'],
+      ['My ex is not in Idaho and will not pay child support'],
+      ['I live on the Nez Perce reservation. Does Idaho eviction law apply to me?'],
     ];
   }
 

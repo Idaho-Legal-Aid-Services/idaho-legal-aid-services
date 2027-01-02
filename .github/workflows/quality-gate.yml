@@ -354,11 +354,13 @@ jobs:
         if: ${{ steps.resolve_a11y_base_url.outputs.available == 'true' }}
         # Hosted gate covers post-deploy, deploy-state checks (axe color
         # contrast, landmarks, headings, etc.) on whatever the deployed
-        # environment currently serves. Commit-aware structural specs
+        # environment currently serves, and the opened chat there. A PR that
+        # changes what chat-window.spec.js expects of the page has to drop it
+        # here until it is deployed. Commit-aware structural specs
         # (impact-card.spec.js) are owned by a11y-local-gate below, which
         # builds Drupal from this PR's commit; running them here would
         # spuriously fail when the deployed env hasn't received the PR yet.
-        run: npm run test:a11y -- tests/a11y/axe.spec.js
+        run: npm run test:a11y -- tests/a11y/axe.spec.js tests/a11y/chat-window.spec.js
 
       - name: Upload a11y gate artifacts
         if: ${{ always() && steps.resolve_a11y_base_url.outputs.available == 'true' }}

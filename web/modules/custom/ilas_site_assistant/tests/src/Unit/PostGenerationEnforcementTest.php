@@ -523,6 +523,23 @@ final class PostGenerationEnforcementTest extends TestCase {
   }
 
   /**
+   * A reply written in advance cites nothing, so nothing cited can be old.
+   */
+  public function testWrittenReplyCarriesNoFreshnessCaveat(): void {
+    foreach (['_all_citations_stale' => TRUE, '_freshness_enforcement' => 'all_non_fresh'] as $flag => $value) {
+      [$controller] = $this->buildController();
+      $controller->processIntentResponse = $this->buildResponse('Go to court on your court date.', 'escalation')
+        + ['_written_reply' => TRUE, $flag => $value];
+      $body = json_decode($controller->message($this->buildRequest())->getContent(), TRUE);
+
+      $this->assertSame('Go to court on your court date.', $body['message'] ?? NULL);
+      $this->assertArrayNotHasKey('freshness_caveat', $body, $flag);
+      $this->assertArrayNotHasKey('_written_reply', $body);
+      $this->assertInternalFieldsAreHidden($body);
+    }
+  }
+
+  /**
    * Proves governance metadata is present in normal responses.
    */
   public function testGovernanceMetadataInNormalResponse(): void {

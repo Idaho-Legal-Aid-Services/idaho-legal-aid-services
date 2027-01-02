@@ -388,6 +388,11 @@ services:
     class: Drupal\ilas_site_assistant\Service\PdfGuideFinder
     arguments: ['@entity_type.manager', '@config.factory', '@ilas_site_assistant.retrieval_configuration', '@ilas_site_assistant.passage_retriever', '@ilas_site_assistant.question_vector', '@ilas_site_assistant.source_governance', '@datetime.time', '@logger.channel.ilas_site_assistant']
 
+  # Whether the site mentions a form, law or phone line asked for by name.
+  ilas_site_assistant.named_source_lookup:
+    class: Drupal\ilas_site_assistant\Service\NamedSourceLookup
+    arguments: ['@database', '@logger.channel.ilas_site_assistant']
+
   # The assistant's search vectors, kept in this site's database and compared
   # in PHP. Used by the "ilas_local" vector database plugin of AI Search.
   ilas_site_assistant.local_vector_store:

@@ -21,6 +21,11 @@ class TopIntentsPack {
   const CACHE_KEY = 'ilas_site_assistant:top_intents_pack';
 
   /**
+   * Longest message in which "phone" or "email" can be what is asked about.
+   */
+  private const CONTACT_QUESTION_MAX_WORDS = 20;
+
+  /**
    * The cache backend.
    *
    * @var \Drupal\Core\Cache\CacheBackendInterface|null
@@ -105,6 +110,9 @@ class TopIntentsPack {
       if ($this->shouldSkipAmbiguousFeedbackMatch($input, $intent_key, $synonym)) {
         continue;
       }
+      if ($this->isContactWordInStory($input, $intent_key)) {
+        continue;
+      }
 
       return ['intent_key' => $intent_key, 'synonym' => (string) $synonym];
     }
@@ -185,6 +193,17 @@ class TopIntentsPack {
     }
 
     return TRUE;
+  }
+
+  /**
+   * Whether "phone" or "email" is only a detail of a long message.
+   *
+   * "My ex kept our daughter three extra days and never answered the phone"
+   * is not a question about how to contact Idaho Legal Aid Services.
+   */
+  protected function isContactWordInStory(string $input, string $intent_key): bool {
+    return $intent_key === 'meta_contact'
+      && count(preg_split('/\s+/u', $input, -1, PREG_SPLIT_NO_EMPTY) ?: []) > self::CONTACT_QUESTION_MAX_WORDS;
   }
 
   /**

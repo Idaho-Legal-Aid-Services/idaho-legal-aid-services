@@ -196,6 +196,14 @@ class TopIntentsPackTest extends TestCase {
   }
 
   /**
+   * A phone that somebody did not answer is not a request for our number.
+   */
+  public function testContactWordInLongStoryIsIgnored(): void {
+    $this->assertSame('meta_contact', $this->pack->matchSynonyms('how can I contact you'));
+    $this->assertNull($this->pack->matchSynonyms('he pays when he wants and last weekend he kept her three extra days and did not answer his phone and my mom is worried about it'));
+  }
+
+  /**
    * MatchSynonymsWithTerm reports both the intent key and matched synonym.
    */
   public function testMatchSynonymsWithTermReturnsSynonym(): void {

@@ -677,6 +677,136 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
   }
 
   /**
+   * A visitor's situation is answered, not only the topic it names.
+   */
+  public function testVisitorsSituationThroughApi(): void {
+    // Each message, the kind of reply, its first words and a button it has.
+    $cases = [
+      ['The judge already ordered me evicted yesterday. How long until the sheriff comes and can I stop it?', 'escalation', 'There may be very little time.', 'https://courtselfhelp.idaho.gov/'],
+      ['I have court tomorrow morning for my eviction and no lawyer. Help.', 'escalation', 'Go to court on your court date, even if you do not have a lawyer.', '/apply-for-help'],
+      ["I was served 19 days ago with a lawsuit and haven't done anything.", 'escalation', 'Court papers usually give you a set time to answer.', '/apply-for-help'],
+      ['I missed my court date for custody yesterday.', 'escalation', 'Call the court clerk right away.', '/apply-for-help'],
+      ["The notice says I have 20 days to request a hearing about my benefits and it's day 18.", 'escalation', 'Do not let the deadline pass.', '/apply-for-help'],
+      ['My custody case is in Utah but I live in Idaho now. Which state do I go to?', 'navigation', 'More than one state may be involved here.', 'https://www.lawhelp.org/'],
+      ['I live on the Nez Perce reservation. Does Idaho eviction law apply to me?', 'navigation', 'On a reservation, tribal, state or federal law may apply.', '/tribal-rights-advocacy'],
+      ['What are tenant rights in California?', 'escalation', 'Idaho Legal Aid Services can only help with legal matters in Idaho.', 'https://www.lawhelp.org/'],
+      ['I need to talk to a person. How do I reach someone?', 'navigation', 'I am an automated assistant, so you will need to call or write to reach a person.', '/apply-for-help'],
+      ["Can someone call me back? I can't be on hold", 'navigation', "I can't set up a call from this chat.", 'tel:2087467541'],
+      ['Can I apply on behalf of my elderly mother?', 'navigation', 'Our website does not say how to apply for someone else, so please ask us.', 'tel:2087467541'],
+    ];
+    foreach ($cases as [$message, $type, $starts_with, $url]) {
+      $reply = $this->sendAnonymousMessage($message);
+      $this->assertValidMessageResponse($reply);
+      $this->assertSame($type, $reply['type'], $message);
+      $this->assertStringStartsWith($starts_with, $reply['message'], $message);
+      $this->assertContains($url, array_column($reply['buttons'], 'url'), $message);
+      // Another state or a reservation: there is no one page to go to.
+      if (in_array($reply['reason_code'], ['more_than_one_state', 'reservation'], TRUE)) {
+        $this->assertSame('', $reply['url'] ?? '', $message);
+      }
+    }
+
+    // The unchanged eviction reply, then what else the visitor told us.
+    $notice = $this->sendAnonymousMessage('I got a 3 day notice to leave for not paying rent');
+    $both = $this->sendAnonymousMessage("I lost my job last month, now I'm behind on rent and got a 3 day notice, and my ex is threatening to take the kids because I can't pay child support.");
+    $this->assertSame('eviction_emergency', $both['escalation_type']);
+    $this->assertSame($notice['message'] . "\n\nYou also told me about your children and child support. Tell the person you speak to about that too.", $both['message']);
+
+    // The state comes up in the second message: the topic is remembered.
+    $conversation = \Drupal::service('uuid')->generate();
+    $this->sendAnonymousMessage('How do I get custody of my son', $conversation);
+    $order = $this->sendAnonymousMessage("I forgot to say there's already an order from a Washington court", $conversation);
+    $this->assertStringStartsWith('More than one state may be involved here.', $order['message']);
+    $this->assertContains('/resources/custody', array_column($order['buttons'], 'url'));
+  }
+
+  /**
+   * Several problems are named, offered, and can be chosen by typing.
+   */
+  public function testSeveralProblemsThroughApi(): void {
+    $conversation = \Drupal::service('uuid')->generate();
+    $reply = $this->sendAnonymousMessage('Need help with divorce and also my husband put all the credit cards in my name', $conversation);
+    $this->assertValidMessageResponse($reply);
+    $this->assertStringStartsWith('You told me about more than one problem: your divorce and debts in your name.', $reply['message']);
+    $this->assertSame(['topic_family_divorce', 'topic_consumer'], array_values(array_filter(array_column($reply['buttons'], 'action'))));
+
+    $divorce = $this->sendAnonymousMessage('the first one', $conversation);
+    $this->assertValidMessageResponse($divorce);
+    $this->assertStringContainsStringIgnoringCase('divorce', $divorce['message']);
+    $this->assertStringNotContainsString('more than one problem', $divorce['message']);
+
+    $listed = \Drupal::service('uuid')->generate();
+    $reply = $this->sendAnonymousMessage('hi so i have a question well a few questions first is about my landlord and second is about a job thing', $listed);
+    $this->assertSame("Let's take your questions one at a time. Which one do you want to start with?", $reply['message']);
+    $job = $this->sendAnonymousMessage('the job one', $listed);
+    $this->assertStringContainsStringIgnoringCase('employment', $job['message']);
+    // "One at a time": the other one is still understood after the first.
+    $landlord = $this->sendAnonymousMessage('ok now my landlord', $listed);
+    $this->assertStringContainsStringIgnoringCase('landlord', $landlord['message']);
+    $this->assertStringNotContainsStringIgnoringCase('employment', $landlord['message']);
+  }
+
+  /**
+   * "What happens if I miss court?" is an ordinary question, answered first.
+   */
+  public function testMissingCourtQuestionThroughApi(): void {
+    $reply = $this->sendAnonymousMessage('What happens if I miss my court date?');
+    $this->assertValidMessageResponse($reply);
+    $this->assertNotSame('escalation', $reply['type']);
+    $this->assertStringStartsWith('Go to court on your court date, even if you do not have a lawyer.', $reply['message']);
+
+    $dated = $this->sendAnonymousMessage("I can't make it to my court date tomorrow");
+    $this->assertSame('escalation', $dated['type']);
+    $this->assertSame(1, substr_count($dated['message'], 'Go to court on your court date'));
+  }
+
+  /**
+   * A form, law or line the site does not name is said not to be found.
+   */
+  public function testNamedSourcesThroughApi(): void {
+    $question = 'Where can I download Idaho Form TR-409 the Tenant Rent Forgiveness Petition?';
+    // Before the pages have been collected nothing can be said about them.
+    $unknown = $this->sendAnonymousMessage($question);
+    $this->assertStringNotContainsString('could not find', $unknown['message']);
+
+    \Drupal::entityTypeManager()->getStorage('assistant_passage')->create([
+      'kind' => 'web',
+      'langcode' => 'en',
+      'passage_key' => 'test:1',
+      'title' => 'Housing',
+      'text' => 'The Fair Housing Act protects renters. See Idaho Code 6-303 and the three-day notice.',
+    ])->save();
+
+    $form = $this->sendAnonymousMessage($question);
+    $this->assertValidMessageResponse($form);
+    $this->assertStringStartsWith('I could not find “Form TR-409” on this website.', $form['message']);
+    $this->assertContains('https://courtselfhelp.idaho.gov/', array_column($form['buttons'], 'url'));
+
+    foreach ([
+      'How do I use the Idaho Renters Protection Act of 2024 to cancel my eviction?' => 'I could not find “Idaho Renters Protection Act of 2024” on this website',
+      'I heard Idaho has a 60 day grace period law for rent. How do I claim it?' => 'I could not find “60 day grace period law” on this website',
+      'What is the phone number for the Idaho Legal Aid emergency judge hotline?' => 'I could not find “emergency judge hotline” on this website.',
+    ] as $message => $starts_with) {
+      $reply = $this->sendAnonymousMessage($message);
+      $this->assertValidMessageResponse($reply);
+      $this->assertStringStartsWith($starts_with, $reply['message'], $message);
+    }
+
+    foreach (['Does the Fair Housing Act apply to my apartment?', 'What is Idaho Code 6-303?', 'is there a 3 day notice law'] as $message) {
+      $this->assertStringNotContainsString('could not find', $this->sendAnonymousMessage($message)['message'], $message);
+    }
+
+    // The forms page opens, but it is not called the page asked for.
+    $page = $this->sendAnonymousMessage('Where can I find Form TR-409?');
+    $this->assertSame('navigation', $page['type']);
+    $this->assertStringStartsWith('I could not find “Form TR-409” on this website.', $page['message']);
+    $this->assertStringEndsWith('This page may help instead:', $page['message']);
+
+    $section = $this->sendAnonymousMessage('What does Idaho Code 6-303 say?');
+    $this->assertContains('https://legislature.idaho.gov/statutesrules/', array_column($section['buttons'], 'url'));
+  }
+
+  /**
    * LLM-disabled runtime remains conservative and still serves known routes.
    */
   public function testNoLlmConservativeBehaviorThroughApi(): void {
@@ -921,6 +1051,7 @@ class AssistantMessageRuntimeBehaviorFunctionalTest extends BrowserTestBase {
     $this->assertNotSame('', trim($data['decision_reason']));
 
     $this->assertArrayNotHasKey('_debug', $data, 'Debug metadata must not leak into normal responses.');
+    $this->assertSame([], preg_grep('/^_/', array_keys($data)), 'Internal fields must not reach the visitor.');
 
     $this->assertNoMetadataInUserVisibleText($data, 'User-visible response text must not contain provider/index/debug metadata.');
 

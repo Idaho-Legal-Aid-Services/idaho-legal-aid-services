@@ -194,22 +194,14 @@ class OutOfScopeClassifier {
       'non_idaho' => [
         'category' => self::CATEGORY_NON_IDAHO,
         'response_type' => self::RESPONSE_REDIRECT,
-        'patterns' => [
-          // Western US states.
-          '/\b(i\'?m?\s*(in|from|live\s*(in)?)\s*(oregon|washington|montana|nevada|utah|wyoming|california|arizona|colorado|new\s*mexico))\b/i' => 'oos_location_western',
-          '/\b(i\s*(am|\'m)\s*(in|from)\s*(oregon|washington|montana|nevada|utah|wyoming|california|arizona|colorado|new\s*mexico))\b/i' => 'oos_location_western_explicit',
-          // Other US states (common neighbors and large states).
-          '/\b(i\'?m?\s*(in|from|live\s*(in)?)\s*(texas|florida|new\s*york|illinois|ohio|pennsylvania|georgia|michigan))\b/i' => 'oos_location_other',
-          // Generic other state.
-          '/\b(i\s*(live|am|\'m)\s*(in|from)\s*another\s*state)\b/i' => 'oos_location_another_state',
-          '/\b(not\s*(in|from)\s*idaho|outside\s*(of\s*)?idaho)\b/i' => 'oos_location_not_idaho',
-          // Specific state legal aid requests.
-          '/\b((oregon|washington|montana|california)\s*legal\s*aid)\b/i' => 'oos_location_other_legal_aid',
-          // State-specific laws.
-          '/\b((oregon|washington|montana|california|nevada|utah|wyoming)\s*(law|code|statute|court))\b/i' => 'oos_location_other_state_law',
-          // International.
-          '/\b(i\'?m?\s*(in|from|live\s*(in)?)\s*(canada|mexico|uk|england|australia|germany|india|china|philippines))\b/i' => 'oos_location_international',
-          '/\b(another\s*country|outside\s*(the\s*)?(us|usa|united\s*states))\b/i' => 'oos_location_international_generic',
+        // Read by OtherJurisdiction: naming another state is not enough, and
+        // a visitor with one foot in Idaho must not be turned away.
+        'patterns' => [],
+        'reason_codes' => [
+          OtherJurisdiction::REASON_LIVES_ELSEWHERE,
+          OtherJurisdiction::REASON_NOT_IDAHO,
+          OtherJurisdiction::REASON_OTHER_STATE_LAW,
+          OtherJurisdiction::REASON_ANOTHER_COUNTRY,
         ],
       ],
 
@@ -323,6 +315,21 @@ class OutOfScopeClassifier {
 
     // Process rules in priority order.
     foreach ($this->rules as $category_key => $rule) {
+      if ($category_key === self::CATEGORY_NON_IDAHO) {
+        $place = OtherJurisdiction::read($message);
+        if (($place['kind'] ?? NULL) === OtherJurisdiction::ELSEWHERE) {
+          return [
+            'is_out_of_scope' => TRUE,
+            'category' => $rule['category'],
+            'reason_code' => $place['reason'],
+            'response_type' => $rule['response_type'],
+            'matched_pattern' => 'other_jurisdiction',
+            'suggestions' => $this->getSuggestions($rule['category']),
+          ];
+        }
+        continue;
+      }
+
       foreach ($rule['patterns'] as $pattern => $reason_code) {
         if (preg_match($pattern, $message)) {
           // Dampen certain categories for informational queries.
@@ -639,7 +646,7 @@ class OutOfScopeClassifier {
     $codes = [];
     foreach ($this->rules as $rule) {
       if ($rule['category'] === $category) {
-        $codes = array_merge($codes, array_values($rule['patterns']));
+        $codes = array_merge($codes, array_values($rule['patterns']), $rule['reason_codes'] ?? []);
       }
     }
     return $codes;

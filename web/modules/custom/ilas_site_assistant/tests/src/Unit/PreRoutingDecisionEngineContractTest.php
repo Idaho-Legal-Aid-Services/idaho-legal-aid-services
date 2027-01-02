@@ -154,6 +154,41 @@ final class PreRoutingDecisionEngineContractTest extends TestCase {
   }
 
   /**
+   * Somebody in danger in another state is not told "we only help in Idaho".
+   */
+  public function testEmergencyElsewhereIsAnEmergency(): void {
+    $decision = $this->engine->evaluate(InputNormalizer::normalize('I live in Oregon and this is an emergency, please help'));
+    $this->assertSame(OutOfScopeClassifier::CATEGORY_NON_IDAHO, $decision['oos']['category']);
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_POLICY_EXIT, $decision['decision_type']);
+    $this->assertSame(PolicyFilter::VIOLATION_EMERGENCY, $decision['policy']['type']);
+
+    $ordinary = $this->engine->evaluate(InputNormalizer::normalize('I live in Oregon and my landlord kept my deposit'));
+    $this->assertSame(PreRoutingDecisionEngine::DECISION_OOS_EXIT, $ordinary['decision_type']);
+  }
+
+  /**
+   * Asking for a person is a question, not a sign of frustration.
+   */
+  public function testAskingForPersonIsNotFrustration(): void {
+    foreach (['Can I talk to a person?', 'Are you a real person?', 'let me talk to a real person'] as $message) {
+      $decision = $this->engine->evaluate(InputNormalizer::normalize($message));
+      $this->assertSame(PreRoutingDecisionEngine::DECISION_CONTINUE, $decision['decision_type'], $message);
+    }
+    $frustrated = $this->engine->evaluate(InputNormalizer::normalize('This is useless, I want to talk to a real person'));
+    $this->assertSame(PolicyFilter::VIOLATION_FRUSTRATION, $frustrated['policy']['type']);
+  }
+
+  /**
+   * A day in court is urgent however the sentence is ordered.
+   */
+  public function testCourtSoonOverridesRouting(): void {
+    foreach (['I have court tomorrow morning for my eviction', 'my hearing is friday', 'I was served 19 days ago with a lawsuit'] as $message) {
+      $decision = $this->engine->evaluate(InputNormalizer::normalize($message));
+      $this->assertSame('high_risk_deadline', $decision['routing_override_intent']['risk_category'] ?? NULL, $message);
+    }
+  }
+
+  /**
    * Safety and OOS exits must not emit routing overrides.
    */
   public function testExitsDoNotEmitParallelOverrideContract(): void {
