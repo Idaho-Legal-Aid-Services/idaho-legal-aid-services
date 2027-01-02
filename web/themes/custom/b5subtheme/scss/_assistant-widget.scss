@@ -8,6 +8,9 @@
 // PATTERN: Launcher matches back-to-top and language-switcher buttons.
 // =============================================================================
 
+// Screens up to this height get the full-height panel (see "Short screens").
+$assistant-short-screen: 640px;
+
 // =============================================================================
 // FLOATING WIDGET CONTAINER
 // =============================================================================
@@ -161,7 +164,11 @@
   box-shadow: $shadow-elevated;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  // The chat area gives up its height first. Where that is not enough, for
+  // example with enlarged text, the panel scrolls: with `hidden` here the
+  // header or the footer was cut off and could not be reached.
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 
   &[hidden] {
     display: none;
@@ -174,17 +181,52 @@
   }
 }
 
+// Short screens: a phone held sideways, a small phone with the browser's bars
+// showing, or a desktop browser at 200% zoom and more. The panel above the
+// round button has too little room there, so it takes the whole height and
+// covers the button; the panel's own header closes it. assistant-widget.js
+// (fillsScreen) recognizes this state by the hidden button.
+@media (max-height: $assistant-short-screen) {
+  .assistant-panel {
+    position: fixed;
+    top: $spacer-sm;
+    right: $spacer-sm;
+    bottom: $spacer-sm;
+    width: 560px;
+    max-width: calc(100vw - #{$spacer-sm * 2});
+    max-height: none;
+  }
+
+  .ilas-assistant-widget-container.is-open .assistant-toggle-btn {
+    display: none;
+  }
+}
+
+// Short but wide, as on a phone held sideways: the four buttons fit in one
+// row, which leaves that height to the chat.
+@media (max-height: $assistant-short-screen) and (min-width: 480px) {
+  .assistant-panel .quick-action-btn {
+    min-width: 0;
+  }
+}
+
 // =============================================================================
 // PANEL HEADER
 // =============================================================================
 .assistant-panel-header {
-  display: flex;
+  // Exit on the left, title in the middle, close on the right. The outer
+  // columns are equal, so the title stays centered.
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: $spacer;
+  gap: $spacer-xs;
+  padding: $spacer-xs $spacer-sm;
   background: $color-gray-bg;
   border-bottom: 1px solid $color-gray-border-light;
+  // In view whenever the panel scrolls: it holds the two ways out.
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }
 
 .panel-title {
@@ -198,30 +240,59 @@
   gap: $spacer-sm;
 }
 
-.panel-close-btn {
-  position: absolute;
-  right: $spacer-sm;
+.assistant-exit-btn,
+.panel-close-btn,
+.assistant-clear-btn {
+  @include button-no-underline;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacer-xs * 1.5;
+  min-width: 44px;
+  min-height: 44px;
+  padding: $spacer-xs $spacer-sm;
   background: transparent;
   border: none;
-  color: $color-primary;
-  font-size: 1.25rem;
-  cursor: pointer;
-  padding: $spacer-xs $spacer-sm;
   border-radius: $border-radius-sm;
+  color: $color-primary;
+  letter-spacing: inherit;
+  cursor: pointer;
   transition: $transition-fast;
 
   &:hover {
     background: rgba($color-primary, 0.1);
+    color: $color-primary;
   }
 
   &:focus-visible {
     outline: 2px solid $color-primary;
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 
   &:focus:not(:focus-visible) {
     outline: none;
   }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.assistant-exit-btn {
+  justify-self: start;
+  font-size: 0.875rem;
+  font-weight: $weight-button;
+  white-space: nowrap;
+}
+
+.panel-close-btn {
+  justify-self: end;
+  font-size: 1.25rem;
+}
+
+.assistant-clear-btn {
+  font-size: 0.875rem;
+  font-weight: $weight-button;
 }
 
 // =============================================================================
@@ -249,12 +320,19 @@
 // CHAT AREA
 // =============================================================================
 .assistant-chat {
-  flex: 1;
+  flex: 1 1 300px;
+  // Holds the screen-reader texts of the messages, which are positioned:
+  // without this they stretch the panel, and it scrolls into empty space.
+  position: relative;
   overflow-y: auto;
   padding: $spacer;
-  min-height: 200px;
+  min-height: 120px;
   max-height: 300px;
   background: $color-gray-light;
+
+  @media (max-height: $assistant-short-screen) {
+    max-height: none;
+  }
 }
 
 // Bottom sentinel (zero-height, keeps scroll target at end of message list).
@@ -480,6 +558,10 @@
   padding: $spacer-sm $spacer;
   background: $color-white;
   border-top: 1px solid $color-gray-border-light;
+  // In view whenever the pop-up panel scrolls, like the header.
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
 }
 
 .input-wrapper {
@@ -490,6 +572,7 @@
 
 .assistant-input {
   flex: 1;
+  min-width: 0;
   padding: 10px 14px;
   border: 1px solid $color-gray-border-light;
   border-radius: $border-radius;
@@ -550,8 +633,12 @@
 // PANEL FOOTER
 // =============================================================================
 .assistant-panel-footer {
-  padding: $spacer-sm $spacer;
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: $spacer;
+  padding: 0 $spacer;
   font-size: 0.875rem;
   background: $color-gray-light;
   border-top: 1px solid $color-gray-border-light;
@@ -559,6 +646,9 @@
 
 .assistant-panel-footer {
   .footer-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: $color-primary;
     text-decoration: none;
     font-weight: $weight-button;
@@ -595,7 +685,8 @@
 .faq-answer {
   margin: 0 0 $spacer-sm 0;
   font-size: 0.9rem;
-  color: $color-gray-text;
+  // On the card's gray background; see .assistant-disclaimer.
+  color: $color-gray-muted;
 }
 
 .faq-link {
@@ -659,7 +750,9 @@
   padding: $spacer-xs $spacer-sm;
   margin-top: $spacer-xs;
   font-size: 0.8rem;
-  color: $color-gray-text;
+  // $color-gray-text is under 4.5:1 on the chat's background; see
+  // .assistant-disclaimer.
+  color: $color-gray-muted;
 
   &--submitted {
     .feedback-btn {
@@ -1404,6 +1497,17 @@
 
 .ilas-assistant-page .assistant-input-form {
   border-top: 1px solid $color-gray-border-light;
+  // The page itself scrolls here, and the box stays in its place.
+  position: static;
+}
+
+.ilas-assistant-page .assistant-page-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.ilas-assistant-page .assistant-clear-btn {
+  margin-bottom: $spacer-sm;
 }
 
 @include mobile {
@@ -1443,7 +1547,10 @@
   .ilas-assistant-page .suggestion-btn,
   .recovery-btn--retry,
   .recovery-btn--refresh,
-  .feedback-btn {
+  .feedback-btn,
+  .assistant-exit-btn,
+  .panel-close-btn,
+  .assistant-clear-btn {
     animation: none;
     transition: $transition-fade;
   }

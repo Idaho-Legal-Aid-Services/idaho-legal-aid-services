@@ -518,7 +518,34 @@ comment at the top of `src/Service/StorageNotice.php`.
 - The 30 days in the notice is `StorageNotice::RETENTION_DAYS`. The governance
   module keeps and deletes the text; its `StorageNoticeRetentionTest` fails if
   that number and `GovernanceConversationLogger::RETENTION_DAYS` differ.
+- The sentences about the Exit and Clear chat buttons came with those buttons
+  in January 2027 and are not part of the wording approved in December.
 - The notice is English only until a Spanish wording has been reviewed.
+
+## Leaving the chat
+
+Some visitors share a device with the person they are asking about.
+
+- **Exit.** The link in the chat's header and the one in the site header carry
+  `data-quick-exit`. The theme's `js/quick-exit.js` handles both: it tells the
+  page (`ilas:quick-exit`, on which the widget drops the conversation and stops
+  saving it), empties the tab's session storage, blanks the page and replaces
+  it in the tab's history. Without JavaScript they are plain links.
+- **Clear chat.** Starts a new conversation with a new ID. A reply to the old
+  one that arrives later is dropped.
+- **Neither** erases the browser's history or the copy the site keeps for
+  `RETENTION_DAYS`; the notice says so, and no text may promise more.
+- **Back and Forward.** Browsers keep recent pages in memory and bring them
+  back with the chat as it was. On `pageshow` the widget compares it with
+  session storage, which decides.
+- **Danger replies.** The chat stays open from page to page, except after a
+  reply to someone who may be in danger (`DANGER_REPLIES` in
+  `js/assistant-widget.js`). The next page then keeps it closed until the
+  visitor opens it. Add a new danger reply's `escalation_type` to that list.
+
+The pop-up is a non-modal dialog on purpose. It can be open when a page loads,
+and making the page behind it inert would block the page a visitor came to
+read, and the site's own Exit link.
 
 ## Personal details in a message
 

@@ -34,8 +34,8 @@
             <span>{{ 'Search'|t }}</span>
           </button>
 
-          {# Exit #}
-          <a href="https://www.google.com" class="utility-link utility-exit" aria-label="{{ 'Exit site securely'|t }}">
+          {# Exit - js/quick-exit.js clears the chat and replaces this page in the tab's history #}
+          <a href="https://www.google.com/" class="utility-link utility-exit" data-quick-exit aria-label="{{ 'Exit site securely'|t }}">
             <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
             <span>{{ 'Exit'|t }}</span>
           </a>

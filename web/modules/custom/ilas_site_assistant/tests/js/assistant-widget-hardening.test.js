@@ -16,10 +16,11 @@
  *  4. message rendering contract — visible assistant copy comes from message
  *  5. getErrorMessage — per-status user-facing messages
  *  6. isSending guard — prevents double-fire
- *  7. Focus trap lifecycle — no listener accumulation
- *  8. Typing indicator ARIA — role="status" + aria-label
- *  9. AbortController timeout — callApi rejects on timeout
- * 10. Bootstrap token fetch — preserves HTTP status + Retry-After
+ *  7. AbortController timeout — callApi rejects on timeout
+ *  8. Bootstrap token fetch — preserves HTTP status + Retry-After
+ *
+ * Focus and the typing indicator are tested on the real widget, in
+ * node/assistant-widget-accessibility.test.mjs.
  */
 
 /* global SiteAssistant */
@@ -843,94 +844,6 @@ window._assistantWidgetTestDone = (async function () {
     assert(first === true, 'first send proceeds');
     assert(second === false, 'second send is blocked');
     assert(callCount === 1, 'API only called once');
-  });
-
-  // ===================================================================
-  // 6. Focus trap lifecycle — no listener accumulation
-  // ===================================================================
-  suite('Focus trap lifecycle', function () {
-    // Create a mock panel with buttons.
-    var panel = document.createElement('div');
-    panel.innerHTML = '<button id="ft-first">A</button><button id="ft-last">B</button>';
-    document.body.appendChild(panel);
-
-    var trapHandler = null;
-    var trapElement = null;
-
-    function createTrap(el) {
-      destroyTrap();
-      trapElement = el;
-      trapHandler = function (e) {
-        if (e.key !== 'Tab') return;
-        var focusables = el.querySelectorAll('button:not([disabled])');
-        if (focusables.length === 0) return;
-        var first = focusables[0];
-        var last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          last.focus();
-          e.preventDefault();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          first.focus();
-          e.preventDefault();
-        }
-      };
-      el.addEventListener('keydown', trapHandler);
-    }
-
-    function destroyTrap() {
-      if (trapHandler && trapElement) {
-        trapElement.removeEventListener('keydown', trapHandler);
-      }
-      trapHandler = null;
-      trapElement = null;
-    }
-
-    // Simulate open/close/open cycle.
-    createTrap(panel);
-    destroyTrap();
-    createTrap(panel);
-    destroyTrap();
-    createTrap(panel);
-
-    assert(trapHandler !== null, 'trap handler exists after create');
-
-    destroyTrap();
-    assert(trapHandler === null, 'trap handler is null after destroy');
-
-    // Add a third button dynamically.
-    var btn3 = document.createElement('button');
-    btn3.id = 'ft-dynamic';
-    btn3.textContent = 'C';
-    panel.appendChild(btn3);
-
-    createTrap(panel);
-    var focusables = panel.querySelectorAll('button:not([disabled])');
-    assert(focusables.length === 3, 'dynamic button included in focusable query');
-
-    destroyTrap();
-    document.body.removeChild(panel);
-  });
-
-  // ===================================================================
-  // 7. Typing indicator ARIA
-  // ===================================================================
-  suite('Typing indicator ARIA', function () {
-    // Create a mock typing indicator as the widget does.
-    var typing = document.createElement('div');
-    typing.className = 'chat-message chat-message--assistant chat-message--typing';
-    typing.id = 'typing-indicator-test';
-    typing.setAttribute('role', 'status');
-    typing.setAttribute('aria-label', 'Aila is typing');
-    typing.innerHTML = '<div class="typing-indicator" aria-hidden="true">' +
-      '<span></span><span></span><span></span>' +
-      '</div>';
-    document.body.appendChild(typing);
-
-    assert(typing.getAttribute('role') === 'status', 'typing indicator has role="status"');
-    assert(typing.getAttribute('aria-label') === 'Aila is typing', 'typing indicator has aria-label');
-    assert(typing.querySelector('.typing-indicator').getAttribute('aria-hidden') === 'true', 'dots container is aria-hidden');
-
-    document.body.removeChild(typing);
   });
 
   // ===================================================================

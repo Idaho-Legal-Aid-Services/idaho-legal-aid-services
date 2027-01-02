@@ -65,6 +65,15 @@
       </div>
     </form>
 
+    {# Shown by JavaScript once the visitor has sent a message. The exit link
+       is in the site header, which stays on screen on this page. #}
+    <div class="assistant-page-controls">
+      <button type="button" class="assistant-clear-btn" hidden>
+        <i class="fas fa-eraser" aria-hidden="true"></i>
+        <span>{{ 'Clear chat'|t }}</span>
+      </button>
+    </div>
+
     {# No footer links here: "Apply for Help" and "Call Hotline" are tiles in
        the quick-actions grid above, and each fixed action is offered once. #}
   </div>

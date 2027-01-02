@@ -11,9 +11,11 @@
  * - Status-aware error handling: 429 (reads Retry-After), 403, 5xx, offline,
  *   timeout — each with user-facing recovery guidance.
  * - isSending guard prevents duplicate sends / race conditions.
- * - Focus trap lifecycle: single listener, removed on close, dynamic
- *   focusable query (handles elements added after open).
- * - Typing indicator has role="status" + aria-label for screen readers.
+ * - The pop-up is a non-modal dialog: the page behind it stays usable, by
+ *   keyboard and screen reader too. Escape closes it.
+ * - The typing indicator has a text equivalent inside the chat log.
+ * - Exit links and "Clear chat" drop the conversation from this tab, and a
+ *   page the browser brings back from memory drops it as well.
  * - sanitizeUrl blocks javascript: / data: / vbscript: schemes.
  * - escapeAttr for all attribute-context interpolations.
  */
@@ -193,6 +195,32 @@
   };
 
   /**
+   * The escalation types of replies to someone who may be in danger.
+   *
+   * After one of these the chat does not open by itself on the next page:
+   * another person may be looking at the screen by then. Keep in step with
+   * SafetyResponseTemplates.php, OutOfScopeResponseTemplates.php
+   * (emergency_services) and the high_risk replies in
+   * AssistantApiController.php.
+   */
+  const DANGER_REPLIES = [
+    'crisis',
+    'emergency',
+    'emergency_services',
+    'dv_emergency',
+    'high_risk_dv',
+    'child_emergency',
+    'elder_emergency',
+  ];
+
+  /**
+   * Where the chat's exit link goes without JavaScript from the theme.
+   *
+   * The theme's js/quick-exit.js handles the click and uses the same address.
+   */
+  const EXIT_URL = 'https://www.google.com/';
+
+  /**
    * Safely focus an element without causing scroll jumps.
    */
   function safeFocus(el) {
@@ -222,13 +250,12 @@
     activeSelection: null,
     csrfTokenPromise: null,
     _displayMessages: [],
-    _focusTrapHandler: null,
-    _focusTrapElement: null,
+    _isLeaving: false,
 
     /**
      * Generate an ephemeral conversation ID (UUID v4).
      *
-     * Lives only in this browser tab's JS state. Not persisted.
+     * Lives only in this browser tab: in memory and in its session storage.
      */
     generateConversationId: function () {
       if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -308,6 +335,7 @@
     snapshotAssistantResponse: function (response) {
       var allowedKeys = [
         'type',
+        'escalation_type',
         'message',
         'results',
         'topic_pages',
@@ -526,8 +554,13 @@
      *
      * Stores conversation ID, display messages, and panel open/close state.
      * Wrapped in try/catch for private browsing and quota-exceeded safety.
+     *
+     * Does nothing once the visitor has used an exit link: the page can stay
+     * for a moment, and nothing it does then may put the chat back.
      */
     saveState: function () {
+      if (this._isLeaving) return;
+
       try {
         var state = {
           v: 3,
@@ -681,20 +714,9 @@
     init: function (config) {
       this.config = config;
       this.isPageMode = config.pageMode || false;
-      this._displayMessages = [];
 
       // Attempt to restore previous conversation from sessionStorage.
       var restored = this.loadState();
-
-      if (restored) {
-        this.conversationId = restored.conversationId;
-        this.lastResponseRequestId = restored.lastResponseRequestId || null;
-        this.activeSelection = restored.activeSelection || null;
-      } else {
-        this.conversationId = this.generateConversationId();
-        this.lastResponseRequestId = null;
-        this.activeSelection = null;
-      }
 
       if (this.isPageMode) {
         this.initPageMode();
@@ -703,19 +725,155 @@
       }
 
       this.bindEvents();
+      this.startConversation(restored);
+
+      // The chat stays open from page to page, except after a reply to
+      // someone who may be in danger: it then waits for the visitor to open
+      // it. The conversation is still there when they do.
+      if (!this.isPageMode && restored && restored.messages.length > 0
+        && restored.isOpen && !this.hasDangerReply(restored.messages)) {
+        this.openPanel({ byItself: true });
+      }
+    },
+
+    /**
+     * Fill an empty chat: with a stored conversation, or with a new one.
+     *
+     * @param {Object|null} stored - A state from loadState(), or null.
+     */
+    startConversation: function (stored) {
+      this._displayMessages = [];
+      this.messageHistory = [];
+      this.conversationId = stored ? stored.conversationId : this.generateConversationId();
+      this.lastResponseRequestId = (stored && stored.lastResponseRequestId) || null;
+      this.activeSelection = (stored && stored.activeSelection) || null;
 
       // The storage notice is the first thing in every conversation, new or
       // restored, so it is always above the first message.
       this.showStorageNotice();
 
-      if (restored && restored.messages.length > 0) {
-        this.restoreMessages(restored.messages);
-        // Restore panel open state for widget mode.
-        if (!this.isPageMode && restored.isOpen) {
-          this.openPanel();
-        }
+      if (stored && stored.messages.length > 0) {
+        this.restoreMessages(stored.messages);
       } else {
         this.showWelcomeMessage();
+      }
+    },
+
+    /**
+     * Take the conversation off the page and out of this tab.
+     *
+     * Leaves an empty chat; startConversation() fills it again. A reply that
+     * is still on its way belongs to the old conversation ID and is dropped
+     * when it arrives (see sendMessage()).
+     */
+    dropConversation: function () {
+      this.conversationId = null;
+      this.lastResponseRequestId = null;
+      this.activeSelection = null;
+      this.messageHistory = [];
+      this._displayMessages = [];
+      this.clearState();
+
+      this.isSending = false;
+      this.setSendingState(false);
+
+      if (this.inputField) {
+        this.inputField.value = '';
+      }
+      if (this.chatContainer) {
+        this.chatContainer
+          .querySelectorAll('.chat-message, .assistant-storage-notice, .assistant-clear-status')
+          .forEach(function (element) {
+            element.remove();
+          });
+      }
+      if (this.scrollManager) {
+        this.scrollManager.followVisitor();
+      }
+      this.showClearButton(false);
+    },
+
+    /**
+     * Start over at the visitor's request.
+     */
+    clearChat: function () {
+      this.dropConversation();
+      this.startConversation(null);
+
+      // Sighted visitors see the chat empty. This says so in the chat log,
+      // which screen readers announce.
+      var status = this.createElement('p', 'visually-hidden assistant-clear-status', Drupal.t('Chat cleared.'));
+      this.chatContainer.insertBefore(status, this.chatContainer.firstChild);
+
+      safeFocus(this.inputField);
+    },
+
+    /**
+     * Show "Clear chat" once there is something to clear.
+     */
+    showClearButton: function (show) {
+      var root = this.isPageMode ? document : this.widget;
+      if (!root) return;
+
+      root.querySelectorAll('.assistant-clear-btn').forEach(function (button) {
+        button.hidden = !show;
+      });
+    },
+
+    /**
+     * Whether a conversation holds a reply to someone who may be in danger.
+     *
+     * @param {Array} messages - Structured v3 display messages.
+     * @return {boolean}
+     */
+    hasDangerReply: function (messages) {
+      return messages.some(function (message) {
+        return message.kind === 'response'
+          && DANGER_REPLIES.indexOf(message.response.escalation_type) !== -1;
+      });
+    },
+
+    /**
+     * Bind the events that can end a conversation from outside the chat.
+     */
+    bindLeaveEvents: function () {
+      // An exit link was used, in the chat or in the site header. The theme's
+      // js/quick-exit.js sends this before it leaves the page.
+      document.addEventListener('ilas:quick-exit', () => {
+        this._isLeaving = true;
+        this.dropConversation();
+      });
+
+      // Browsers keep recent pages in memory and bring them back unchanged
+      // on Back or Forward, with the chat as it was then. Since then the
+      // visitor may have used an exit link, cleared the chat or gone on
+      // with it on another page, so the tab's storage decides.
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+          this.resumeFromStorage();
+        }
+      });
+    },
+
+    /**
+     * Make a page that came back from memory match the tab's storage.
+     */
+    resumeFromStorage: function () {
+      this._isLeaving = false;
+
+      var stored = this.loadState();
+      var isSame = stored
+        && stored.conversationId === this.conversationId
+        && stored.messages.length === this._displayMessages.length;
+
+      if (!isSame) {
+        this.dropConversation();
+        this.startConversation(stored);
+      }
+
+      // Same rule as for a page that loads: see init().
+      if (!this.isPageMode && this.isOpen && (!stored || this.hasDangerReply(stored.messages))) {
+        this.closePanel({ keepFocus: true });
       }
     },
 
@@ -799,10 +957,16 @@
         <div class="assistant-panel"
              id="assistant-panel"
              role="dialog"
-             aria-modal="true"
              aria-label="${Drupal.t('Aila Chat')}"
              hidden>
           <header class="assistant-panel-header">
+            <a href="${this.escapeAttr(EXIT_URL)}"
+               class="assistant-exit-btn"
+               data-quick-exit
+               aria-label="${this.escapeAttr(Drupal.t('Exit site securely'))}">
+              <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+              <span>${Drupal.t('Exit site')}</span>
+            </a>
             <h2 class="panel-title">
               <i class="fas fa-comment-dots" aria-hidden="true"></i>
               ${Drupal.t('Chat')}
@@ -841,7 +1005,9 @@
           </div>
 
           <form class="assistant-input-form">
+            <label for="assistant-widget-input" class="visually-hidden">${Drupal.t('Type your question')}</label>
             <input type="text"
+                   id="assistant-widget-input"
                    class="assistant-input"
                    placeholder="${Drupal.t('Type your question...')}"
                    autocomplete="off"
@@ -857,6 +1023,10 @@
             <a href="${this.escapeAttr(hotlineUrl)}" class="footer-link" data-assistant-track="hotline_click">
               ${Drupal.t('Call Hotline')}
             </a>
+            <button type="button" class="assistant-clear-btn" hidden>
+              <i class="fas fa-eraser" aria-hidden="true"></i>
+              <span>${Drupal.t('Clear chat')}</span>
+            </button>
           </footer>
         </div>
       `;
@@ -887,12 +1057,38 @@
           this.handleQuickAction(action, this.extractSelectionFromButton(button), this.getButtonDisplayLabel(button));
         });
       });
+
+      // On a short screen the open chat covers the page. Someone who moves on
+      // to the page with the keyboard could not see where they are, so the
+      // chat makes way.
+      this.widget.addEventListener('focusout', (e) => {
+        if (this.isOpen && e.relatedTarget && !this.widget.contains(e.relatedTarget) && this.fillsScreen()) {
+          this.closePanel({ keepFocus: true });
+        }
+      });
+    },
+
+    /**
+     * Whether the open chat covers the page.
+     *
+     * The stylesheet decides this (_assistant-widget.scss, "Short screens"),
+     * and hides the open/close button, which the chat then covers.
+     */
+    fillsScreen: function () {
+      var toggle = this.widget.querySelector('#assistant-toggle');
+      return this.isOpen && window.getComputedStyle(toggle).display === 'none';
     },
 
     /**
      * Bind common events (page and widget mode).
      */
     bindEvents: function () {
+      this.bindLeaveEvents();
+
+      document.querySelectorAll('.assistant-clear-btn').forEach(button => {
+        button.addEventListener('click', () => this.clearChat());
+      });
+
       // Form submission.
       const forms = document.querySelectorAll('.assistant-input-form');
       forms.forEach(form => {
@@ -939,8 +1135,13 @@
 
     /**
      * Open the panel.
+     *
+     * @param {Object} [options]
+     * @param {boolean} [options.byItself] - True when the chat was open on
+     *   the page before. The visitor came to read this page, so the focus
+     *   stays at its start.
      */
-    openPanel: function () {
+    openPanel: function (options) {
       const toggle = this.widget.querySelector('#assistant-toggle');
       const panel = this.widget.querySelector('#assistant-panel');
 
@@ -956,23 +1157,26 @@
       }
 
       // Focus input without causing scroll jumps.
-      setTimeout(() => {
-        safeFocus(this.inputField);
-      }, 100);
+      if (!options || !options.byItself) {
+        setTimeout(() => {
+          safeFocus(this.inputField);
+        }, 100);
+      }
 
       // Track open event.
       this.trackEvent('chat_open');
-
-      // Create focus trap.
-      this.createFocusTrap(panel);
     },
 
     /**
      * Close the panel.
+     *
+     * @param {Object} [options]
+     * @param {boolean} [options.keepFocus] - True to leave the focus alone.
      */
-    closePanel: function () {
+    closePanel: function (options) {
       const toggle = this.widget.querySelector('#assistant-toggle');
       const panel = this.widget.querySelector('#assistant-panel');
+      const keepFocus = (options && options.keepFocus) || this.isFocusOnPage();
 
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
@@ -980,65 +1184,32 @@
       this.isOpen = false;
       this.saveState();
 
-      // Remove focus trap to prevent listener accumulation.
-      this.destroyFocusTrap();
-
-      // Return focus to toggle.
-      toggle.focus();
-    },
-
-    /**
-     * Create a focus trap within an element.
-     *
-     * Queries focusable elements dynamically on each Tab press so that
-     * elements added after the panel opens (e.g. suggestion buttons in
-     * new messages) are included in the trap.
-     *
-     * Only one trap listener exists at a time — destroyFocusTrap removes it.
-     */
-    createFocusTrap: function (element) {
-      // Remove any existing trap first to prevent accumulation.
-      this.destroyFocusTrap();
-
-      this._focusTrapElement = element;
-      this._focusTrapHandler = function (e) {
-        if (e.key !== 'Tab') return;
-
-        // Query focusable elements dynamically each time.
-        var focusables = element.querySelectorAll(
-          'button:not([disabled]):not([hidden]), [href]:not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])'
-        );
-
-        if (focusables.length === 0) return;
-
-        var first = focusables[0];
-        var last = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            last.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === last) {
-            first.focus();
-            e.preventDefault();
-          }
-        }
-      };
-
-      element.addEventListener('keydown', this._focusTrapHandler);
-    },
-
-    /**
-     * Remove the focus trap listener.
-     */
-    destroyFocusTrap: function () {
-      if (this._focusTrapHandler && this._focusTrapElement) {
-        this._focusTrapElement.removeEventListener('keydown', this._focusTrapHandler);
+      // Return focus to the toggle, unless the visitor is in the page.
+      if (!keepFocus) {
+        toggle.focus();
       }
-      this._focusTrapHandler = null;
-      this._focusTrapElement = null;
+    },
+
+    /**
+     * Whether the visitor's focus is in the page and not in the chat.
+     *
+     * The page stays usable while the chat is open, so the chat may not take
+     * the focus away from it. No focus at all counts as not in the page.
+     */
+    isFocusOnPage: function () {
+      var root = this.isPageMode ? document.getElementById('ilas-assistant-page') : this.widget;
+      var active = document.activeElement;
+
+      return !!(root && active && active !== document.body && !root.contains(active));
+    },
+
+    /**
+     * Put the focus in the question box after a reply.
+     */
+    returnFocusToInput: function () {
+      if ((this.isOpen || this.isPageMode) && !this.isFocusOnPage()) {
+        safeFocus(this.inputField);
+      }
     },
 
     /**
@@ -1076,6 +1247,9 @@
       var rest = this.createElement('span', 'assistant-storage-notice__more');
       if (typeof notice.more === 'string' && notice.more !== '') {
         rest.appendChild(document.createTextNode(' ' + notice.more));
+      }
+      if (typeof notice.controls === 'string' && notice.controls !== '') {
+        rest.appendChild(document.createTextNode(' ' + notice.controls));
       }
       var path = typeof notice.privacyPath === 'string' ? notice.privacyPath : '';
       if (/^\/[A-Za-z0-9\-_\/]*$/.test(path) && path.indexOf('//') === -1) {
@@ -1155,7 +1329,9 @@
       // Show typing indicator.
       this.showTyping();
 
+      // A reply that arrives after the chat was cleared is dropped.
       var self = this;
+      var conversationId = this.conversationId;
 
       // Send to API.
       this.callApi('/message', {
@@ -1166,15 +1342,17 @@
         }),
       })
         .then(function (response) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
           self.handleResponse(response);
-          if (self.isOpen || self.isPageMode) {
-            safeFocus(self.inputField);
-          }
+          self.returnFocusToInput();
         })
         .catch(function (error) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
@@ -1183,9 +1361,7 @@
             self.addRecoveryMessage(error, message);
           } else {
             self.addMessage('assistant', self.getErrorMessage(error));
-            if (self.isOpen || self.isPageMode) {
-              safeFocus(self.inputField);
-            }
+            self.returnFocusToInput();
           }
           console.error('ILAS Assistant API error:', error);
         });
@@ -1383,7 +1559,9 @@
       // Show typing.
       this.showTyping();
 
+      // A reply that arrives after the chat was cleared is dropped.
       var self = this;
+      var conversationId = this.conversationId;
 
       // Send to API.
       const payload = {
@@ -1405,15 +1583,17 @@
         body: JSON.stringify(payload),
       })
         .then(function (response) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
           self.handleResponse(response);
-          if (self.isOpen || self.isPageMode) {
-            safeFocus(self.inputField);
-          }
+          self.returnFocusToInput();
         })
         .catch(function (error) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
@@ -1422,9 +1602,7 @@
             self.addRecoveryMessage(error, message);
           } else {
             self.addMessage('assistant', self.getErrorMessage(error));
-            if (self.isOpen || self.isPageMode) {
-              safeFocus(self.inputField);
-            }
+            self.returnFocusToInput();
           }
         });
     },
@@ -2549,6 +2727,11 @@
         // Fallback for edge case where scroll manager isn't ready.
         chat.scrollTop = chat.scrollHeight;
       }
+      this.revealChat();
+
+      if (sender === 'user') {
+        this.showClearButton(true);
+      }
 
       // Store in history (text only).
       if (sender === 'user' && message.kind === 'text') {
@@ -2589,6 +2772,21 @@
       this.storeDisplayMessage(message);
 
       return messageEl;
+    },
+
+    /**
+     * Bring the messages into view when the whole panel scrolls.
+     *
+     * That happens on very short screens only, for example at 400% zoom.
+     * There the header stays at the top of the panel and the question box at
+     * the bottom; this puts the chat between them.
+     */
+    revealChat: function () {
+      var panel = this.isPageMode ? null : this.widget.querySelector('.assistant-panel');
+      if (!panel || panel.scrollHeight <= panel.clientHeight) return;
+
+      var header = panel.querySelector('.assistant-panel-header');
+      panel.scrollTop = this.chatContainer.offsetTop - header.offsetHeight;
     },
 
     /**
@@ -2644,7 +2842,10 @@
     },
 
     /**
-     * Show typing indicator with ARIA status for screen readers.
+     * Show the typing indicator.
+     *
+     * The text is for screen readers: the chat is a live log, so they
+     * announce it when it is added. The dots say nothing to them.
      */
     showTyping: function () {
       var chat = this.isPageMode
@@ -2654,9 +2855,8 @@
       var typing = document.createElement('div');
       typing.className = 'chat-message chat-message--assistant chat-message--typing';
       typing.id = 'typing-indicator';
-      typing.setAttribute('role', 'status');
-      typing.setAttribute('aria-label', Drupal.t('Aila is typing'));
-      typing.innerHTML = '<div class="typing-indicator" aria-hidden="true">' +
+      typing.innerHTML = '<span class="visually-hidden">' + this.escapeHtml(Drupal.t('Aila is typing')) + '</span>' +
+        '<div class="typing-indicator" aria-hidden="true">' +
         '<span></span><span></span><span></span>' +
         '</div>';
 
@@ -2966,29 +3166,35 @@
       this.setSendingState(true);
       this.showTyping();
 
+      // A reply that arrives after the chat was cleared is dropped.
       var self = this;
+      var conversationId = this.conversationId;
 
       // Force-refresh the CSRF token before retrying.
       this.fetchCsrfToken(true)
         .then(function () {
+          if (self.conversationId !== conversationId) return null;
+
           return self.callApi('/message', {
             method: 'POST',
             body: JSON.stringify({
               message: messageText,
-              conversation_id: self.conversationId,
+              conversation_id: conversationId,
             }),
           });
         })
         .then(function (response) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
           self.handleResponse(response);
-          if (self.isOpen || self.isPageMode) {
-            safeFocus(self.inputField);
-          }
+          self.returnFocusToInput();
         })
         .catch(function (error) {
+          if (self.conversationId !== conversationId) return;
+
           self.isSending = false;
           self.setSendingState(false);
           self.hideTyping();
@@ -2997,16 +3203,17 @@
             self.addRecoveryMessage(error, messageText);
           } else {
             self.addMessage('assistant', self.getErrorMessage(error));
-            if (self.isOpen || self.isPageMode) {
-              safeFocus(self.inputField);
-            }
+            self.returnFocusToInput();
           }
           console.error('ILAS Assistant retry error:', error);
         });
     },
 
     /**
-     * Toggle the sending-disabled state on send button and input.
+     * Toggle the sending-disabled state on the send button.
+     *
+     * The question box stays usable: disabling it would throw out the focus
+     * of whoever just typed in it. isSending already stops a second send.
      *
      * @param {boolean} sending - True to disable, false to re-enable.
      */
@@ -3021,9 +3228,6 @@
         btns.forEach(function (btn) {
           btn.disabled = sending;
         });
-      }
-      if (this.inputField) {
-        this.inputField.disabled = sending;
       }
     },
 
