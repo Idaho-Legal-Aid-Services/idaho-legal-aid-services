@@ -28,6 +28,16 @@
 # are defensive (belt-and-suspenders) per 03.1-02-SPIKE.md §"Recommended Fix Shape".
 set -euo pipefail
 
+# In a linked worktree git hands this hook GIT_DIR. The gates run unit tests
+# that build throwaway repositories, and with GIT_DIR inherited their "git
+# config" and "git commit" went to the real one: on 2027-01-02 that set
+# core.bare and the author "Tester" in the config every checkout shares.
+# git finds this checkout from the current directory without these variables.
+if local_env="$(git rev-parse --local-env-vars 2>/dev/null)"; then
+  # shellcheck disable=SC2086  # word splitting is the point: one name per word
+  unset $local_env
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if ! REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then
   REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

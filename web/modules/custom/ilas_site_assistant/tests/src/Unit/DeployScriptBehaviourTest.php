@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\ilas_site_assistant\Unit;
 
+use Drupal\Tests\ilas_site_assistant\Traits\ThrowawayRepositoryTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 #[Group('ilas_site_assistant')]
 final class DeployScriptBehaviourTest extends TestCase {
+
+  use ThrowawayRepositoryTrait;
 
   /**
    * Directory holding everything for one test.
@@ -46,6 +49,8 @@ final class DeployScriptBehaviourTest extends TestCase {
         $this->markTestSkipped($command . ' is required.');
       }
     }
+
+    $this->forgetGitHookEnvironment();
 
     $this->base = sys_get_temp_dir() . '/ilas-deploy-' . bin2hex(random_bytes(6));
     $this->work = $this->base . '/work';

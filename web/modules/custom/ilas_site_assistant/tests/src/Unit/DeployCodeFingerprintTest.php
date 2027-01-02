@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\ilas_site_assistant\Unit;
 
+use Drupal\Tests\ilas_site_assistant\Traits\ThrowawayRepositoryTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +20,8 @@ use PHPUnit\Framework\TestCase;
 #[Group('ilas_site_assistant')]
 final class DeployCodeFingerprintTest extends TestCase {
 
+  use ThrowawayRepositoryTrait;
+
   /**
    * A throwaway checkout.
    */
@@ -32,6 +35,8 @@ final class DeployCodeFingerprintTest extends TestCase {
     if (trim((string) shell_exec('command -v git')) === '') {
       $this->markTestSkipped('git is required.');
     }
+
+    $this->forgetGitHookEnvironment();
 
     $this->repo = sys_get_temp_dir() . '/ilas-fingerprint-' . bin2hex(random_bytes(6));
     $script = dirname(__DIR__, 7) . '/scripts/deploy/code-fingerprint.php';
